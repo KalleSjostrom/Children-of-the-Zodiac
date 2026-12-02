@@ -19,6 +19,7 @@ run/max_fps=60
 [autoload]
 
 Game="*res://main/Game.gd"
+Music="*res://main/Music.gd"
 
 [debug]
 

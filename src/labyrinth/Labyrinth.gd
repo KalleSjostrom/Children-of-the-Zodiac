@@ -636,6 +636,6 @@ func notifySwitchMusic(music, fadeSpeed):
 func overwriteStarterMusic(music, oggPlayer):
 	print("Overwrite")
 	if self.oggPlayer != null:
-		self.oggPlayer.exit()
+		self.oggPlayer.stop()
 	self.oggPlayer = oggPlayer
 	self.music = music

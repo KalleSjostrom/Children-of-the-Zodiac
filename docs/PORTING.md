@@ -26,8 +26,9 @@ of the legacy files they touch.
   Object2D, TimeHideable}.gd`, `src/organizer/{GameCore, GameMode,
   MenuStarter, SubGameMode, GameEventListener, AbstractMapLoader,
   ResourceLoader}.gd` (the Organizer and GameModeQueue are the Game autoload
-  since phase 4.3: `main/Game.gd`, ARCHITECTURE section 17), `src/input/*.gd`, `src/sound/{OggStreamer, SoundPlayer,
-  SoundValues}.gd`, `src/info/{Values, BattleValues, SoundMap}.gd`,
+  since phase 4.3: `main/Game.gd`, ARCHITECTURE section 17), `src/input/*.gd`, `src/sound/{SoundPlayer,
+  SoundValues}.gd` (`OggStreamer` is the Music autoload since phase 4.3:
+  `main/Music.gd`, `main/MusicTrack.gd`, ARCHITECTURE section 18), `src/info/{Values, BattleValues, SoundMap}.gd`,
   `src/story/Fadeable.gd`, `src/battle/Hideable.gd`, `src/util/*.gd`,
   `src/main/*.gd`. Read these files: they document the API you call.
   If you need something the framework lacks, write a local helper in your own

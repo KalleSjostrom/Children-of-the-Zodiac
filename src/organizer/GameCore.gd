@@ -140,7 +140,7 @@ static func isPaused() -> bool:
 ## System.exit calls, the debugger stops there).
 static func exitGame() -> void:
 	inputManager.exit()
-	OggStreamer.stopAll()
+	Music.stop_all()
 	if screen != null and screen.is_inside_tree():
 		screen.get_tree().quit()
 

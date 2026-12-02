@@ -9,7 +9,7 @@ extends AbstractTimeLine
 ##    only the first argument (the VillageStory) is used.
 ##  - draw(g) / drawTop(g): the extra skeleton parameters are unused.
 ##  - The Java thread creating an OggStreamer in setMusicMode runs
-##    synchronously. Semaphores are removed.
+##    synchronously (Music.open makes the track). Semaphores are removed.
 ##  - Arrays.sort (stable) is emulated with a stable sort on compareTo.
 ##  - The field centerScreen is centerScreen_, the field in is in_.
 
@@ -550,11 +550,11 @@ func setMusicMode(songName, fade, time = null, playMode = null, index = null):
 		SoundPlayer.playSound("Story/" + songName)
 	else:
 		if oggPlayers[index] == null:
-			oggPlayers[index] = OggStreamer.new(songName)
-			oggPlayers[index].play(false, playMode == SoundValues.NORMAL or playMode == SoundValues.RESUME_PLAY)
-			oggPlayers[index].fade(fade, time, SoundValues.ALL_THE_WAY, playMode)
+			oggPlayers[index] = Music.open(songName)
+			oggPlayers[index].play(playMode == SoundValues.NORMAL or playMode == SoundValues.RESUME_PLAY)
+			oggPlayers[index].fade(fade == SoundValues.FADE_IN, time, SoundValues.ALL_THE_WAY, playMode)
 		else:
-			oggPlayers[index].fade(fade, time, SoundValues.allTheWay(fade), playMode)
+			oggPlayers[index].fade(fade == SoundValues.FADE_IN, time, SoundValues.allTheWay(fade), playMode)
 
 func initImageKind(info, index):
 	checkFade(info)
@@ -822,7 +822,7 @@ func killOggPlayer():
 	if oggPlayers != null:
 		for i in range(oggPlayers.size()):
 			if oggPlayers[i] != null:
-				oggPlayers[i].exit()
+				oggPlayers[i].stop()
 
 func setVillage(village):
 	self.village = village

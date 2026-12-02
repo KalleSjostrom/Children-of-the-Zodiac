@@ -317,14 +317,8 @@ settings.Settings	Settings	res://src/settings/Settings.gd
 settings.ShapeSettings	ShapeSettings	res://src/settings/ShapeSettings.gd
 settings.SystemSettings	SystemSettings	res://src/settings/SystemSettings.gd
 shaders.Shader	GameShader	res://src/shaders/Shader.gd
-sound.ALWrapper	ALWrapper	res://src/sound/ALWrapper.gd
-sound.CachedUrlStream	CachedUrlStream	res://src/sound/CachedUrlStream.gd
-sound.OggDecoder	OggDecoder	res://src/sound/OggDecoder.gd
-sound.OggStreamer	OggStreamer	res://src/sound/OggStreamer.gd
-sound.Sound	Sound	res://src/sound/Sound.gd
 sound.SoundPlayer	SoundPlayer	res://src/sound/SoundPlayer.gd
 sound.SoundValues	SoundValues	res://src/sound/SoundValues.gd
-sound.VorbisInputStream	VorbisInputStream	res://src/sound/VorbisInputStream.gd
 sprite.DefaultSprite	DefaultSprite	res://src/sprite/DefaultSprite.gd
 sprite.Instruction	Instruction	res://src/sprite/Instruction.gd
 sprite.InstructionFollower	InstructionFollower	res://src/sprite/InstructionFollower.gd

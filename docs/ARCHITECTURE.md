@@ -25,6 +25,8 @@ style.
 ```
 main/Main.tscn            the tree in section 4
 main/Game.gd              the Game autoload, main/PlaceRegistry.gd its place registry (section 17)
+main/Music.gd             the Music autoload, main/MusicTrack.gd a track, main/AudioLog.gd the
+                          dev audio log (section 18); default_bus_layout.tres the buses
 scenes/
   common/                 VillageDoor, VillageSign, VillageLoot, VillageSpawn, ActorView,
                           StoryImage (.tscn + .gd each), alpha_test.gdshader; Difficulty +
@@ -182,12 +184,14 @@ Main (Node, src/main/Main.gd)
 │                                   among its 3D chunks (section 15)
 ├── Transition (CanvasLayer 3)      the fade, the cutscene texts and the image over the
 │                                   actors, "Paused", "game pad lost" and its menu (sections 12, 14)
-├── Audio (Node, created by Main)   music and sound effect players
+├── Audio (Node, created by Main)   the sound effect players (SoundPlayer, SFX bus)
 └── SubViewport × n (GLBackend)     the legacy 3D chunks
 ```
 
-The root's other child, before Main, is the autoload `Game` (`main/Game.gd`,
-section 17): the modes, the places and the switches; Main calls it every frame.
+The root's other children, before Main, are the autoloads `Game` (`main/Game.gd`,
+section 17): the modes, the places and the switches, and `Music`
+(`main/Music.gd`, section 18): the music's players (Music bus) and fades; Main
+calls both every frame.
 
 Everything a legacy `draw(g)` draws lands on `LegacyLayer`, above `World`. A
 `Camera2D` in a scene under `World` moves only the default canvas, so it never
@@ -349,7 +353,10 @@ section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
 `Game.current_mode`, `previous_mode` (a villager's story sets it), `next_place`,
 `places.info_for`, `places.update_next_place_for`, `next_suspended_mode`, `delete_suspended`,
 `jump_to` and `open_cheater` (the 49 `Organizer.getOrganizer()` calls and the Organizer's
-fields before), with `GameCore.preDraw` and `drawOverlays` (its `testDraw` split): section 17. Closing phase 4.2 removed the
+fields before), with `GameCore.preDraw` and `drawOverlays` (its `testDraw` split): section 17; the Music
+autoload's `Music.open`, `stop_all` and a track's `play`, `fade`, `stop`, `is_fading_down`,
+`set_initial_volume`, `has_file` and `track_name` (the legacy modes' music, `OggStreamer`'s before) and
+`AudioLog` (the dev log, called by `SoundPlayer`): section 18. Closing phase 4.2 removed the
 wrappers that only chose between a legacy drawing and its twin, `AbstractPage.draw_list`,
 `StatusPage.draw_top`, `AbstractStore.draw_dim`, `RiddleGame.draw_dim`, `DeckPage`'s
 `_draw_deck` and `_draw_bar`: their call sites call the twin, plan 9.2; closing phase 4.4
@@ -383,6 +390,7 @@ Game options go after `--` on the command line (see the header of
 | `--seed=<n>` | Deterministic run (implies `--fixed-step`): every random generator (`J`, every `JRandom`, Godot's global one) is seeded from `n`; `J.currentTimeMillis()`, `Scheduler` and `GameAction` read a game clock advanced by the elapsed game time instead of the wall clock; saves are read from the shipped files and written to `user://saves_deterministic/` (emptied at start), never to the player's `user://saves/`; the slot lists date a slot saved in the run by the game clock from 1 Jan 2000, 00:00 (`SaveSlots.note_saved`; a file's time is wall-clock time, phase 4.2); no game pad is read (`GameCore.init2`: what a pad holds and whether it stays connected, which shows the "game pad lost" overlay, are not part of a script). Two runs of an AutoPlay script then produce the same frames. |
 | `--uncapped` | No 60 FPS cap and no vsync. With `--seed` the result is the same, only faster. |
 | `--legacy=<a,b,…>` | Keep the legacy path of the listed subsystems (`Main.is_legacy`). `all` keeps every one. No code asks for a flag since phase 4.4 closed: the flags of the closed phases are gone with their legacy paths: phase 1's `villages` and `village_top_layer` (2026-11-03), phase 2's `dungeons` and `dungeon_drawing`, the particles phases' `particles` and `dungeon_particles`, phase 3's `dialog`, `fades`, `emotions`, `mission`, `pause`, `story_images`, `story_texts` and `tutorials`, phase 4.1's `world_map` and `airship` (2026-11-06), phase 4.2's `title`, `game_over`, `menu_list`, `menu_frame`, `menu_text`, `status`, `deck`, `automap`, `dim`, `bless` and `riddle` (2026-11-07), phase 4.4's `battle_screens`, `battle_flash`, `battle_legend`, `battle_enemy`, `battle_panels`, `battle_deck`, `battle_legend_back`, `battle_attack_name`, `battle_deck_text`, `battle_legend_text`, `battle_attack_text`, `battle_enemy_quads` and `battle_effect_draw` and the battle effects' `battle_effects` and `effect_waits` (2026-11-22), phase 4.3's `input` (the managers' own key and pad layouts and AutoPlay's direct presses, 2026-11-22; plan 6.9, 7.9, 8.4, 9.1, 9.2, 9.3, 9.4): a removed name is ignored (`Main.is_legacy` only answers for the names the code still asks about). The mechanism stays for later conversions (step C, phase 5): a phase that keeps a legacy path adds its name here. |
+| `--audio-log` | Dev only: every music and sound call is printed as an `[audio]` line (`AudioLog`, section 18): the track, the game time, a fade's kind, length, target and end volume, pause, resume, kill, the sound effects. With the music on (no `--mute`); the parity tool's `--music` records cases so. |
 | `--hide-particles` | Dev only: the particles draw nothing (`Main.hide_particles`; they still run): the village and cutscene systems, the dungeon weather and save points, the card and enemy effects drawn as particles (not the sphere, image, slow and enemy-colour systems), with the GL state their drawing leaves; for parity runs that compare everything else. |
 | Console `padlost [on\|off]`, `emotion <who> <emotion\|off> [shake]` | Dev only (debug console, `scenes/debug/GameCommands.gd`; AutoPlay `console`): `padlost` makes `InputManagers.connectionLost` report a lost game pad (`lost_simulated`) until the overlay's menu is answered, for the "game pad lost" overlay without a pad (seeded runs read none); `emotion` sets a bubble on a party member or villager of the current village (`Sprite.setEmotion`, which only cutscenes call), for the emotions in a village frame. Parity cases `pad_lost`, `emotions_village`. |
 | Console `give <item\|equipment\|card> <name> [number]` | Dev only (phase 4.2's menu): gives the party a key item (`PartyItems.addItem`, any name) or a piece of equipment of `equipment.bank` (`Load.addEquipment`, as a chest gives one, number times); `_` stands for a space. The shipped saves have too few for the menu's lists that scroll in their bounding box (Key Items, the equip page's lists) and their "(n)" numbers. Parity cases `menu_key_items`, `menu_equip_list`. Phase 4.2's stores: `card <card>[:<level>][:all]` adds that card to the party deck number times (the names of `cast`), for a merge page with more kinds than two lines show (`store_card_merge`). |
@@ -460,6 +468,14 @@ tools/parity/parity.sh ab "--hide-particles" "" 'effects_*'
   A shot taken while a cutscene zoom is applied also prints
   `[zoom] <shot> scale=<s>` (not compared): the shots a zoom resamples,
   where the legacy drawing magnifies each 256 px tile on its own.
+* `record … --music` records with the music on: no `--mute`, the game's
+  `--audio-log` and the engine's `--audio-driver Dummy` (no device; the
+  players still run, in real time). `tools/parity/audio_log_compare.py <a>
+  <b>` compares two such sets' `[audio]` lines (the same events in order,
+  times within a frame; the intro's end, which the old players reached in
+  wall-clock time, only counted). The exit leak lines of such runs are
+  the audio server's playbacks still held at exit (wall-clock time again):
+  compare leak lines between `--mute` sets only (section 18).
 * `tools/parity/contact_sheet.gd` puts shots (or `.diff.png` files) side
   by side in one image, for looking at a set.
 
@@ -2747,3 +2763,87 @@ before).
 dictionaries beyond a frame. Step C moves the switch rules out of `GameMode`
 (the fade's `done` set in the draw, the music) into `Game` or the modes'
 scenes; phase 5 makes `Main` a plain scene (plan 10).
+
+## 18. Audio: the Music autoload and the buses (phase 4.3)
+
+The music is the autoload `Music` (`main/Music.gd`, `project.godot`'s
+`[autoload]`, after `Game`); a track is a `MusicTrack` (`main/MusicTrack.gd`).
+The sound effects stay `SoundPlayer`'s (legacy). Plan 9.3 has the facts and
+the results.
+
+**Buses** (`res://default_bus_layout.tres`, which Godot loads by default):
+`Master`, with `Music` and `SFX` sending to it, each at 0 dB, so the game
+is as loud as when everything played on `Master`. The music's players are
+on `Music`, `SoundPlayer`'s pool (under Main's `Audio` node) on `SFX`. Volume
+options are a later menu page (decision 8): a bus's volume
+(`AudioServer.set_bus_volume_db`) is all they need.
+
+**Music** has no `_process` of its own: `Main._process` calls `tick` after
+`Scheduler.process`, before the game's update (where `OggStreamer.tickAll`
+was), so a fade's end and the waits on it fall in the same frame as before.
+
+| Member | What |
+|---|---|
+| `open(track_name) -> MusicTrack` | a track of `res/Music/<name>1.ogg` (and `<name>2.ogg`), the name as main.bank has it (case-insensitive); silent when there is no file |
+| `tick(elapsed_ms)` | advances every running fade by the frame's game time |
+| `stop_all()` | stops every track (the player's quit: Escape; the window's close) |
+| `make_player`, `stream_for`, `start`, `fade_of`, `set_fade_of`, `add_track`, `remove_track` | for `MusicTrack` only |
+
+**MusicTrack** (`RefCounted`; a legacy mode keeps it as `GameMode.oggPlayer`):
+`play(begin)`, `fade(fade_in, ms, target, then)`, `stop()`,
+`is_fading_down()`, `is_fading()`, `has_file()`, `set_initial_volume(v)`,
+`track_name`, `volume`, `id` (the audio log's number). `then` is a
+`MusicTrack.Then` (`NORMAL`, `RESUME`, `PAUSE`, `STOP`) with the values of
+`SoundValues`' play modes, which the cutscene data uses. A stopped track
+keeps answering and can be faded (the policy does both); only its player
+is gone.
+
+* *The stream* (`Music.stream_for`, `start`): the intro once, then the loop
+  part looped: an `AudioStreamInteractive` of the two clips with a
+  transition from the intro's end to the loop's start (no fade), queued
+  (`switch_to_clip`) right after `play`; the loop starts within about 2 ms
+  of the intro's last decoded sample (measured with Movie Maker, also after
+  a paused start). A track without a second part loops its first (an
+  `AudioStreamOggVorbis` copy with `loop`). No `finished` signal is used.
+  Not the clip's auto advance (13 ms of both parts at once) and not an
+  `AudioStreamPlaylist` (exact, but it ends its last stream after that
+  stream's length, looping or not).
+* *The fades:* the original's law, per 100 ms of game time
+  `volume ± 50 / (0.9 × ms) × (1 + 2 × volume)`, stepped from the frame's
+  elapsed time as before: the steps, the volume (one step past the target),
+  the end (the first step that finds the target reached: then the pause or
+  the stop) and every wait on `is_fading_down` are the old ones. What the
+  player plays follows the law's curve every frame,
+  (1 + 2 × volume) × (1 ± 2 × step)^(t / 100 ms), instead of standing still
+  between the steps (a straight line for a fade shorter than about 111 ms).
+  A new fade of the same file, any track's, ends the running one first,
+  with its `then`. A target equal to the volume fades nothing (only
+  `then`'s RESUME, PAUSE or STOP). Not a Godot `Tween`: a Tween runs on the
+  engine's delta, not the game clock, and would end off the steps' frames
+  (the waits for a fade down, and with them the next track's start, would
+  move).
+
+**The policy stays in the legacy modes** until step C (plan 9.3, "How the
+music and sounds worked"): `GameMode._initMusic` (the previous mode's track
+for "continue" or the same name, else a new one, played once the previous
+mode's music stopped fading down and this mode has loaded),
+`_fadeOutGameMode` (out at SLOW and stop, unless the next place continues),
+`setSuspended` (pause and resume at FAST), `switchMusic`, the menu's fade to
+0.36, the battle's starters, the cutscenes' time line (tracks of its own).
+`--mute` (`GameMode.mute`) keeps only `_initMusic` from making tracks.
+
+**The audio log** (dev, `--audio-log`, `main/AudioLog.gd`): one line per
+music or sound call, `[audio] t=<game ms> music <event> "<track>" #<id>
+<key>=<value> …` (open, play, fade, fade-same, fade-end with its volume,
+pause, resume, kill, stop-all) or `[audio] t=<ms> sound "<name>"
+vol=<v>`; section 7 has the parity tool's `--music` and
+`audio_log_compare.py`. Godot's audio runs in wall-clock time, also with
+the Dummy driver: a player's position, an intro's end and what the audio
+server still holds at exit (the leak lines of `--music` runs: playbacks of
+music and sounds) vary from run to run; the log's calls and their game
+times do not.
+
+**Tools.** The autoload is instantiated in every `--script` run (section
+17); it does nothing until a track is opened. A tool that names `Music` or
+`MusicTrack` is a launcher of its job, like any tool that names a game
+class.

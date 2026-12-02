@@ -49,7 +49,11 @@ Developer options (after `--` on the command line):
   (e.g. `--start=Prolog`).
 * `--load=<slot>`: load a saved game. An absolute path to a `.sav` file
   (without the extension) loads that file, e.g. a save attached to a ticket.
-* `--mute`: no music.
+* `--mute`: no music for the places (a cutscene's own songs and a boss
+  battle's level-up music still play, as in the original; sound effects too).
+* `--audio-log`: prints every music and sound call (the track, the game
+  time, fades, pause, resume, stop), for comparing what two runs play; see
+  `docs/ARCHITECTURE.md` section 18.
 * `--autoplay=<file> --shots=<dir>`: scripted input and screenshots, see
   `src/main/AutoPlay.gd`.
 * `--seed=<n>` (deterministic run), `--fixed-step`, `--uncapped`,
@@ -93,7 +97,10 @@ can be saved, and the autosave of Easy and Medium, depend on the difficulty
   mode API the original used (2D in a 1024×768 orthographic space, 3D with
   `gluPerspective(45°, 4:3, 1, 75)`), rendering 2D through canvas items and 3D
   through sub-viewports, in the original draw order.
-* `src/main/Main.gd` is the game loop (input → update(ms) → draw at 60 FPS).
+* `src/main/Main.gd` is the game loop (input → update(ms) → draw at 60 FPS);
+  the autoloads `main/Game.gd` (the modes and places) and `main/Music.gd`
+  (the music, on the Music bus; sound effects on the SFX bus) are its
+  helpers.
 * `res/` (images, sounds, music, fonts) and `maps/` (text data: villages,
   labyrinths, story scripts, enemies, banks) are the original assets.
   `file_index.txt` lists them for case-insensitive lookup; regenerate it with

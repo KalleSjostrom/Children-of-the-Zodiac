@@ -4,7 +4,8 @@ extends Node
 ## FPSAnimator + GameEventListener.display()); the game's modes and places are
 ## the Game autoload's (main/Game.gd, the original's Organizer).
 ##
-## Every frame: input -> scheduled tasks/music fades -> Game.update(ms)
+## Every frame: input -> scheduled tasks -> the music's fades (the Music
+## autoload) -> Game.update(ms)
 ## -> Game.draw through the OpenGL emulation (Graphics/GLBackend, on
 ## LegacyLayer) -> show the current game mode's scene under World
 ## (_sync_world).
@@ -46,6 +47,8 @@ extends Node
 ##                       console's "look" switches it
 ##   --look-settings=<key=value,...>  dev only: the look's settings (the
 ##                       console's "look <name>" lists them)
+##   --audio-log         dev only: print every music and sound call (AudioLog), for
+##                       comparing what two runs play (with the music on: no --mute)
 ##   --village=<remake>[,<remake>...]  dev only: village places load a remake's
 ##                       scenes and cutscenes (VillageRemake, res://proto/villages/;
 ##                       the village-remake skill); the console's "village" switches it
@@ -113,6 +116,7 @@ func _ready() -> void:
 	if _args.has("legacy"):
 		_legacy = String(_args["legacy"]).split(",", false)
 	no_encounters = _args.has("no-encounters")
+	AudioLog.enabled = _args.has("audio-log")
 	hide_particles = _args.has("hide-particles")
 	if _args.has("village"):
 		var bad_remake := VillageRemake.set_active(String(_args["village"]).split(",", false))
@@ -122,7 +126,6 @@ func _ready() -> void:
 	audio = Node.new()
 	audio.name = "Audio"
 	add_child(audio)
-	OggStreamer.audioParent = audio
 	SoundPlayer.audioParent = audio
 
 	var layers: Array[CanvasLayer] = [ui_layer, transition_layer]
@@ -236,7 +239,7 @@ func _process(delta: float) -> void:
 		autoplay.update(elapsed)
 	GameCore.inputManager.poll(elapsed)
 	Scheduler.process(elapsed)
-	OggStreamer.tickAll(elapsed)
+	Music.tick(elapsed)
 
 	_update_game(elapsed)
 
@@ -337,7 +340,7 @@ func _enter_tree() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		OggStreamer.stopAll()
+		Music.stop_all()
 
 
 func _exit_tree() -> void:

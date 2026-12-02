@@ -49,7 +49,9 @@ var pausable := true
 var logicLoading := true
 var loading := true
 
-var oggPlayer: OggStreamer
+## The mode's music (Music.open), kept by the next mode for "continue" or the
+## same track (_initMusic).
+var oggPlayer: MusicTrack
 var music = null
 var musicFadeOutSpeed := SoundValues.SLOW
 
@@ -140,18 +142,18 @@ func _initMusic(p_music, initialVolume: float) -> void:
 		elif p_music == "No Music":
 			pass
 		else:
-			oggPlayer = OggStreamer.new(p_music)
-			oggPlayer.setInitVolume(initialVolume)
-			if oggPlayer.isURLValid():
+			oggPlayer = Music.open(p_music)
+			oggPlayer.set_initial_volume(initialVolume)
+			if oggPlayer.has_file():
 				var player := oggPlayer
 				Scheduler.waitUntil(
 					func(): return (gm == null or not gm.isMusicFadingDown()) and not isLoading(),
-					func(): player.play(false, true))
+					func(): player.play(true))
 
 
 func isMusicFadingDown() -> bool:
 	if oggPlayer != null:
-		return oggPlayer.isFadingDown()
+		return oggPlayer.is_fading_down()
 	return false
 
 
@@ -165,7 +167,7 @@ func setMusicMode(p_mode: int, fadeSpeed: int, fadeLength: float = SoundValues.A
 	if oggPlayer != null:
 		if p_mode == SoundValues.FADE_OUT:
 			fadeLength = SoundValues.ALL_THE_WAY - fadeLength
-		oggPlayer.fade(p_mode, fadeSpeed, fadeLength, playMode)
+		oggPlayer.fade(p_mode == SoundValues.FADE_IN, fadeSpeed, fadeLength, playMode)
 
 
 func resumeMusicWithFade(fadeSpeed: int) -> void:
@@ -305,7 +307,7 @@ func resumedFromMenu() -> bool:
 
 func killOggPlayer() -> void:
 	if oggPlayer != null:
-		oggPlayer.exit()
+		oggPlayer.stop()
 
 
 func exitWithoutFading(p_mode: int) -> void:
@@ -361,16 +363,16 @@ func switchMusic(name: String, fadeSpeed: int) -> void:
 	if oggPlayer != null:
 		setMusicMode(SoundValues.FADE_OUT, fadeSpeed)
 		var old := oggPlayer
-		Scheduler.waitUntil(func(): return not old.isFadingDown(), func():
-			old.exit()
+		Scheduler.waitUntil(func(): return not old.is_fading_down(), func():
+			old.stop()
 			if name != "No Music":
-				oggPlayer = OggStreamer.new(name)
-				oggPlayer.play(false, true))
+				oggPlayer = Music.open(name)
+				oggPlayer.play(true))
 	else:
 		Scheduler.after(fadeSpeed, func():
 			if name != "No Music":
-				oggPlayer = OggStreamer.new(name)
-				oggPlayer.play(false, true))
+				oggPlayer = Music.open(name)
+				oggPlayer.play(true))
 
 
 ## Override to create the information map for the next place (getNextPlace()

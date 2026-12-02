@@ -1,6 +1,7 @@
 class_name SoundPlayer
 extends RefCounted
-## Port of sound.SoundPlayer: plays sound effects from res/SoundEffects/.
+## Port of sound.SoundPlayer: plays sound effects from res/SoundEffects/, on
+## the SFX bus (the music is the Music autoload's, on the Music bus).
 
 const MAX_VOLUME := 1.0
 const POOL_SIZE := 12
@@ -24,10 +25,12 @@ static func playSound(name) -> void:
 		return
 	var stream := _getStream(str(name))
 	if stream == null:
+		AudioLog.sound(str(name), 0.0, true)
 		return
 	var p := _player()
 	p.stream = stream
 	var v: float = volumes.get(name, MAX_VOLUME)
+	AudioLog.sound(str(name), v)
 	p.volume_db = linear_to_db(v)
 	p.play()
 
@@ -55,6 +58,7 @@ static func _getStream(name: String) -> AudioStream:
 static func _player() -> AudioStreamPlayer:
 	if _players.size() < POOL_SIZE:
 		var p := AudioStreamPlayer.new()
+		p.bus = &"SFX"
 		audioParent.add_child(p)
 		_players.append(p)
 		return p

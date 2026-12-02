@@ -61,11 +61,11 @@ func shown_scene() -> Node:
 
 func setOggplayerAsVillageCurrent(player):
 	village.oggPlayer = player
-	village.music = player.getName()
+	village.music = player.track_name
 
 func setOggplayerAsStoryCurrent(player):
 	oggPlayer = player
-	music = player.getName()
+	music = player.track_name
 
 func checkPlayer():
 	var chars = Load.getCharacters()

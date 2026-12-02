@@ -31,6 +31,11 @@
 #                          its own user data folder (APPDATA =
 #                          out/.userdata/<set>-job<k>), so the deterministic
 #                          saves of concurrent runs do not mix
+#   --music                record with the music on and the audio log: no
+#                          --mute, the game option --audio-log and the engine
+#                          option --audio-driver Dummy (no device; the players
+#                          still run, in real time); compare the logs' [audio]
+#                          lines with tools/parity/audio_log_compare.py
 #
 # Every run gets the engine option --fixed-fps 60 (a fixed delta for nodes,
 # timers and tweens) and the game options --mute --seed=<n> --uncapped (see
@@ -50,6 +55,7 @@ NAME=ab
 TIMEOUT=900
 IGNORE_WORLD=0
 JOBS=1
+MUSIC=0
 EXTRA_ARGS=""
 POS=()
 for a in "$@"; do
@@ -62,6 +68,7 @@ for a in "$@"; do
     --name=*) NAME="${a#--name=}" ;;
     --timeout=*) TIMEOUT="${a#--timeout=}" ;;
     --ignore-world) IGNORE_WORLD=1 ;;
+    --music) MUSIC=1 ;;
     *) POS+=("$a") ;;
   esac
 done
@@ -99,6 +106,9 @@ record_case() {
   local -a game_args=("${words[@]:2}")
   local -a extra=()
   [ -n "$EXTRA_ARGS" ] && eval "extra=($EXTRA_ARGS)"
+  # The music (--music): no --mute, the audio log, no audio device.
+  local -a engine=() mute=(--mute)
+  [ "$MUSIC" -eq 1 ] && { engine=(--audio-driver Dummy); mute=(--audio-log); }
   local shots="$OUT_REL/$set/$name"
   rm -rf "$PROJ/$shots"
   mkdir -p "$PROJ/$shots"
@@ -106,7 +116,7 @@ record_case() {
   local start=$SECONDS
   echo "== record $set/$name: ${game_args[*]} ${extra[*]}"
   (cd "$PROJ" && if [ -n "$appdata" ]; then export APPDATA="$appdata"; fi \
-    && timeout "$TIMEOUT" "$GODOT" --path "$PROJ" --fixed-fps 60 -- --mute --seed="$SEED" --uncapped \
+    && timeout "$TIMEOUT" "$GODOT" --path "$PROJ" --fixed-fps 60 "${engine[@]}" -- "${mute[@]}" --seed="$SEED" --uncapped \
     "${game_args[@]}" "${extra[@]}" --autoplay="tools/autoplay/$script.txt" --shots="$shots") \
     < /dev/null > "$log" 2>&1
   local code=$?
@@ -238,7 +248,7 @@ case "${POS[0]:-}" in
     compare "$NAME-a" "$NAME-b" "${POS[@]:3}"
     ;;
   *)
-    sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

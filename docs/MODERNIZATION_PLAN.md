@@ -3702,7 +3702,10 @@ Cheater, dev only, draws one `MenuList` instead of its legacy list). Only
   `Input.parse_input_event`.
 * **Audio:** a Music autoload (intro `<Name>1.ogg` + loop `<Name>2.ogg`, Tween
   fades, the FAST/SLOW/HALF rules) and Music/SFX buses; today everything
-  plays on Master.
+  plays on Master. *Done (part 3; "Results of the audio part"): the
+  autoload `Music` and `MusicTrack`, the gapless join by a queued
+  transition, the fades every frame on the original's steps (not Tweens),
+  the buses; the policy stays in `GameMode` until step C.*
 * **Saves:** JSON (or a Resource) under `user://saves/`, plus a reader for
   the old text format so the 24 shipped `.sav` files still load. Add the
   "last save data" and autosave items from `TODO.md` here.
@@ -4320,6 +4323,308 @@ it).
   decisions 3, 6 and 8 are made (the switches through `Game`, the input
   through the InputMap); phase 5 after step C (plan 10: `Game` gets its own
   `_process`).
+
+**How the music and sounds worked before the `Music` autoload (phase 4.3's
+third part, `docs/phase4_3_audio_prompt.md`; 2026-11-28).** Where it adds to
+"Prepared after the Game autoload" or differs from it:
+
+* **A track** (`OggStreamer`, 243 lines): `res/Music/<name>1.ogg`, looked up
+  without regard to case (`GameResourceLoader.resolve`; a warning for a
+  missing name unless it is "" or "No Music"), and `<name>2.ogg` looped
+  after it, or the first part looped when there is no second. 93 tracks, 64
+  with a second part, every file 44.1 kHz stereo; the shortest intro is
+  Fire's (16.05 s), most last about a minute. The player (an
+  `AudioStreamPlayer` on Master under Main's `Audio` node) is made at the
+  first `play` when the file exists, at volume 0, then set. `play(fadeIn,
+  begin)` starts the stream, paused unless `begin` (and the track is not
+  muted: a `musicVolume` of 0); every caller passes `fadeIn` false (its 2.5 s
+  fade in never ran). The loop part started from the intro player's
+  `finished` signal, which Godot emits in the frame after the audio thread
+  ended the playback: a gap of a frame or more, and, with the Dummy driver
+  too, at a time of the wall clock, not the game's.
+* **The fade** (`fade(mode, ms, target, then)`): a target equal to the
+  volume fades nothing; only `then`'s resume, pause or kill happens, at
+  once. Otherwise a fade of the same file that is still running, any
+  track's (the key is the intro's path), ends first with its own `then` (a
+  pause or a kill happens then); `mode` FADE_IN fades in, anything else out
+  (the cutscenes' 0, "no fade", too); RESUME plays at once; then every
+  100 ms of game time (Main's elapsed time, accumulated; the first step
+  100 ms after the call: the Java's thread stepped at once, then slept),
+  the fade ends if the target is reached (in: volume ≥ target, out: ≤;
+  then the pause or the kill), else `volume ± 50 / (0.9 × ms) × (1 + 2 ×
+  volume)`. So the volume ends a step past the target and the length is
+  not `ms`: from 0.9 to 0 FAST (1,500) ends at 1,500 ms at −0.023 (heard
+  as 0), SLOW (2,500) at 2,400 ms; FAST in from 0 at 1,600 ms at 0.960;
+  the menu's SLOW fade to 0.36 at 1,200 ms (0.349) and FAST back at 800 ms
+  (0.918); a store door's FAST fade to 0.36 at 800 ms; the battle's
+  1,000 ms at 1,000, its 4,000 ms at 3,800. `ms` 0 jumps at the first step
+  (in: to the target; out: to 0, whatever the target).
+* **"HALF" is 0.4 of full, not 0.6:** `SoundValues.HALF` is 0.6 × 0.9 =
+  0.54, but `GameMode.setMusicMode` turns a fade out's length into its
+  target (0.9 − 0.54): the menu (`MainMenu.init`, SLOW), a riddle
+  (`Labyrinth.enterRiddle`, SLOW) and a store door's FADE_TO_HALF
+  (`Village.setFade`, FAST) fade the music to 0.36. `Labyrinth.leaveBattle`
+  passes `SoundValues.NORMAL` (−1) as the length: target 1.9, reached at the
+  first step: the battle's music is killed 100 ms later, unfaded.
+* **Pause, resume, kill.** Pause is `stream_paused`; resume clears it (and
+  plays again if the player stopped); `exit()` stops and frees the player.
+  A killed track still answers: the policy fades killed tracks (the fade
+  counts down and does its `then`) and asks them `isFadingDown`. The
+  streamers with a player or a fade (`_active`) are stepped by `tickAll` in
+  `Main._process` after `Scheduler.process`, before the game's update;
+  `stopAll` runs at Escape (`GameCore.exitGame`) and at the window's close
+  (`NOTIFICATION_WM_CLOSE_REQUEST`), not at AutoPlay's `quit` or
+  `--quit-after-ms` (the tree frees the players). `Main._exit_tree` clears
+  the Scheduler first (the music's waits hold modes), `ExitCleanup` the
+  statics (`fadeThreads`, `_active`). Dead: `isPlaying`, `mute_`, `play`'s
+  fade in, `GameMode.isMuted`; `ClassRegistry` and the class map listed
+  five sound classes Godot replaced (`ALWrapper`, `CachedUrlStream`,
+  `OggDecoder`, `Sound`, `VorbisInputStream`).
+* **Who makes and keeps a track.** `GameMode._initMusic` (every mode's
+  `initGameMode` with music: main.bank's `music` and `musicVolume`, or the
+  mode's own info): unless `GameMode.mute`, the previous mode's track when
+  that mode has one and the name contains "continue" or is the previous name
+  (the name is taken too); none for "No Music"; else a new track, played
+  (`Scheduler.waitUntil`) once `Game.previous_mode` is not fading its music
+  down and this mode has loaded. In a labyrinth battle the previous mode is
+  the labyrinth's (the battle is a sub mode): the battle's music starts in the
+  next frame while the labyrinth's fades out over 1,000 ms (both are heard). A
+  cutscene's (`VillageStory.init` sets `Game.previous_mode` to its own village
+  first) starts at once too, over the place's fade out
+  (`dungeon_door_if_door_story`: Prepare For War from 4.3 s, Fire Cavern faded
+  until 6.1 s). `_fadeOutGameMode` (once, in the draw while leaving): not when
+  suspended; going back to a suspended mode with the same music keeps it, a
+  next place with `::continue::` keeps it; else a different next music (not
+  null, not "continue") or none fades out at `musicFadeOutSpeed` (SLOW; the
+  Inn sets FAST) and kills. `setSuspended`: suspending pauses at FAST,
+  resuming resumes at FAST to 0.9; the menu's `switchGameMode` does not pause
+  (it fades to 0.36 instead, and leaving it resumes); a village resumes its
+  music unless in a house or inside, a world map always. `exitWithoutFading`
+  kills the mode's track at once (the console's jumps and the Cheater's
+  opening; the menu and the Cheater have none). `switchMusic` (a boss area's,
+  from the battle's "Level Up" after the last enemy, a boss's last words ("No
+  Music") and an enemy's `music` effect; a labyrinth's `notifySwitchMusic`
+  does nothing, so "Level Up" plays only in boss areas) fades out, waits,
+  kills, plays the new one (without a track: after the fade's time).
+  `dontFadeBattleMusic` hands the battle's track to the starter, which the
+  next place continues. A riddle fades to 0.36 and back (SLOW). The Inn's
+  night: the sleep sound once the music faded down.
+* **The cutscenes' own tracks** (`VillageStoryTimeLine`): a music event
+  with index 0 fades the story's track; the others make one track per
+  song (a ".wav" song is a sound effect): played (paused unless the play
+  mode is NORMAL or RESUME), then faded to 0.9, its volume (no fade: a
+  cutscene's track never fades in, only its `then` happens); later events
+  fade to 0.9 or 0. The overwrite events hand a track to the village or the
+  story, so the next mode continues it.
+* **`--mute` is not "no player":** `GameMode.mute` (`--mute`, or the
+  settings' MUTE_MUSIC, which nothing sets: `settings` lines read only
+  `fps`, `resolution` and `fullscreen`) keeps `_initMusic` from making
+  tracks, but `switchMusic` and the cutscenes' tracks ignore it (the
+  Java's too): the parity cases played boss areas' "Level Up" and the
+  cutscenes' songs on the real device, and every sound effect.
+  `HelpPage`'s "Set Music Vol" and "Set SFX Vol" compare other names and
+  do nothing (Appendix); SOUND_EFFECTS is never off.
+* **Sound effects** (`SoundPlayer`, 69 lines): `playSound` skips null and
+  ""; the stream is cached by name (".wav" added when missing; a warning
+  for a missing file); a pool of 12 players on Master (an idle one, else
+  the oldest); volume 1, Blizzard's 0.7; `playSoundWithRandom` (the battle
+  cards' hits: name + 1…n, `J.randInt`). 124 `SoundPlayer.playSound`
+  calls in 39 files (9.3's "189" counted every `playSound`).
+* **What the cases play** (the audio log on the baseline's code, `a1alog`,
+  below): music in 432 of the 446 cases, sound effects in 372 (1,999 sounds of
+  72 names, the menu's most: Navigate 486, Back 381, Enter Menu 305), neither
+  only in `dialog_prison_cell`; 592 tracks opened (72 names: Alares 41, The
+  Berca Desert 26, The Theme of Demons 24, Battle 23 …), 791 fades (778 ended,
+  31 of them cut by another fade of the file; 13 still ran at the quit), 50
+  fades to the volume a track had, 41 pauses, 31 resumes, 141 kills. The 14
+  cases without music start where the place has "No Music" (the Ice Cavern's
+  and Menthu's Lair's throne rooms, the prison cell, Vincent's office,
+  Menthu's attack) or at a world map by `land::continue::` with nothing to
+  continue (`world_east_night`, `world_night`): a track named "continue" (no
+  file: a warning), as in three cutscene cases started by `--start`; the files
+  "greattemple" (2 cases) and "Berca Wind Sound" (1) do not exist. Three long
+  cases reached an intro's end in wall-clock time (`loop`:
+  `battle_effects_demolish`, `battle_effects_image`, `battle_texts`).
+* **The target layout** (built so; ARCHITECTURE section 18): the autoload
+  `Music` (`main/Music.gd`: `open`, `tick` from `Main._process` where
+  `tickAll` was, `stop_all`; it owns the players, on the Music bus, and
+  builds the streams); a track is a `MusicTrack` (`main/MusicTrack.gd`:
+  `play`, `fade`, `stop`, `is_fading_down`, `set_initial_volume`,
+  `has_file`, `track_name`), `OggStreamer`'s state machine with the new
+  stream and the per-frame curve. `OggStreamer` is deleted, not kept as a
+  facade: its callers are four `OggStreamer.new` and a dozen method calls
+  in seven legacy files (`GameMode`, `VillageStoryTimeLine`, `VillageStory`,
+  `Labyrinth`, `BossBattleArea`, Main and `GameCore`'s `stopAll`), and a
+  facade would only have renamed them. `SoundValues` stays (the policy's
+  constants; its play modes are the cutscene data's). `SoundPlayer` stays
+  legacy, its pool on the SFX bus. The policy stays in `GameMode` and the
+  modes (step C moves it). The buses: `default_bus_layout.tres` (Master;
+  Music and SFX at 0 dB, sending to it).
+
+**Results of the audio part (phase 4.3, part 3; 2026-11-28).** The music is the
+autoload `Music` with `MusicTrack`s on the Music bus, the sound effects play on
+the SFX bus; every case is as before, and with the music on every case plays
+the same calls at the same game times (ARCHITECTURE section 18 has the
+conventions).
+
+* **Baseline** (on 9fa23bba): `tools/check.sh` 0 failed (503 scripts); the
+  446 cases (`a0base`, 11,656 shots) identical to `g3game` shot for shot and
+  log for log, with the same script errors (3), errors (2,421) and exit leak
+  lines (16) in every case. From a project copy, 3 jobs, 35 minutes at 4.5
+  GB free; every case exited 0.
+* **The audio log** (deliverable 2): `main/AudioLog.gd` (new code, 50 lines;
+  `--audio-log`, Main), its calls in `OggStreamer` and `SoundPlayer`;
+  `parity.sh record … --music` (no `--mute`, `--audio-log`, the engine's
+  `--audio-driver Dummy`); `tools/parity/audio_log_compare.py` (145 lines; the
+  same events in order, by everything but the time; times within a frame and
+  counted when equal; the wall-clock `loop` only counted). Every case on the
+  baseline's code with it (`a1alog`, from a copy) vs. `a0base`: 11,656 shots
+  identical, 0 log fails, the same script and error lines in every case; only
+  exit leak lines more (428 against 16, in 214 cases: the audio server's
+  playbacks still held at the quit, a wall-clock race of the Dummy driver, 2
+  of 4 repeats of `village` leaked; plan 12, "Audio runs in wall-clock time").
+  So the music's `Scheduler` waits and the `isMusicFadingDown` gates change
+  nothing the cases see. What the cases play: above ("What the cases play").
+* **The intro and the loop** (decision 2, "or what the facts show works"):
+  measured with Movie Maker (`--write-movie`: each frame's audio mixed in
+  step with it; Fire, a 16.05 s intro, against each part alone;
+  `out/_work/probe_gapless.gd`, `gapless2.py`): an `AudioStreamInteractive`
+  clip's auto advance starts the loop 628 samples (13 ms) before the
+  intro's end, with or without a no-fade transition; an
+  `AudioStreamPlaylist` (no fade, no loop) joins exactly but goes silent
+  after one pass of the loop part (it ends a stream after its length, also
+  when the stream loops; wrapping the part in a synchronized or randomizer
+  stream did not help, in an interactive one nothing played); a transition
+  from the intro clip's end to the loop clip (no fade), queued with
+  `switch_to_clip` right after `play`, starts the loop 91 samples (1.9 ms)
+  before the intro's last decoded sample (about 95 samples of decoder
+  padding past the file's length), 140 after a 2 s paused start, and the
+  loop then matches the part alone sample for sample (34 s, two passes).
+  Built so. The old `finished` signal started the loop 65 samples late in
+  Movie Maker; in real time it is a frame or more.
+* **The fades** (decision 1): not Tweens (they run on the engine's delta, not
+  the game clock, and would end off the steps' frames, moving every wait for
+  a fade down and the next track's start: the check asks for the same times
+  within a frame). `MusicTrack.advance` keeps `OggStreamer`'s 100 ms steps
+  (the same accumulator of Main's elapsed time), so the volumes, the ends
+  and the end actions are the old ones; between two steps the player
+  follows the law's curve, (1 + 2 × volume) × (1 ± 2 × step)^(t / 100 ms),
+  every frame (a straight line for a fade shorter than about 111 ms). A
+  headless probe (`out/_work/probe_curve.gd`): the volume on each step's
+  frame equals the old table, the frames between are on the curve, the
+  pause lands 1,500 ms after the FAST fade's start.
+* **Built.** `main/Music.gd` (new code, 126 lines; `project.godot`'s
+  `[autoload]` after `Game`), `main/MusicTrack.gd` (225),
+  `default_bus_layout.tres` (Master; Music, SFX). The callers: `GameMode`
+  (`Music.open`, the track's `play`, `fade`, `stop`, `is_fading_down`,
+  `set_initial_volume`, `has_file`), `VillageStoryTimeLine`, `VillageStory`
+  (`track_name`), `Labyrinth`, `BossBattleArea`, Main (`Music.tick`,
+  `stop_all`; its `Audio` node keeps the sound effects), `GameCore.exitGame`;
+  `SoundPlayer`'s pool on the SFX bus.
+* **Deleted:** `OggStreamer.gd` (243 lines: no facade, above), its dead
+  members with it (`isPlaying`, `mute_`, `play`'s fade in, the `finished`
+  handler), and `ClassRegistry`'s and `docs/class_map.tsv`'s six sound
+  entries (`OggStreamer` and the five classes Godot replaced). The git
+  history up to 9fa23bba has them.
+* **Parity** (tolerance 0; from a copy of the change, `_music`): the
+  37-case smoke set with `--mute` (793 shots identical to `a0base`, the
+  same error and leak lines) and with the music on (its 769 audio events
+  the same as `a1alog`'s, every one at the same game time); then every
+  case. `a2after` (`--mute`) vs. `a0base`: 446 cases, 11,656 shots
+  identical, 0 log fails, the same script, error and leak lines in every
+  case (3, 2,421 and 16 in all). `a2alog` (the music on) vs. `a0base`:
+  11,656 shots identical, 0 log fails, the same script and error lines in
+  every case (leak lines in 237 cases, only 110 of them among `a1alog`'s
+  214: the race). Its audio log vs. `a1alog`'s
+  (`audio_log_compare.py`): 4,993 events on each side, every one matched
+  in order and at the same game time, in all 446 cases; the one difference
+  is the decision's: `a1alog`'s three `loop` events (an intro's end in
+  wall-clock time), which the gapless stream has not. So the calls, their
+  times, the fades' lengths, targets and end volumes, the pauses, resumes
+  and kills are the old ones. Every run of the four sets exited with 0 (446
+  of 446), 3 jobs, about 35 minutes each at 4.5 to 5 GB free.
+* **Normal runs** (deliverable 3; no `--seed`, the music on, a real audio
+  device, windowed, one at a time, an empty APPDATA each, the audio log;
+  `out/_work/norm_audio.sh`, `norm_audio/*.txt`), each on the old code
+  (the `_alog` copy) and the new one: A, the title, New game (Easy), the
+  prolog's three cutscenes skipped with START, the Forest of Reil, the menu
+  and back; B, Forest Path with "Slot 1": a random battle, won with the
+  console's `kill`, its end; C, night Zazo with "Slot 1": the walk to the
+  Inn, the Inn, back (night Zazo has no villagers to block the walk); D,
+  "Meeting with Gerbias" with "Start demon2": a cutscene whose music
+  continues its village's, into the village; E, 45 s on Forest Path (Forest
+  Intro's 36.5 s intro into its loop). Every run ended by Escape (the
+  player's quit) with exit code 0, no script error, no leak line; the only
+  error lines are C's, the night Inn's two missing images, logged every
+  frame (1,024 and 1,026: legacy content, as in `zazo_night_1`). Old and new
+  play the same events in the same order (31, 17, 15, 5 and 4), the old
+  code's E one more: its `loop` 36.52 s after the track started (the intro
+  is 36.50 s long: the `finished` signal's lateness).
+* **Where the plan was wrong or short:** "HALF 0.6" (the menu, a riddle and a
+  store door fade to 0.36: `setMusicMode` makes a fade out's length its
+  target); the fades do not last FAST or SLOW (the law's steps end at 800
+  to 2,500 ms by the range, a step past the target); `--mute` keeps only
+  `GameMode` from making tracks (the boss areas' "Level Up" and the
+  cutscenes' songs played in every parity case); "189 `playSound` calls"
+  are 124 (in 39 files); the decision's `AudioStreamInteractive` that
+  auto-advances overlaps the parts (13 ms) and a playlist cannot loop its
+  last part: the queued transition is what works; Tweens cannot keep the
+  times the check asks for.
+* **Found on the way:** a cutscene skipped with START (`exit(EXIT)`) never
+  stops its time line's own tracks: after a new game's skipped prolog its
+  "Intro" plays on at full volume under "Celis at Night", the Forest of
+  Reil and every place after, until the game quits (normal run A, both
+  codes; the parity cases that skip it too); played to its end the prolog
+  fades it out (at 274 s, `story_prolog`). The Java's too. Very likely
+  `TODO.md`'s "two pieces of music at the Zodiac place … sounds like the
+  prolog music" (a ticket, with the audio log as its check). Also: a
+  cutscene's track does not fade in when it starts (its first fade asks for
+  the volume it has); a labyrinth battle's music and a cutscene's start
+  over the previous music's fade out (the gate asks the wrong mode);
+  `Labyrinth.leaveBattle` kills the battle's music at 100 ms unfaded (its
+  length is `SoundValues.NORMAL`); "Level Up" never plays in a labyrinth
+  (its `notifySwitchMusic` is empty); the tracks "greattemple" and "Berca
+  Wind Sound" have no file; the music-on runs' exit leak lines are a
+  wall-clock race of the Dummy driver. The game's quirks are kept (the
+  Java's), listed for `TODO.md`'s audio tickets.
+
+**Prepared after the audio part (2026-11-28): saves next.** Neither 9.3's
+saves questions nor decisions 3, 6 and 8 are answered, so this is a
+recommendation: **saves** (`docs/phase4_3_saves_prompt.md`, with 9.3's
+recommended answers filled in as its decisions, to change before running
+it).
+
+* **Why saves now.** It is the last part of 4.3, small (S), changes no
+  picture, and its checks already work: every `--load` case reads the
+  shipped saves; `store_church_save`, `menu_start_save` and
+  `title_continue_autosave` write and read back (`--seed` runs use
+  `user://saves_deterministic/`). The recommended answers keep the text
+  format, which is a working tool (the tickets' saves are edited by hand):
+  a written schema, a version line, a round-trip check over every shipped
+  and ticket save, `Save.crypt` deleted. Step C of the battle needs
+  decisions 3, 6 and 8 first.
+* **What saves meet.** `Save` (284 lines) and `Load` (489, an
+  `AbstractMapLoader`): about 3,550 text lines a save, mostly `node` and
+  `status`; 49 shipped `.sav` files under `maps/Banks` (13 at its top, 28
+  in `testStarts`, 8 in per-person folders) and 9 in `tickets/`; "Slot 2",
+  "Slot 3" and the `testStarts` saves are an older data version (loading
+  them asserts for each missing labyrinth node). `labpos` and the slots
+  (`SaveSlots`, the autosave, E1 to E3) are COTZ-005's. A round-trip tool
+  that names `Save` or `Load` is a launcher of its job (ARCHITECTURE
+  section 17, "Tools").
+* **The audio tickets** (decision 6 of the audio prompt: `TODO.md`'s world
+  map water sound, two tracks at once at the Zodiac place after the shadow
+  bosses, the cards' and hits' sounds) can go at any time, each checked
+  with the audio log (`parity.sh --music`, `audio_log_compare.py` against
+  `a2alog`); the quirks found here (the cutscenes' tracks that never fade
+  in, the starts over a fade out, the battle music's unfaded kill, "Level
+  Up" in labyrinths, the missing "greattemple" and "Berca Wind Sound") are
+  candidates for them. Volume options are decision 8's (the buses are
+  ready).
+* **Then:** step C of the battle once decisions 3, 6 and 8 are made (the
+  switches through `Game`, the input through the InputMap, the music
+  through `Music`); phase 5 after step C (plan 10: `Game` and `Music` get
+  their own `_process`).
 
 ### 9.4 Battle, cards and effects (largest)
 
@@ -6196,7 +6501,10 @@ When no mode draws through `g` any more:
   *Done in phase 4.3 (9.3):* the Organizer is the autoload `Game`; left for
   phase 5: its `update` and `draw` from its own `_process` (Main calls them
   now), Main's start flags read by it, and `GameCore`'s devices and
-  overlays gone with the legacy buttons (step C).
+  overlays gone with the legacy buttons (step C). Likewise the `Music`
+  autoload (phase 4.3's audio part): its `tick` from its own `_process`
+  (Main calls it after `Scheduler.process`, as `OggStreamer.tickAll` was),
+  once the game clock and the Scheduler are no longer Main's.
 * `update(ms)` becomes `_process(delta)`, and the
   `Values.originalFrameStep` workarounds go away.
 * `PORTING.md` becomes historical.
@@ -6494,6 +6802,30 @@ When no mode draws through `g` any more:
   `<tool>_job.gd` in `_initialize()` (ARCHITECTURE section 17, "Tools").
   Every `--script` run now loads the game's scripts (the autoload): about
   2.4 s instead of 0.25 s to start. A second autoload (audio) adds to both.
+  *The audio part:* `Music` names only legacy classes that `Game` already
+  leads to; the tools, launchers since, needed nothing.
+* **Audio runs in wall-clock time** (phase 4.3's audio part). Godot mixes in
+  its own thread at the device's pace, the Dummy driver's
+  (`--audio-driver Dummy`, no device) too: a player's position, an intro's
+  end (the old `finished`) and what the audio server still holds when a run
+  quits are wall-clock facts in a seeded, uncapped run. With the music on,
+  a case leaks the playbacks still held at its quit in some runs and not in
+  others (2 of 4 repeats of one case; `--verbose`: the music's
+  `AudioStreamPlaybackOggVorbis`, the sounds' `AudioStreamPlaybackWAV`,
+  their streams; 428 leak lines in 214 of 446 cases against 16 with
+  `--mute`). Compare the calls (the audio log, on the game clock), and leak
+  lines only between `--mute` sets; what is heard needs Movie Maker
+  (`--write-movie`, which mixes each frame's audio in step with it) or a
+  person.
+* **Stream joins are not what the class names promise** (phase 4.3's audio
+  part). An `AudioStreamInteractive` clip's auto advance starts the next
+  clip up to a mix chunk early (13 ms of intro and loop at once, measured);
+  an `AudioStreamPlaylist` joins exactly but ends its last stream after that
+  stream's length even when the stream loops (silence after one pass of
+  the loop part). A transition from the clip's end, queued with
+  `switch_to_clip` right after `play`, joins within about 2 ms, also after a
+  paused start. Measure a join (Movie Maker's WAV against each part alone,
+  `out/_work/probe_gapless.gd`, `gapless2.py`) before relying on it.
 
 ## 13. Open decisions
 
@@ -6604,6 +6936,10 @@ When no mode draws through `g` any more:
    a held key repeats as `GameAction` says, 480 ms and then every 90 ms on
    the game clock (checked every frame: 483 ms and 100 ms at 60 FPS), no
    longer at the OS's echo events; the pad keeps its 40 ms poll.
+   *Decided for the music (phase 4.3's audio part, 2026-11-28):* the fades
+   every frame on the game clock along the original's law, the volume and
+   the end on the old 100 ms steps (the waits for a fade down unchanged);
+   not Tweens (they run on the engine's delta, not the game clock).
 7. **Village top layer** (from the pilot, 6.7): *decided (phase 1
    rollout):* roofs and treetops are always drawn (6.1, the pilot's
    default). The legacy rule draws a piece only where a sprite overlaps it,
@@ -6626,7 +6962,9 @@ When no mode draws through `g` any more:
    the rig draws all of its 3D under every text; today the hand, the
    effects and the minimap are drawn over the texts before them) and the
    weather's front pass over a battle (under it since P2, 9.4) belong to
-   this decision.
+   this decision. *Phase 4.3's audio part:* the Music and SFX buses exist;
+   volume options are a new menu page of this decision (each a bus's
+   volume; `HelpPage`'s two entries never did anything).
 
 ## 14. Suggested order and size
 
@@ -6642,7 +6980,7 @@ Sizes are relative: S ≈ a focused session, XL ≈ many sessions.
 | 3 | Theme, Dialog, signs, emotions, fades, HUD. *Done through step B: the pilot (8.1: the Theme, the dialog family, the fade) and the rollout (8.3: emotions, mission display, pause overlays, cutscene images and texts, tutorials; the minimap stayed the 3D bridge's until closing 4.4); closed (8.4).* | M | 1 (or 2) | most of the remaining `draw(g)` |
 | 4.1 | World map + airship. *Done through step B (9.1): the scenes, the name plate, legacy vs. scene identical; closed (9.1).* | M | 1 (converter), 3 | — |
 | 4.2 | Title, game over, mini-games, stores, menu. *Done through step B (9.2: the pilot, the menu, the stores and the mini-games, one session each) and closed (9.2, "Closing phase 4.2").* | L | 3 | — |
-| 4.3 | Input, audio, saves, `Game` autoload. *Prepared (9.3). Part 1, the input wrapper, done and closed (9.3, "Results of the input wrapper": the InputMap's actions, the devices fed from them, AutoPlay through `Input.parse_input_event`; `--legacy=input` and the old layouts removed). Part 2, the `Game` autoload, done (9.3, "Results of the Game autoload": the Organizer's state and rules in the autoload `Game`, main.bank's places in `PlaceRegistry`, the 49 calls through it; `Organizer.gd` and `GameModeQueue.gd` deleted). Audio and saves wait for their decisions (9.3's questions; "Prepared after the Game autoload" recommends audio next).* | M | any time after 0; the autoload is best after 4.2 | 5; step C (the input wrapper) |
+| 4.3 | Input, audio, saves, `Game` autoload. *Prepared (9.3). Part 1, the input wrapper, done and closed (9.3, "Results of the input wrapper": the InputMap's actions, the devices fed from them, AutoPlay through `Input.parse_input_event`; `--legacy=input` and the old layouts removed). Part 2, the `Game` autoload, done (9.3, "Results of the Game autoload": the Organizer's state and rules in the autoload `Game`, main.bank's places in `PlaceRegistry`, the 49 calls through it; `Organizer.gd` and `GameModeQueue.gd` deleted). Part 3, audio, done (9.3, "Results of the audio part": the autoload `Music` and `MusicTrack`, the gapless intro to loop, the fades every frame on the original's steps, the Music and SFX buses, the audio log; `OggStreamer.gd` deleted). Saves wait for their decisions (9.3's questions; "Prepared after the audio part" recommends saves next).* | M | any time after 0; the autoload is best after 4.2 | 5; step C (the input wrapper) |
 | 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed).* | XL | 2, 3 | 5; step C of the battle |
 | 5 | Remove the GL emulation; per-delta time | M | all of the above | — |
 

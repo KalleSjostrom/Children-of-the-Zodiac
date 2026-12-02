@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-11-25, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3's first part, the input wrapper, done and closed; its second part, the `Game` autoload, done)
+# Handoff: state of the Godot port (2026-11-28, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3's first part, the input wrapper, done and closed; its second part, the `Game` autoload, and its third, audio, done)
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -535,6 +535,53 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
 
+**Modernization phase 4.3, part 3 (audio): done** (2026-11-28; plan 9.3,
+"How the music and sounds worked before the `Music` autoload" and "Results
+of the audio part"; conventions in `docs/ARCHITECTURE.md` section 18;
+`docs/phase4_3_audio_prompt.md`):
+- The autoload `Music` (`main/Music.gd`) makes the tracks (`MusicTrack`,
+  `main/MusicTrack.gd`), owns their players on the Music bus and steps their
+  fades from `Main._process` (`tick`, where `OggStreamer.tickAll` was). A
+  track plays its intro and then its loop part through an
+  `AudioStreamInteractive` with a queued end-of-intro transition (within
+  about 2 ms; no `finished` signal); the fades follow the original's law
+  every frame on the game clock, with the old 100 ms steps' volumes and
+  ends (so every wait on a fade down falls in the same frame). Buses
+  (`default_bus_layout.tres`): Master, Music, SFX (0 dB each); `SoundPlayer`
+  plays on SFX. The policy (continue, the same track, FAST, SLOW, the
+  menu's fade to 0.36, the battle's starters, the cutscenes' tracks) stays
+  in the legacy modes, calling the track's API.
+- Deleted: `OggStreamer.gd` (243 lines; its callers use `Music.open` and the
+  track: 4 `OggStreamer.new`, the mode's `oggPlayer`), its dead members, and
+  `ClassRegistry`'s and the class map's six sound entries (the five
+  classes Godot replaced); the git history up to 9fa23bba has them.
+- The audio log (dev): `--audio-log` prints every music and sound call
+  (`main/AudioLog.gd`); `parity.sh record … --music` records cases with the
+  music on (Dummy driver, the log); `tools/parity/audio_log_compare.py`
+  compares two such sets.
+- Parity (tolerance 0; 446 cases, 11,656 shots; the baseline `a0base` on
+  9fa23bba equals `g3game`): the change with `--mute` (`a2after`, the set
+  kept) identical to it: every shot, every log, the per-case script, error
+  and leak lines (3, 2,421 and 16 in all). With the music on (`--music`):
+  the baseline's code (`a1alog`) and the change (`a2alog`, kept for the
+  audio tickets) have the same shots and logs as `a0base`, and the same
+  4,993 audio events at the same game times in every case; only the old
+  code's three wall-clock `loop` events (the intro's end) are gone. Their
+  exit leak lines vary from run to run (the audio server's playbacks at the
+  quit, Dummy driver): compare leak lines between `--mute` sets only.
+- Normal runs (no `--seed`, the music on, a real device; old and new code):
+  the title to a new game and the prolog, the menu over the Forest of Reil,
+  a battle's start and end, night Zazo's Inn and back, a cutscene that
+  continues its village's music, 45 s of Forest Intro (its intro into the
+  loop): the same audio events old and new, exit code 0 by Escape, no
+  script error, no leak line. Found: a cutscene skipped with START leaves
+  its own tracks playing (the prolog's "Intro" under everything after,
+  until the game quits; the Java's too): very likely `TODO.md`'s two
+  tracks at the Zodiac place. Kept, for the audio tickets.
+- Prepared (plan 9.3, "Prepared after the audio part"): saves next
+  (`docs/phase4_3_saves_prompt.md`, its decisions 9.3's recommended
+  answers).
+
 **Modernization phase 4.3, part 2 (the `Game` autoload): done** (2026-11-25;
 plan 9.3, "How the Organizer worked before the autoload" and "Results of the
 Game autoload"; conventions in `docs/ARCHITECTURE.md` section 17;
@@ -990,12 +1037,13 @@ decision 5 decided in plan section 13):
    (2026-11-20), and phase 4.4 is closed (2026-11-22): every mode is
    through step B and closed. Phase 4.3's first part, the input wrapper, is
    done and closed (2026-11-22), its second part, the `Game` autoload, done
-   (2026-11-25). Next (plan 9.3, "Prepared after the Game autoload"): audio
-   (`docs/phase4_3_audio_prompt.md`, its decisions 9.3's recommended
-   answers, to change before running it); saves after the answers to 9.3's
-   questions; step C of the converted modes, the battle's first, once
-   decisions 3, 6 and 8 are made (plan 13); phase 5 after step C. Record
-   goldens before each change.
+   (2026-11-25), its third, audio, done (2026-11-28). Next (plan 9.3,
+   "Prepared after the audio part"): saves
+   (`docs/phase4_3_saves_prompt.md`, its decisions 9.3's recommended
+   answers, to change before running it); the audio tickets of `TODO.md`
+   at any time (checked with the audio log); step C of the converted
+   modes, the battle's first, once decisions 3, 6 and 8 are made (plan 13);
+   phase 5 after step C. Record goldens before each change.
 
 1. **Performance:** since P2 the labyrinths with rain or snow run at 60 FPS
    (Forest Path was 35, Ice Cavern--Frozen Field 50; plan 6.12), and since
@@ -1010,9 +1058,11 @@ decision 5 decided in plan section 13):
    their bosses (the riddles and the stores' buying, selling, merging and
    resting have cases since phase 4.2). Compare look and timing with the original
    logic.
-3. **Polish (former step 4):** fades at 60 FPS, music transitions (all tests
-   so far ran with `--mute`), saves in `user://saves/`, export (install the
-   4.7 templates; `export_presets.cfg` already includes `maps/*`).
+3. **Polish (former step 4):** fades at 60 FPS, music transitions (the
+   parity cases run `--mute`; `parity.sh record … --music` and the audio log
+   check what plays, a person what is heard; `TODO.md`'s audio items),
+   saves in `user://saves/`, export (install the 4.7 templates;
+   `export_presets.cfg` already includes `maps/*`).
 
 ## Useful facts
 
@@ -1027,7 +1077,15 @@ decision 5 decided in plan section 13):
   registered after the tool is compiled: "Identifier not found: Game";
   ARCHITECTURE section 17, "Tools"); the tools of `tools/art`,
   `tools/import` and `tools/village_remake` are, with unchanged command
-  lines.
+  lines. The `Music` autoload (`main/Music.gd`, since phase 4.3's audio
+  part) is instantiated too, at no measurable cost (2.54 s either way).
+- Audio: the music is the `Music` autoload's (tracks on the Music bus, the
+  sound effects on SFX; ARCHITECTURE section 18). `--audio-log` prints
+  every music and sound call; `tools/parity/parity.sh record <set> --music`
+  records cases with the music on (Dummy driver, the log) and
+  `tools/parity/audio_log_compare.py <a> <b>` compares two such sets. Godot
+  mixes in wall-clock time, also with the Dummy driver: an intro's end and
+  the exit leak lines of `--music` runs vary from run to run.
 - Run a test: `Godot --path . -- --mute [--load="Slot 1"] [--start=<place>]
   --autoplay=tools/autoplay/<script>.txt --shots=<dir>` (add `--headless` for
   a run without screenshots). AutoPlay prints `mode=<game mode> sub=<battle>
