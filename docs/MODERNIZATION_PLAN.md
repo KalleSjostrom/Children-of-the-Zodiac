@@ -3708,7 +3708,11 @@ Cheater, dev only, draws one `MenuList` instead of its legacy list). Only
   the buses; the policy stays in `GameMode` until step C.*
 * **Saves:** JSON (or a Resource) under `user://saves/`, plus a reader for
   the old text format so the 24 shipped `.sav` files still load. Add the
-  "last save data" and autosave items from `TODO.md` here.
+  "last save data" and autosave items from `TODO.md` here. *Done otherwise
+  (part 4; "Results of the saves part"): the text kept as the format (the
+  user's decision), with a schema (`docs/SAVES.md`), a version line and a
+  round-trip check (`tools/saves/`); `Save.crypt` deleted. The autosave and
+  the slot dates were COTZ-005's.*
 
 **Prepared after closing phase 4.2 (2026-11-07).** What 4.3 touches, and
 what checks it (counts as of the closing):
@@ -4625,6 +4629,246 @@ it).
   switches through `Game`, the input through the InputMap, the music
   through `Music`); phase 5 after step C (plan 10: `Game` and `Music` get
   their own `_process`).
+
+**How the saves worked before the schema (phase 4.3's fourth part,
+`docs/phase4_3_saves_prompt.md`; 2026-12-02).** Where it adds to "Prepared
+after the audio part" and the saves questions, or differs from them
+(`docs/SAVES.md` has the schema built from it):
+
+* **The files.** 58: 49 under `maps/Banks` (13 at its top, 28 in
+  `testStarts`, 8 in the per-person folders: `Hampus` 1, `Jonas` 1,
+  `Recording` 2, `Selle` 4) and 9 in `tickets/` (COTZ-001, 003, 005, 008,
+  009, 013, 023, 024, 025: a `Slot 1.sav` each). The 49 are the original
+  game's byte for byte (the two `Recording` files had CR LF there);
+  `RealStart.sav` is `Start.sav`. All ASCII with LF. Hand-made and
+  commented: `Start`, `RealStart`, the five `Start …` at the top, `Start mt
+  cesadur class3 level3` and the 28 `testStarts` (36); written by the Java
+  game: the slots, `E1`, `testStart` and the per-person saves; by the
+  port: the tickets' (COTZ-013 edited by hand: its first `start` swapped,
+  the old one commented out; its party listed twice). Two more,
+  `src/util/Slot 1.sav` and `src/util/Start.sav`, are byte copies that
+  nothing reads (not in `file_index.txt`; with the tickets' commit
+  effe610a).
+* **The line kinds** (SAVES.md sections 3 and 4): `start`, `labpos`
+  (COTZ-005; two ticket saves), `character`/`exCharacter` (15 attributes),
+  `rightHand`/`leftHand`/`armor`, `characterdeck`, `card`,
+  `partyweapons`/`partyshields`/`partyarmors`, `info`, `item`, `maindeck`,
+  `status`, `storedTrigger` (three files), `visitedNodes`/`visitedRoads`,
+  `labmap`, `node`, `lastlab`, `counter`, `end`; `Save` writes them in
+  that order, names with `_` for a space. `Load` reads the lines in any
+  order with few dependencies (a character before its equipment and deck,
+  `info` before the items and the main deck, a `labmap` before its nodes)
+  and accepts what `Save` never writes: `#` and `/* */` comments, blank
+  lines, `time day` (the Java's `writeHeader` had it commented out) and any
+  unknown kind (ignored: the starts' typo `partywcards.offense.pons`),
+  equipment without its number, a card without `all` or with a price, `--`
+  attributes, `status a -> b v` (the two names joined), names in another
+  case (statuses, `labmap`, `counter`), a party listed twice (COTZ-019).
+* **Where a slot is read from** (`Load.parseFile`): `Start` from
+  `maps/Banks`; an absolute path; `Save.saveDir()`; `lib/` (the original's
+  folder: there is none, the branch never finds a file); `maps/Banks`
+  through the case-insensitive index, sub folders too. The title's Continue
+  lists Slot 1–3 always, so an "Empty" slot loads the shipped save of that
+  name (COTZ-045); the autosave only when it exists; `E1`–`E3` no list
+  shows (only `--load`).
+* **Who saves and loads** (SAVES.md section 1): the menu's Save, the
+  Church, the autosaves (entering a place, after a labyrinth battle), the
+  keys 6 to 8, the console's `save`; the title's Continue and New game,
+  `--load` (without `--start` the game starts at the save's place: the
+  ticket workflow's "`--load` alone stops at the title" is out of date),
+  `Game.jump_to` and the Cheater (`Start` when nothing is loaded). Not in
+  the plan: the menu's start page has a Load branch (`StartPage`) that no
+  menu reaches (the Java's "Load" entry sat in the `else` of `if (true)`;
+  COTZ-005 removed it); `Load.setupForTest` is called only by
+  `EnemyFactory.main`, a Java test main nothing calls.
+* **What a load resets and keeps** (SAVES.md section 7). `Load.reset` and
+  `Database.reset` clear the party, the items, the statuses, `Visited`, the
+  visited floors; not reset (the Java's code too): the equipment bank's
+  equipped flags (`EquipmentFactory.getEquipment` hands out one shared
+  object per name), the bestiary's counters, `Database.lastVisitedLabyrinth`
+  and the registry's run-time keys. Shown with the round-trip tool (both
+  files in one run): `Start` then `Slot 1` loses Slot 1's backpack Silver
+  Knife and Iron Axe at its next save (Start's Zalzi and Borealis wear
+  them); `Slot 1` then `Start` saves Slot 1's counters of 23 enemies and
+  its `lastlab` into the new game. `tickets/triage.md` S1 to S3.
+* **Which cases load and which save** (a probe: a copy of the baseline
+  with a print in `Save.saveGame` and in `Load.parseFile`'s branches, every
+  case headless; `out/_work/s_probe_patch.py`, `s_probe_report.py`): 279
+  cases load `Slot 1` (`title_continue` through the title's Continue, its
+  "Empty" slot), 144 `Start` (four through the title's New game), 12 `Start demon2`, 6 `Start Menthu1`, 4 `Start demon1`, all from
+  `maps/Banks`. Four save: `dungeon_save_load` (the console's `save 2` on
+  Grivera--Second Floor, with `labpos`, then Continue loads it from the
+  run's save folder), `menu_start_save` (Slot 1), `store_church_save` (Slot
+  2), `title_continue_autosave` (the autosave on `goto Alares` and `save
+  2`; Continue loads the autosave). No other case autosaves (the shipped
+  saves have no `difficulty`: Original).
+* **The questions' facts:** the `testStarts`, "Slot 2", "Slot 3" and the
+  per-person folders: what loading each meets is SAVES.md section 6 (the
+  older floors' nodes, "Silver Defense", decks over their size, starts that
+  are no place); nothing but the parity cases' five files is used by a case,
+  the title's Continue reaches the three slots, and only the HANDOFF names
+  the starts. `Save.crypt` had no caller (the Java's call is commented out).
+
+**The target layout** (built as proposed): the text stays the format
+(decision 1); `docs/SAVES.md` is its schema; `Save` writes `version 1`
+after `start` and `labpos` (`Save.VERSION`) and `Load` reads it
+(`Load.save_version`, 0 without the line; an assert for one it does not
+know); `Save.crypt` is deleted; the check is `tools/saves/`
+(`save_roundtrip.gd`, a launcher of its `_job.gd`, and `roundtrip.sh`, one
+process per file). Everything else in `Save`, `Load` and `SaveSlots` stays:
+it is the format's reader and writer, legacy code until a mode's step C
+needs otherwise.
+
+**Results of the saves part (phase 4.3, part 4; 2026-12-02).** The save
+files have a schema (`docs/SAVES.md`), a version line and a round-trip
+check; every case is as before, and every save loads as before
+(ARCHITECTURE section 19 has the conventions).
+
+* **Baseline** (on 2ff4cc0d): `tools/check.sh` 0 failed (505 scripts); the
+  446 cases (`s0base`, 11,656 shots) identical to `a2after` shot for shot
+  and log for log, with the same script errors (3), errors (2,421) and exit
+  leak lines (16) in every case. From a project copy, 3 jobs, 36 minutes at
+  about 5 GB free; every case exited 0.
+* **The round trip on the baseline's code** (deliverable 2;
+  `tools/saves/roundtrip.sh`, 58 files, about 8 s each): 7 files come back
+  byte for byte (the ticket saves of COTZ-001, 005, 008, 009, 023, 024,
+  025); 56 of 58 are stable on the second pass (the written file loaded
+  and saved again gives the same bytes). The two others, `Hampus` and
+  `testStart`, end with `lastlab Grivera` (no floor): `LabyrinthMap.convert`
+  raises a script error, the first save has no `lastlab`, the second takes
+  the last `labmap`'s. Every difference is explained by kind (SAVES.md
+  section 8; `out/_work/rt_explain.py` checks each against the rules):
+  * forms `Load` normalizes: comments, blank lines, spacing and `time`
+    dropped (the 36 hand-made starts), the equipment's number added (39
+    files), a card's `false` added (14), status names lower-cased and
+    `a -> b` joined, a status listed twice written once (43), `labmap`
+    names in `Load.prepare`'s capitals (11), counters lower-cased;
+  * what the data no longer has: 239 `node` lines of floors whose layout
+    changed since (an assert each, in 9 files: Grivera--Omnious Hall 22 in
+    each, Grivera--Corridor of Agony 15 in `Hampus`, The Sewers--South 22
+    and South East 1 in `Jonas`, Mt. Cesadur--Mountain Top 3) dropped, and
+    the 435 nodes the files lack written `false false` (Omnious Hall's
+    present layout, 414; one node each of Forest of Reil--Forest Path in 6
+    files and of Fire Cavern--Inferno in 7, node 200, which COTZ-024 added;
+    a few more); the counters of `dragon`, `menthuserpent` and
+    `greatertroll` (not in `enemyBank.bank`: a warning) dropped and every
+    bestiary enemy the file lacks written `0 0` (49 files); "Silver
+    Defense" (not in `equipment.bank`: Borealis' left hand in 12 hand-made
+    starts, an assert and three script errors) dropped; the cards past a
+    deck's size dropped by `Deck.insert` (12 hand-made starts: Zalzi has 28
+    for 15, five of them Borealis 16);
+  * the port's own repairs: `--` attributes written as -2147483648
+    (`testStart`), COTZ-003's values below it repaired (`repairLevel`),
+    COTZ-013's second party dropped (COTZ-019); the node order of `E1`
+    (the Java's `HashMap` order) and of the counters (the bestiary's).
+  The load errors: 9 files with 22 to 45 node asserts (the older data
+  version: Slot 2, Slot 3, testStart, Hampus, Jonas, the two Recording and
+  two Selle saves), 12 with the "Silver Defense" assert, 2 with the
+  `lastlab` script error; warnings for unknown counters and COTZ-013's
+  doubled party; no file fails to load. 31 start places are no place of main.bank: the 29
+  hand-made starts with `The_Story_of_the_World`, `E1`'s
+  `Forest_of_Reil--Deep_Forest` (the Java's emergency save wrote the mode's
+  name) and `Hampus`'s `world0.map-save`.
+* **The version line and `crypt`** (deliverable 3): `Save.writeHeader`
+  writes `version 1` after `start` and `labpos` (`Save.VERSION`); `Load`
+  reads it into `Load.save_version` (reset with the rest), versions 0 and 1
+  alike, an assert for another one (a later number, no number, not a
+  number), which is then read as today's format. `Save.crypt` (28 lines)
+  is deleted; the git history up to 2ff4cc0d has it. Checks: the round trip
+  again (`rt1`): every file written is the baseline's text plus the one
+  line after `start` (or `labpos`), byte for byte, the same 56 stable, the
+  same exit codes and error lines; a ticket save with `version 0` loads
+  and saves as version 1, with `version 1` comes back identical, with
+  `version 2`, `version x` and `version` alone one assert each, the rest
+  loaded as before.
+* **Parity** (tolerance 0; from a copy of the change, `_after`): the
+  15-case smoke set (`s1smoke`: the four save cases, the title's Continue
+  and New game, a village, a labyrinth, a battle, a boss, the world map, a
+  cutscene, a game over, a save point) and every case (`s1after`) vs. the
+  baseline: the smoke set's 266 shots identical, 0 log fails, no error
+  line in either; every case: 446 cases, 11,656 shots identical, 0 log
+  fails, the same script, error and leak lines in every case (3, 2,421 and
+  16 in all); every run exited with 0 (446 of 446), 3 jobs, 35 minutes at
+  about 5 GB free. The probe, the round trips and these sets ran one after
+  the other, nothing beside a recording.
+* **The saves the save cases write** (`out/_work/s_savecases.sh`: each of
+  the four cases run as parity runs it, with an APPDATA of its own, its
+  `user://saves_deterministic/` copied out): five files (`dungeon_save_load`'s
+  Slot 2 with `labpos Grivera--Second_Floor 118 3`, `menu_start_save`'s Slot
+  1, `store_church_save`'s Slot 2, `title_continue_autosave`'s Autosave and
+  Slot 2), each with `version 1` after its `start` (and `labpos`); each
+  loaded by `--load=<its path>` alone (seeded, windowed): exit 0, no error,
+  at its place (the floor's save at node 118 facing 3, as saved); the round
+  trip on them: all five identical byte for byte and stable.
+* **Normal runs** (no `--seed`, windowed, the music on, an APPDATA of its
+  own; `out/_work/norm_saves.sh`, `norm_saves/*.txt`): A, `--load="Slot 1"
+  --start=landAlares --status=difficulty:1`: the console's `goto Alares`
+  (the autosave), the menu's Save to Slot 1, the key 7 in the menu (E2),
+  the key 6 in Alares (E1), the Church's save to Slot 2 (through the
+  Cheater), the key 8 in the Church (E3), then the title's Continue:
+  Autosave, Slot 1 and Slot 2 loaded in turn, each in Alares; a real
+  Escape: exit 0, no script error, the only error and warning lines the
+  known exit leak report of a normal run with the music on (861 objects, 2
+  resources: the Game autoload's results) and the shipped Slot 1's `dragon`
+  counter. Every file has `version 1` after `start`. B, each E file loaded
+  by `--load` alone: E1 in Alares, exit 0, no error line. E2 and E3 have an
+  empty `start` (the keys in the menu and in a store: `Save.place_for`
+  gives the mode's name, which the menu and the stores have not; the
+  Java's too): loading them logs a tokenizer error and "Game: unknown place
+  ''" and shows the title (exit 0; triage S8).
+* **Where the plan was wrong or short:** "49 shipped files: 13 at the top,
+  28 in `testStarts`, 8 in per-person folders" is right, but they are all
+  the original game's (two with other line ends), and `RealStart` is
+  `Start`; "loading them asserts for each missing labyrinth node" holds for
+  `Slot 2` and `Slot 3` and seven more developer saves, not for the
+  `testStarts`: those (and five more hand-made starts) assert for a missing
+  equipment ("Silver Defense") or lose cards past their decks' size, and
+  start at a place main.bank no longer has (`The_Story_of_the_World`):
+  without `--start` the game shows the title, with "Game: unknown place"; the menu has no Load; a load does not reset
+  everything (the equipped flags, the bestiary, the last floor: S1 to S3);
+  the ticket workflow's "`--load` alone stops at the title screen" is out of
+  date (it starts at the save's place since the `Game` autoload, or
+  earlier).
+* **Found on the way:** the cross-load state above (the Java's; S1 is a
+  real loss of equipment for a player who loads a second game in one
+  session); the emergency keys in the menu or a store save no place (S8:
+  such a file loads the title); `lib/` in `Load.parseFile` and `Load.setupForTest` and the
+  menu's Load branch are dead; `src/util/*.sav` are stray copies; a hand
+  edit's typo (an unknown kind, a missing equipment, a deck too long) is
+  dropped without a word or with an assert: the round trip shows it.
+
+**Prepared after the saves part (2026-12-02): step C of the battle next.**
+Phase 4.3 is done (the input wrapper, the `Game` autoload, audio, saves);
+every mode is through step B and closed. Decisions 3, 6 and 8 are still
+open, so this is a recommendation with proposed answers
+(`docs/phase4_4_stepc_prompt.md`, to change before running it).
+
+* **Why step C of the battle now.** Plan 14 leaves step C of the converted
+  modes and phase 5; phase 5 can only remove the GL emulation where a
+  mode's step C places its nodes itself, and the battle is the largest mode
+  and the most tied to the bridge (its parts sit in the chunks and slots).
+  Phase 4.3 gave it what it needs: the switches through `Game`, the input
+  through the InputMap (the legacy `gameActions[…]` stay readable), the
+  music through `Music`.
+* **The proposed decisions:** 3, step C now, the battle first; 6, today's
+  speed for the battle's motion in step C (a step of 0.1 an update becomes
+  6 a second: the same motion at 60 FPS, smooth at others; the AutoPlay
+  scripts reach the same states, so the logic can be compared exactly),
+  the original's (about half) a tuning ticket after it; 8, the legacy look
+  kept. The user may choose the original's speed at once: then the
+  scripts' timings and the shots of every battle case change, and only the
+  logic check below compares.
+* **What it needs first:** a check that survives the loss of exact pixels:
+  a battle log (dev, `--battle-log`, like the audio log: every logic event
+  on the game clock: turns, cards, targets, damage, misses, criticals, the
+  waits' ends, the random draws), recorded on the 45 battle cases before
+  any change; the facts of the battle's per-update motion and what logic
+  waits on it (ARCHITECTURE section 15, "After the closing", lists the
+  motion); then a pilot, the slides (the rows, the deck, the legend), as
+  nodes that move themselves.
+* **Not before it:** the audio tickets and the saves' quirks (S1 to S7,
+  COTZ-045) are tickets for any time (the audio log and the round trip are
+  their checks); volume options wait for decision 8.
 
 ### 9.4 Battle, cards and effects (largest)
 
@@ -6826,6 +7070,21 @@ When no mode draws through `g` any more:
   `switch_to_clip` right after `play`, joins within about 2 ms, also after a
   paused start. Measure a join (Movie Maker's WAV against each part alone,
   `out/_work/probe_gapless.gd`, `gapless2.py`) before relying on it.
+* **A load keeps the game before it** (phase 4.3's saves part). `Load`
+  resets the party and the Database, not the equipment bank's shared
+  objects (their equipped flags), the bestiary or the last visited floor:
+  a second game loaded in the same session inherits them (a backpack piece
+  the first game wore is lost at the next save; 9.3, triage S1 to S3; the
+  Java's too). A tool that loads several saves must run one process per
+  file (`tools/saves/roundtrip.sh` does), and a step C that rebuilds the
+  party or the equipment should start from a clean state per load.
+* **Text data drops what it cannot use** (phase 4.3's saves part). The
+  legacy readers ignore an unknown line kind, cap a deck at its size
+  (`Deck.insert`) and assert, then go on, for a missing equipment or node:
+  a typo in a hand-edited save (or `.bank`, `.char`, `.seq`) loses that
+  line without a word in a release build. Run the round trip
+  (`tools/saves/roundtrip.sh <out> <file>`) on an edited save; its report
+  lists every line the game dropped or changed.
 
 ## 13. Open decisions
 
@@ -6860,7 +7119,10 @@ When no mode draws through `g` any more:
    C can read the InputMap's actions; the legacy `gameActions[…]` stay for
    the modes still legacy. *The `Game` autoload is done (9.3, 2026-11-25):*
    a step C switches modes through `Game`; the rules inside `GameMode` (the
-   fade's `done` set in the draw, the music) move with it.
+   fade's `done` set in the draw, the music) move with it. *Phase 4.3 is
+   done (9.3, 2026-12-02):* "Prepared after the saves part" proposes
+   answers to 3, 6 and 8 for step C of the battle
+   (`docs/phase4_4_stepc_prompt.md`, to change before running it).
 4. **Resolution:** keep the 1024×768, 4:3 virtual screen (recommended for
    now; menus, battle and dungeons assume it). Scenes make widescreen
    villages possible later.
@@ -6873,6 +7135,9 @@ When no mode draws through `g` any more:
    *Phase 4.3's `Game` autoload:* main.bank stays the data; its registry
    (`PlaceRegistry`) reads it at start through the legacy tokenizer, with
    the run-time changes as an overlay (9.3): no generated resource.
+   *Phase 4.3's saves part (decided by the user):* the saves stay text too,
+   with a written schema (`docs/SAVES.md`), a version line and a round-trip
+   check (`tools/saves/`); no JSON or Resource reader (9.3).
 6. **Time base** (2.5): when motion moves to nodes, which speed is the
    target?
    * The original's feel: about 30 updates/s, expressed as per-second
@@ -6980,7 +7245,7 @@ Sizes are relative: S ≈ a focused session, XL ≈ many sessions.
 | 3 | Theme, Dialog, signs, emotions, fades, HUD. *Done through step B: the pilot (8.1: the Theme, the dialog family, the fade) and the rollout (8.3: emotions, mission display, pause overlays, cutscene images and texts, tutorials; the minimap stayed the 3D bridge's until closing 4.4); closed (8.4).* | M | 1 (or 2) | most of the remaining `draw(g)` |
 | 4.1 | World map + airship. *Done through step B (9.1): the scenes, the name plate, legacy vs. scene identical; closed (9.1).* | M | 1 (converter), 3 | — |
 | 4.2 | Title, game over, mini-games, stores, menu. *Done through step B (9.2: the pilot, the menu, the stores and the mini-games, one session each) and closed (9.2, "Closing phase 4.2").* | L | 3 | — |
-| 4.3 | Input, audio, saves, `Game` autoload. *Prepared (9.3). Part 1, the input wrapper, done and closed (9.3, "Results of the input wrapper": the InputMap's actions, the devices fed from them, AutoPlay through `Input.parse_input_event`; `--legacy=input` and the old layouts removed). Part 2, the `Game` autoload, done (9.3, "Results of the Game autoload": the Organizer's state and rules in the autoload `Game`, main.bank's places in `PlaceRegistry`, the 49 calls through it; `Organizer.gd` and `GameModeQueue.gd` deleted). Part 3, audio, done (9.3, "Results of the audio part": the autoload `Music` and `MusicTrack`, the gapless intro to loop, the fades every frame on the original's steps, the Music and SFX buses, the audio log; `OggStreamer.gd` deleted). Saves wait for their decisions (9.3's questions; "Prepared after the audio part" recommends saves next).* | M | any time after 0; the autoload is best after 4.2 | 5; step C (the input wrapper) |
+| 4.3 | Input, audio, saves, `Game` autoload. *Prepared (9.3). Part 1, the input wrapper, done and closed (9.3, "Results of the input wrapper": the InputMap's actions, the devices fed from them, AutoPlay through `Input.parse_input_event`; `--legacy=input` and the old layouts removed). Part 2, the `Game` autoload, done (9.3, "Results of the Game autoload": the Organizer's state and rules in the autoload `Game`, main.bank's places in `PlaceRegistry`, the 49 calls through it; `Organizer.gd` and `GameModeQueue.gd` deleted). Part 3, audio, done (9.3, "Results of the audio part": the autoload `Music` and `MusicTrack`, the gapless intro to loop, the fades every frame on the original's steps, the Music and SFX buses, the audio log; `OggStreamer.gd` deleted). Part 4, saves, done (9.3, "Results of the saves part": the text kept with a schema, `docs/SAVES.md`, a version line and a round-trip check, `tools/saves/`; `Save.crypt` deleted): phase 4.3 is done; "Prepared after the saves part" recommends step C of the battle next.* | M | any time after 0; the autoload is best after 4.2 | 5; step C (the input wrapper) |
 | 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed).* | XL | 2, 3 | 5; step C of the battle |
 | 5 | Remove the GL emulation; per-delta time | M | all of the above | — |
 
@@ -7032,6 +7297,11 @@ fixed or deleted at any time.
     the menu never fades; `TutorialPage.drawHelp` is never called (its call
     is commented out in the Java); `MapPage.drawAll`'s `g.scale(3)` before
     its `pop` does nothing (as in the Java).
+  * *Found in phase 4.3's saves part:* `Load.parseFile`'s `Values.lib`
+    branch never finds a file (the port has no `lib/`); `Load.setupForTest`
+    is called only by `EnemyFactory.main`, a Java test main nothing calls;
+    `src/util/Slot 1.sav` and `src/util/Start.sav` are byte copies of the
+    shipped saves that nothing reads. `Save.crypt` was removed (9.3).
 * **Latent bugs:**
   * The particle kinds `rainparticle` and `sandparticle` have no class in
     `ParticleFactory`, so they create null bodies. The same bug is in the

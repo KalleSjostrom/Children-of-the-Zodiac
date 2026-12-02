@@ -26,8 +26,8 @@ How the game can be saved depends on the level (COTZ-005):
 * Off a save point the menu's Save is greyed out (it was always enabled in
   the original code, `if (true) // isOnSave`).
 * A save made in a labyrinth also stores the player's node and direction
-  (`labpos <floor> <address> <direction>` after the `start` line), so it
-  starts exactly there. An older save of a floor without a save point (the
+  (`labpos <floor> <address> <direction>` after the `start` line; the
+  format is `docs/SAVES.md`), so it starts exactly there. An older save of a floor without a save point (the
   COTZ-005 crash) starts at the floor's first door.
 * Autosaves go to the hidden slot `Autosave` (`user://saves/Autosave.sav`):
   after every labyrinth battle (with the position), and when a village, a

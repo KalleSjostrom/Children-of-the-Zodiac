@@ -104,5 +104,22 @@ Podd in the Civil House (COTZ-029) are the other two invisible villagers.
 | C6 | Byte-identical sets under other names or places: Borealis, Celis and Zalzi in The Prison Cell and in `Characters/`; GTyellowhair = Shaun; Petir = Ulph = Tito; Tilly = Smallie = Ludna; Gilo = Milo; Gregory = Podd; Amy = Merchant Amy, Dave = Merchant Dave, Pert = Merchant Pert, Willy = Merchant Willy; Farmer Bob = Felix; Juha = Earl. Pointing their `.char` lines at one set is a data change (check it with the `tour_*` cases) | yes | Low |
 | C7 | Emma (Zazo, Pensara - The School District), Farl (Zazo, `Characters/`) and Marcus (Zazo - Miner's Home, `Characters/`) exist twice with different art | yes | Low |
 
+## Found with the saves (phase 4.3, 2026-12-02), not ticketed
+
+The save files and what a load keeps (docs/SAVES.md sections 6 to 8,
+MODERNIZATION_PLAN.md 9.3, "How the saves worked"); kept, none fixed or
+deleted. COTZ-045 (Slot 2 and Slot 3) is the older data version's ticket.
+
+| ID | Quirk | Java too | Priority |
+|---|---|---|---|
+| S1 | A game loaded after another in the same session (Continue after a game over, a second Continue, New game after playing) keeps the first game's **equipped flags**: `EquipmentFactory.getEquipment` hands out the bank's one object per name and `Load` only sets the flags of what the new game equips. A piece the first game wore that the second has in its backpack stays flagged: the backpack lists skip it and the next save does not write it (lost). Seen (`tools/saves/save_roundtrip.gd` with both files in one run): `Start` then `Slot 1`: Slot 1's save loses its backpack's Silver Knife and Iron Axe (Zalzi and Borealis wear them in `Start`) | yes | Medium |
+| S2 | The same: the **bestiary's counters** of the enemies the second file does not list stay the first game's (`Bestiary` is built once; `Start.sav` lists none, so a new game after playing starts with the old counts and saves them: `Slot 1` then `Start` wrote Slot 1's counts of 23 enemies) | yes | Low |
+| S3 | The same: `Database.lastVisitedLabyrinth` stays the first game's when the second has no `labmap` (a new game): its next save writes the old `lastlab` (`Slot 1` then `Start`: Menthu's Lair--Hall of Memories) | yes | Low |
+| S4 | 29 hand-made starts (`Start mt cesadur class3 level3`, the 28 `testStarts`) start at `The_Story_of_the_World`, which main.bank does not have; `E1` at `Forest_of_Reil--Deep_Forest` (the Java's emergency save wrote the mode's name) and `Hampus` at `world0.map-save`: without `--start` each shows the title, with "Game: unknown place" | yes | Low |
+| S5 | 12 hand-made starts give Borealis the left hand "Silver Defense", which `equipment.bank` does not have: an assert and three script errors, the hand left empty | yes | Low |
+| S6 | 12 hand-made starts (`Start demon1`, `Start demon2`, `Start mt cesadur class3 level3` and 9 `testStarts`) give Zalzi 28 cards for his deck size of 15 (5 of them Borealis 16): `Deck.insert` drops the rest silently, so those parties play with the first 15 | yes | Low |
+| S7 | `Hampus` and `testStart` end with `lastlab Grivera` (no floor): `LabyrinthMap.convert` raises a script error; a save of them writes the last `labmap`'s floor instead | yes (an exception) | Low |
+| S8 | The emergency keys 6 to 8 in the menu or a store (the Church, an inn …) write `start` with no place: `Save.place_for` gives the mode's name, and those modes have none (COTZ-005 made the keys write the menu's place only where the mode is a place). Loading such a file logs a tokenizer error and "Game: unknown place ''" and shows the title; the save is lost for play. Seen in a normal run (E2 in the menu, E3 in the Church) | yes (the mode's name) | Medium |
+
 Code-side findings (dead code, latent bugs) are in MODERNIZATION_PLAN.md,
 "Appendix: side findings".

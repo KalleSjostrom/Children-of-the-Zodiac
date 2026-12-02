@@ -47,7 +47,9 @@ EquipmentFactory, LevelFactory, Load, Save, WeaponStoreFactory}.gd`, `src/info/D
 - The order of lines inside the `status`, `storedTrigger`, `counter` and labyrinth `node`
   blocks follows Dictionary insertion order instead of Java HashMap order. Load does not
   depend on the order.
-- `Save.crypt` (never called in the original) is ported with an inline `swapChars`.
+- `Save.crypt` (never called in the original) was ported with an inline `swapChars`; deleted
+  in phase 4.3's saves part (the git history up to 2ff4cc0d has it). The same part added the
+  `version` line (`Save.VERSION`, `Load.save_version`); `docs/SAVES.md` has the format.
 
 ## Not exactly faithful / risks
 

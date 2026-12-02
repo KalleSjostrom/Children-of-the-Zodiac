@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-11-28, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3's first part, the input wrapper, done and closed; its second part, the `Game` autoload, and its third, audio, done)
+# Handoff: state of the Godot port (2026-12-02, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves)
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -535,6 +535,43 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
 
+**Modernization phase 4.3, part 4 (saves): done** (2026-12-02; plan 9.3,
+"How the saves worked before the schema" and "Results of the saves part";
+the format in `docs/SAVES.md`, conventions in `docs/ARCHITECTURE.md` section
+19; `docs/phase4_3_saves_prompt.md`):
+- The format stays the original's text (the user's decision): `docs/SAVES.md`
+  is its schema (every line kind, the order `Save` writes, what `Load`
+  accepts besides, where slots are read from, who saves and loads, what a
+  load resets and keeps, the 58 shipped and ticket saves). `Save` writes
+  `version 1` after `start` and `labpos` (`Save.VERSION`); `Load` reads it
+  (`Load.save_version`, 0 without the line, an assert for an unknown one).
+  `Save.crypt` (uncalled) is deleted.
+- The round trip (`tools/saves/roundtrip.sh <out dir> [file...]`, the tool
+  `save_roundtrip.gd` a launcher of its job): each save loaded as `--load`
+  does, saved again into the out dir and compared, then the written file
+  loaded and saved once more (it must give the same bytes); one headless
+  process per file, its own APPDATA, `Save` writing only into
+  `user://saves_deterministic/`. On every shipped and ticket save: 7
+  identical, 56 of 58 stable (`Hampus` and `testStart` have a broken
+  `lastlab`), every difference explained by kind (SAVES.md section 8); with
+  the version line every written file is the old text plus that one line.
+- Parity (tolerance 0; 446 cases, 11,656 shots; the baseline `s0base` on
+  2ff4cc0d equals `a2after`): the change (`s1after`, the set kept) identical
+  to it, every shot, log and per-case script, error and leak line (3, 2,421
+  and 16 in all). The four cases that save write `version 1`; their five
+  files load by `--load` alone at their places and round-trip byte for byte.
+  A normal run (no `--seed`) saved by the menu, the Church, the autosave and
+  the keys 6 to 8 and loaded each slot from the title: exit 0, no script
+  error; the keys in the menu or a store write no place (triage S8).
+- Found (kept, `tickets/triage.md` S1 to S7): a game loaded after another in
+  the same session keeps the first one's equipped flags (a backpack piece
+  is lost at the next save), bestiary counters and last floor (the Java's);
+  29 hand-made starts begin at a place main.bank no longer has; 12 give
+  Borealis a missing equipment, 12 have decks past their size.
+- Prepared (plan 9.3, "Prepared after the saves part"): step C of the
+  battle next (`docs/phase4_4_stepc_prompt.md`, decisions 3, 6 and 8
+  proposed there, to change before running it).
+
 **Modernization phase 4.3, part 3 (audio): done** (2026-11-28; plan 9.3,
 "How the music and sounds worked before the `Music` autoload" and "Results
 of the audio part"; conventions in `docs/ARCHITECTURE.md` section 18;
@@ -1035,15 +1072,15 @@ decision 5 decided in plan section 13):
    (2026-11-18), the texts among the chunks with the attack background
    and the enemy's card, and the card effects that are not particles
    (2026-11-20), and phase 4.4 is closed (2026-11-22): every mode is
-   through step B and closed. Phase 4.3's first part, the input wrapper, is
-   done and closed (2026-11-22), its second part, the `Game` autoload, done
-   (2026-11-25), its third, audio, done (2026-11-28). Next (plan 9.3,
-   "Prepared after the audio part"): saves
-   (`docs/phase4_3_saves_prompt.md`, its decisions 9.3's recommended
-   answers, to change before running it); the audio tickets of `TODO.md`
-   at any time (checked with the audio log); step C of the converted
-   modes, the battle's first, once decisions 3, 6 and 8 are made (plan 13);
-   phase 5 after step C. Record goldens before each change.
+   through step B and closed. Phase 4.3 is done: the input wrapper (done and
+   closed, 2026-11-22), the `Game` autoload (2026-11-25), audio
+   (2026-11-28) and saves (2026-12-02). Next (plan 9.3, "Prepared after
+   the saves part"): step C of the battle (`docs/phase4_4_stepc_prompt.md`,
+   decisions 3, 6 and 8 proposed there, to change before running it);
+   the audio tickets of `TODO.md` and the saves' quirks
+   (`tickets/triage.md` S1 to S7, COTZ-045) at any time (checked with the
+   audio log and the round trip); phase 5 after step C. Record goldens
+   before each change.
 
 1. **Performance:** since P2 the labyrinths with rain or snow run at 60 FPS
    (Forest Path was 35, Ice Cavern--Frozen Field 50; plan 6.12), and since
@@ -1097,10 +1134,15 @@ decision 5 decided in plan section 13):
   no echo events for injected keys). A key sent right after a `shot` arrives
   late in a normal run (the shot's readback stalls the frame).
 - Use the shipped `Slot 1` (or `Start`) save with `--start`; the saves in
-  `maps/Banks/testStarts/` are from an older data version. Note that a normal
+  `maps/Banks/testStarts/` are from an older data version (they start at
+  `The_Story_of_the_World`, which main.bank no longer has: always give
+  `--start`). `--load` without `--start` starts at the save's place (at its
+  `labpos` node in a labyrinth). Note that a normal
   run reads `user://saves/<slot>.sav` first when it exists (a slot you saved
   in the game shadows the shipped one); deterministic runs (`--seed`) read
-  only the shipped saves.
+  only the shipped saves. The format is `docs/SAVES.md`; after editing a
+  save by hand, `tools/saves/roundtrip.sh <out dir> <file>` lists every
+  line the game drops or changes (about 8 s a file, headless).
 - Parity: `tools/parity/parity.sh record <set>` / `compare <a> <b>` /
   `ab "<args a>" "<args b>" [case…]`, see `docs/ARCHITECTURE.md` section 7.
   Runs are windowed (screenshots need a renderer); all 446 cases (11,656

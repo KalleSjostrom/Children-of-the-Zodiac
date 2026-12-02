@@ -103,6 +103,9 @@ tools/art/                the character images (section 9, "Character frames and
                           rewrite_sprite_frames.gd (launchers of their _job.gd, section 17),
                           character_sets.gd (the sets they work on)
 tools/parity/             screenshot comparison (section 7), contact_sheet.gd
+tools/saves/              the save files' round trip (section 19): save_roundtrip.gd (a launcher
+                          of its _job.gd, headless `--script`), roundtrip.sh (every shipped and
+                          ticket save, one process each)
 tools/village_remake/     village remakes from new art (section 9, "Village remakes"; headless
                           `--script`): remake_inventory.gd, remake_view.gd, remake_build.gd,
                           remake_check.gd (launchers of their _job.gd, section 17), remake_lib.gd,
@@ -356,7 +359,10 @@ section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
 fields before), with `GameCore.preDraw` and `drawOverlays` (its `testDraw` split): section 17; the Music
 autoload's `Music.open`, `stop_all` and a track's `play`, `fade`, `stop`, `is_fading_down`,
 `set_initial_volume`, `has_file` and `track_name` (the legacy modes' music, `OggStreamer`'s before) and
-`AudioLog` (the dev log, called by `SoundPlayer`): section 18. Closing phase 4.2 removed the
+`AudioLog` (the dev log, called by `SoundPlayer`): section 18; the saves' `Save.VERSION` and
+`Load.save_version` (the format's version line) beside COTZ-005's `Save.place_for`,
+`save_game_in`, `autosave`, `autosave_at`, `Load.take_labyrinth_position` and
+`Load.labyrinthPosition`: section 19. Closing phase 4.2 removed the
 wrappers that only chose between a legacy drawing and its twin, `AbstractPage.draw_list`,
 `StatusPage.draw_top`, `AbstractStore.draw_dim`, `RiddleGame.draw_dim`, `DeckPage`'s
 `_draw_deck` and `_draw_bar`: their call sites call the twin, plan 9.2; closing phase 4.4
@@ -2847,3 +2853,38 @@ times do not.
 17); it does nothing until a track is opened. A tool that names `Music` or
 `MusicTrack` is a launcher of its job, like any tool that names a game
 class.
+
+## 19. Saves (phase 4.3)
+
+A saved game stays the original's text format (plan 9.3, phase 4.3's saves
+part, decision 1): `Save` writes it, `Load` reads it, both legacy
+(`src/factories/`), and `docs/SAVES.md` is its schema: every line kind, the
+order `Save` writes, what `Load` accepts besides (the hand-made starts,
+older data), where slots are read from, who saves and loads, and what a
+load resets and keeps. No JSON or Resource reader exists (decision 2): a
+later format would be a new version of the text first.
+
+**Entry points** (section 6): `Save.saveGame(slot, place, labyrinth
+position)` and COTZ-005's `Save.place_for`, `save_game_in`, `autosave`,
+`autosave_at` and `saveDir` (`user://saves/`, or `user://saves_deterministic/`
+in a `--seed` run); `Load.loadGame(slot)` (a slot name, `Start`, or an
+absolute path without `.sav`), `Load.labyrinthPosition` and
+`take_labyrinth_position`; the slots and their dates are `SaveSlots`
+(`scenes/common/SaveSlots.gd`, docs/DIFFICULTY.md).
+
+**The version line.** `Save` writes `version <Save.VERSION>` (1) after
+`start` and `labpos`; `Load` keeps it in `Load.save_version` (0 for a file
+without the line: the same lines, every save written before) and asserts
+on a version it does not know, reading the file as today's. A change to the
+format raises `Save.VERSION`, makes `Load` read the versions before it
+(by `save_version`), and says so in SAVES.md.
+
+**The check** (`tools/saves/`): `roundtrip.sh <out dir> [file…]` loads every
+shipped and ticket save (or the files named), saves it again into the out
+dir and compares, then loads and saves the written file once more, which
+must give the same text ("stable"); one headless process per file (a load
+keeps state of the game before it, SAVES.md section 7), an APPDATA of its
+own, `Save` writing into `user://saves_deterministic/` only. Run it after a
+change to `Save`, `Load` or the data they name; the parity cases that save
+(`dungeon_save_load`, `menu_start_save`, `store_church_save`,
+`title_continue_autosave`) check the slots, the dates and loading back.

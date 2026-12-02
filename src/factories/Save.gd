@@ -2,14 +2,22 @@ class_name Save
 extends RefCounted
 ## Port of factories.Save: saves the game by writing a text file which Load
 ## can read. Files are written to SAVE_DIR (user://saves/<slot>.sav) instead
-## of Values.lib; the format is the same as the original (LF line endings).
+## of Values.lib; the format is the original's (LF line endings) with the
+## port's labpos and version lines.
 ##
 ## Port additions (COTZ-005): a game saved in a labyrinth also writes the
 ## player's node and direction ("labpos <floor> <address> <direction>", read
 ## by Load), so it can be saved anywhere on a floor; place_for and
 ## save_game_in give every caller the same start place; autosave and
 ## autosave_at write the autosave slot on Easy and Medium (SaveSlots).
+## Phase 4.3: the "version" line after them (VERSION). docs/SAVES.md has the
+## format.
 
+## The save format's version, written as "version <n>" after the start (and
+## labpos) line. Load reads a file without the line as version 0: the same
+## lines (every save written before phase 4.3's saves part); a later format
+## raises it (docs/SAVES.md).
+const VERSION := 1
 ## Directory the save games are written to (and first read from by Load).
 const SAVE_DIR = "user://saves/"
 ## Deterministic runs (J.deterministic) use their own directory, emptied by
@@ -69,43 +77,14 @@ func saveGame(saveSlot, place = null, labPos = null):
 		SaveSlots.note_saved(filename)
 
 
-## Unused in the original (call commented out): writes an obfuscated copy
-## of the given save file to <filename>.sav1.
-func crypt(file, filename):
-	var text: String = FileAccess.get_file_as_string(str(file))
-	var writer := SaveWriter.new()
-	var pos: int = 0
-	while true:
-		var buffer: Array = J.array(1024, 0)
-		var cnt: int = mini(1024, text.length() - pos)
-		if cnt <= 0:
-			cnt = -1
-		for i in range(maxi(cnt, 0)):
-			buffer[i] = text.unicode_at(pos + i)
-		# OggDecoder.swapChars(buffer, 0, cnt)
-		var i2: int = 0
-		while i2 < cnt:
-			var tempByte: int = buffer[i2]
-			buffer[i2] = buffer[i2 + 1]
-			buffer[i2 + 1] = tempByte
-			i2 += 2
-		var sb: String = ""
-		for i in range(buffer.size()):
-			buffer[i] += 1
-			sb += String.chr(buffer[i])
-		writer.println(sb)
-		if cnt <= 0:
-			break
-		pos += cnt
-	writer.writeTo(saveDir() + str(filename) + ".sav1")
-
-
-## Writes the start location (and the labyrinth position, if any).
+## Writes the start location (and the labyrinth position, if any), then the
+## format's version.
 func writeHeader(writer):
 	writer.println("start " + String(place).replace(" ", "_"))
 	if labyrinthPosition.size() == 3:
 		writer.println("labpos %s %d %d" % [String(labyrinthPosition[0]).replace(" ", "_"),
 				labyrinthPosition[1], labyrinthPosition[2]])
+	writer.println("version " + str(VERSION))
 
 
 ## The place (a main.bank name) that a game saved in the given mode starts

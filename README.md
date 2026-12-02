@@ -87,7 +87,10 @@ callable, params)`); AutoPlay scripts can run them with `console <line>`.
 
 Saves are written to Godot's user folder (`user://saves/`). Where the game
 can be saved, and the autosave of Easy and Medium, depend on the difficulty
-(`docs/DIFFICULTY.md`).
+(`docs/DIFFICULTY.md`). A save is a text file that can be edited by hand:
+`docs/SAVES.md` describes its lines, and `tools/saves/roundtrip.sh <out dir>
+<file>` loads and saves an edited file and lists what the game dropped or
+changed.
 
 ## How the port is organized
 
@@ -110,6 +113,7 @@ can be saved, and the autosave of Easy and Medium, depend on the difficulty
   `docs/ARCHITECTURE.md`; the modernization plan is
   `docs/MODERNIZATION_PLAN.md`.
 * Difficulty levels and their balancing: `docs/DIFFICULTY.md`.
+* The save file format: `docs/SAVES.md`.
 * `tools/check.sh [folders]` compiles all scripts headlessly and prints errors.
 
 ## Exporting

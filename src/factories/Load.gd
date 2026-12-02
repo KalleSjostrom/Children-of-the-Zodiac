@@ -7,6 +7,7 @@ extends AbstractMapLoader
 ## Other saves are read from Save.saveDir() (user://saves/) when they exist
 ## there, otherwise from Values.lib and then Values.Banks via
 ## GameResourceLoader (the shipped slot saves live in maps/Banks/).
+## docs/SAVES.md has the format and what a load resets and keeps.
 
 static var characters = []
 static var equipments = {}
@@ -20,6 +21,10 @@ static var hasLoaded_: bool = false
 ## Port addition (COTZ-005): the "labpos" of the loaded save ([floor,
 ## address, direction]), until the labyrinth takes it (take_labyrinth_position).
 static var labyrinthPosition: Array = []
+## Phase 4.3: the format version of the loaded save (its "version" line,
+## Save.VERSION); 0 for a file without one, which has the same lines
+## (docs/SAVES.md). For a later format's reader.
+static var save_version: int = 0
 var currentMap = null
 var currentCharacter = null
 
@@ -42,6 +47,7 @@ static func reset():
 	saveSlotName = "Start"
 	charDeck = false
 	labyrinthPosition = []
+	save_version = 0
 
 
 ## Java overloads: loadGame(String save) and loadGame() (uses the slot set
@@ -261,6 +267,13 @@ func executeCommand(command: String, tokenizer: StringTokenizer):
 		var floor: String = Values.convertKeepCase(tokenizer.nextToken())
 		var address: int = J.parseInt(tokenizer.nextToken())
 		labyrinthPosition = [floor, address, J.parseInt(tokenizer.nextToken())]
+	elif command == "version":
+		# Phase 4.3: versions 0 (no line) and 1 have the same lines; a later
+		# one (or no number) is read as this one.
+		var v: String = tokenizer.nextToken() if tokenizer.hasMoreTokens() else ""
+		var known: bool = v.is_valid_int() and int(v) >= 0 and int(v) <= Save.VERSION
+		assert(known, "Load: unknown save version '" + v + "'")
+		save_version = int(v) if known else Save.VERSION
 	elif command == "visitedNodes":
 		var zone: String = tokenizer.nextToken()
 		Visited.getVisited().getVnodes(zone).append(
