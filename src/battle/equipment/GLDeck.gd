@@ -4,8 +4,10 @@ extends AbstractDeck
 ## battle: a pile of cards, the shown slots, the save slot and the weapon.
 ##
 ## Port notes (merged overloads):
-## * update() and update(Character c): call update(c) to resynchronize this
-##   deck with the character's deck, update() for the per-frame update.
+## * update(Character c) resynchronizes this deck with the character's deck;
+##   the Java's per-frame update() stepped the slides of the deck and its
+##   weapon slots, which move themselves now (Slide, startSlides; step C of
+##   the battle, part 1).
 ## * drawTopCard(): without arguments it is the Java private drawTopCard()
 ##   (takes the top card from the pile); with (g, deck) it is
 ##   AbstractDeck.drawTopCard(g, deck).
@@ -42,12 +44,15 @@ func initDraw(g: Graphics):
 	initCards(g)
 
 
+## Java update(Character c) (see the header).
 func update(progress = null):
-	if progress != null:
-		_updateFromCharacter(progress)
-		return
-	super.update()
-	weaponDeck.update()
+	_updateFromCharacter(progress)
+
+
+## New slides of the deck and of its weapon slots, for the battle's scene to
+## run (BattleScene.set_deck: the current deck's move).
+func startSlides() -> Array[Slide]:
+	return [startSlide(), weaponDeck.startSlide()]
 
 
 ## Wraps the given deck into this 3D deck.
@@ -355,7 +360,7 @@ func show():
 
 
 func toggle():
-	if visible:
+	if isShown():
 		hide()
 	else:
 		show()

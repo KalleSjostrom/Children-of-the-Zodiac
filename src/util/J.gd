@@ -17,12 +17,17 @@ static var _rng_seeded := false
 static var deterministic := false
 static var gameClockMs := 0.0
 static var _seed_rng := RandomNumberGenerator.new()
+## Dev (the battle log, BattleLog.rng): the draws from J's generator (every
+## _rand() call is one) and the seeds nextSeed gave out, so far.
+static var draws := 0
+static var seeds := 0
 
 
 static func _rand() -> RandomNumberGenerator:
 	if not _rng_seeded:
 		_rng.randomize()
 		_rng_seeded = true
+	draws += 1
 	return _rng
 
 
@@ -37,6 +42,7 @@ static func setDeterministic(seed_value: int) -> void:
 
 ## A seed for a new generator, derived from the deterministic seed.
 static func nextSeed() -> int:
+	seeds += 1
 	return _seed_rng.randi()
 
 

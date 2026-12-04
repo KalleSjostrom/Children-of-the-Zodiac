@@ -143,7 +143,7 @@ func drawDeck(g, deck, a = null):
 ## Draws the pointer hand at the position xs[index] + offset.
 ## Bridge (phase 4.4's rollout, part 3): a PanelQuad in its batch's slot.
 func drawHand(g, index, offset):
-	if visible:
+	if isShown():
 		g.loadIdentity()
 		g.translate(xs[index] + offset + 0.01, 0, BattleValues.STANDARD_Z_DEPTH)
 		Utils3D.show_quad(g, [get_instance_id(), &"pointer"],

@@ -54,6 +54,10 @@ Developer options (after `--` on the command line):
 * `--audio-log`: prints every music and sound call (the track, the game
   time, fades, pause, resume, stop), for comparing what two runs play; see
   `docs/ARCHITECTURE.md` section 18.
+* `--battle-log`: prints every logic event of a battle (its turns, the
+  cards played, hits, texts, the spoils, the random draws) on the game
+  clock, for comparing the battles of two runs; see `docs/ARCHITECTURE.md`
+  section 15, "Step C".
 * `--autoplay=<file> --shots=<dir>`: scripted input and screenshots, see
   `src/main/AutoPlay.gd`.
 * `--seed=<n>` (deterministic run), `--fixed-step`, `--uncapped`,

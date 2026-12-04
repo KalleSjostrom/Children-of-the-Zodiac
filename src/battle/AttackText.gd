@@ -132,6 +132,9 @@ func addCenter(info, centerx, y = null, support = null, size = null):
 func add(info, x, y, support, size = null):
 	if size == null:
 		size = textSize.SMALL
+	if BattleLog.enabled:
+		BattleLog.event("text", "%s %s at=%.3f,%.3f" % [BattleLog.quoted(info),
+			"green" if support else "red", float(x), float(y)])
 	var t := AttackTextText.new(str(info))
 	t.setXY(x, y)
 	t.setRenderer(getRenderer(size))

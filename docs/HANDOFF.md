@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-12-02, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves)
+# Handoff: state of the Godot port (2026-12-03, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides)
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -534,6 +534,54 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
   Only `c42after` is kept in `tools/parity/out`.
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
+
+**Modernization: step C of the battle, part 1: done** (2026-12-03; plan 9.4,
+"Step C of the battle", "Results of step C's part 1"; conventions in
+`docs/ARCHITECTURE.md` section 15, "Step C"; `docs/phase4_4_stepc_prompt.md`):
+- Decided (plan 13, by the user): step C now, the battle first (3); today's
+  speed as per-second rates (6: 0.1 an update is 6 a second); the legacy look
+  (8).
+- The facts (plan 9.4): the frame's order, the battle's update and modes,
+  its input (18 `gameActions[…]` reads, all in `BattleManager.update`; no
+  motion reads input), every motion with where it steps (first in the
+  update, within it, at its end, in the draw, on the `Scheduler`) and what
+  the logic waits on, the random draws, the music and sounds; the target
+  layout (`BattleScene` with a node per part, the logic legacy) and the
+  order of the parts.
+- The battle log (dev): `--battle-log` prints every logic event of a battle
+  on the game clock with the random draws so far (`main/BattleLog.gd`);
+  `tools/parity/battle_log_compare.py <set a> <set b>` compares two sets.
+  With it off every shot and log line is the baseline's.
+- The pilot: `BattleScene` (`scenes/battle/BattleScene.gd`), in the tree
+  while the battle is updated (under the floor's scene, or as a boss area's
+  scene: AutoPlay's lines there say `world=Battle`), runs `Slide` nodes
+  (`scenes/battle/Slide.gd`): the rows, the deck and its weapon slots, the
+  legend, the enemy's card and the attack name's background move
+  themselves at 6 a second on the game clock (`Main.frame_seconds`,
+  `process_priority` −1). A part (`Hideable.startSlide`) makes its node when
+  the battle (or a deck set) starts and reads it; the scene frees it, and
+  the part takes back where it stopped (`Slide.ended`).
+- Parity (tolerance 0; 446 cases, 11,656 shots; the baseline `b0base` on
+  65b39541 equals `s1after`): the change (`c1after`, every case with
+  `--mute`) has 11,585 shots identical; the other 71 are 8 battle cases'
+  frames after a `console cast` or `kill` (the console runs before
+  `Game.update`, after the slides' step: a slide starts a frame later, one
+  that was moving takes one more step first; plan 12, "Where a node moves
+  in the frame"). The logs differ in 9 cases only by `world=Battle`
+  (identical with `--ignore-world`); script, error and exit leak lines the
+  same in every case (3, 2,421 and 16). The battle log (`c1blog`, the 45
+  battle cases with `--battle-log`): the baseline's 2,621 events at the same
+  game times with the same draws. `tools/check.sh`: 510 scripts, 0 failed.
+  Kept in `tools/parity/out`: `c1after`, `c1blog` (and `a2alog`, `c42after`).
+- Normal runs (no `--seed`, the music on, an APPDATA of their own,
+  `out/_work/b_normal.sh`): a random battle and Grivera's boss, and
+  Serphia's boss lost to the game over and the title: exit 0, no script
+  error, no node leaked (`--verbose`).
+- Prepared (plan 9.4, "Prepared after part 1"): part 2, the texts
+  (`docs/phase4_4_stepc2_prompt.md`); part 3 (the deck, the hand, the attack
+  name) needs a decision on where in the frame a node steps after the logic
+  (recommended: a signal of Main's frame between `Game.update` and
+  `Game.draw`).
 
 **Modernization phase 4.3, part 4 (saves): done** (2026-12-02; plan 9.3,
 "How the saves worked before the schema" and "Results of the saves part";
@@ -1074,10 +1122,13 @@ decision 5 decided in plan section 13):
    (2026-11-20), and phase 4.4 is closed (2026-11-22): every mode is
    through step B and closed. Phase 4.3 is done: the input wrapper (done and
    closed, 2026-11-22), the `Game` autoload (2026-11-25), audio
-   (2026-11-28) and saves (2026-12-02). Next (plan 9.3, "Prepared after
-   the saves part"): step C of the battle (`docs/phase4_4_stepc_prompt.md`,
-   decisions 3, 6 and 8 proposed there, to change before running it);
-   the audio tickets of `TODO.md` and the saves' quirks
+   (2026-11-28) and saves (2026-12-02). Step C of the battle (decisions 3,
+   6 and 8 decided, 2026-12-03): part 1, the facts, the battle log and the
+   slides as nodes, is done (2026-12-03). Next (plan 9.4, "Prepared after
+   part 1"): part 2, the texts (`docs/phase4_4_stepc2_prompt.md`); part 3
+   (the deck, the hand, the attack name) needs a decision on where in the
+   frame a node steps after the battle's logic. The audio tickets of
+   `TODO.md` and the saves' quirks
    (`tickets/triage.md` S1 to S7, COTZ-045) at any time (checked with the
    audio log and the round trip); phase 5 after step C. Record goldens
    before each change.
@@ -1123,6 +1174,13 @@ decision 5 decided in plan section 13):
   `tools/parity/audio_log_compare.py <a> <b>` compares two such sets. Godot
   mixes in wall-clock time, also with the Dummy driver: an intro's end and
   the exit leak lines of `--music` runs vary from run to run.
+- Battles: `--battle-log` prints every logic event of a battle (turns,
+  cards, hits, texts, spoils) on the game clock with the random draws so
+  far (ARCHITECTURE section 15, "Step C"); `tools/parity/parity.sh record
+  <set> --args="--battle-log" <case…>` records the battle cases with it
+  (`tools/parity/out/_work/battle_cases_stepc.txt`: the 45) and
+  `tools/parity/battle_log_compare.py <a> <b>` compares two such sets: step
+  C's check that a battle stays the same.
 - Run a test: `Godot --path . -- --mute [--load="Slot 1"] [--start=<place>]
   --autoplay=tools/autoplay/<script>.txt --shots=<dir>` (add `--headless` for
   a run without screenshots). AutoPlay prints `mode=<game mode> sub=<battle>

@@ -31,10 +31,6 @@ func setAttackName(name):
 	dest = 512 - width
 
 
-func update():
-	ab.update()
-
-
 func initDraw(g):
 	ab.initDraw(g)
 

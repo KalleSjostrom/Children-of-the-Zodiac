@@ -59,7 +59,13 @@ func _init(boss = null, en = null, freq = null, p_manager = null) -> void:
 	glCharacters.init(boss)
 	glEnemies = EnemyRow.new(enemies)
 	glEnemies.init(boss)
-	currentDeck = attacker.get2DDeck()
+	# Step C of the battle, part 1: the slides move themselves in the
+	# battle's scene (BattleScene).
+	var slides: Array[Slide] = [glCharacters.startSlide(), glEnemies.startSlide(),
+			legend.startSlide()]
+	slides.append_array(monster.startSlides())
+	p_manager.battleScene.hold(slides)
+	setCurrentDeck(attacker.get2DDeck())
 
 
 func init():
@@ -100,11 +106,9 @@ func fillIdling(boss, freq):
 
 
 ## Updates the battle. Depending on the mode, different parts are updated.
+## The slides (the deck's, the rows', the legend's, the enemy's) were stepped
+## first here; they move themselves now (Slide), first in the frame.
 func update(elapsedTime = null):
-	currentDeck.update()
-	glCharacters.update()
-	glEnemies.update()
-	legend.update()
 	monster.update(elapsedTime)
 	attackText.update(elapsedTime)
 	if mode == BattleManager.ANIMATE and animate != null:
@@ -175,11 +179,15 @@ func initNewRound(character):
 
 	if character.get2DDeck().needsToShuffle():
 		character.get2DDeck().shuffleAndDeal()
+		if BattleLog.enabled:
+			_log_turn(character, true)
 		var i: int = mini(character.getIndex(), BattleValues.CHAR_POS_FOR_TEXT.size() - 1)
 		animate.init("Shuffle", i)
 		mode = BattleManager.ANIMATE
 	else:
-		currentDeck = attacker.get2DDeck()
+		setCurrentDeck(attacker.get2DDeck())
+		if BattleLog.enabled:
+			_log_turn(character, false)
 		currentDeck.initNewRound()
 		legend.show()
 		hand.show()
@@ -191,6 +199,20 @@ func initNewRound(character):
 	if tutorial.increment():
 		mode = BattleManager.TUTORIAL
 		tutorial.setActive(true)
+
+
+## The deck the party member whose turn it is plays from; its slides move
+## (BattleScene.set_deck), the others' stay where they are.
+func setCurrentDeck(deck) -> void:
+	currentDeck = deck
+	manager.battleScene.set_deck(deck.startSlides())
+
+
+## Dev (the battle log, BattleLog): a party member's turn, the cards it is dealt
+## and every creature's life.
+func _log_turn(character, shuffle: bool) -> void:
+	BattleLog.event("turn", "who=%s shuffle=%d shown=%s %s" % [BattleLog.quoted(character.getName()),
+		int(shuffle), BattleLog.cards(character.deckGL.getShowCards()), BattleLog.lives(characters, enemies)])
 
 
 ## Initiates the drawing of the hand shown in battle.
@@ -238,6 +260,9 @@ func drawBattle(g):
 ## Called when the cards have been played and the attack should be made.
 func finishRound():
 	var cards = currentDeck.finish()
+	if BattleLog.enabled:
+		BattleLog.event("cards", "who=%s cards=%s target=%s:%d" % [BattleLog.quoted(attacker.getName()),
+			BattleLog.cards(cards), "enemies" if hand.isEnemySelected() else "party", hand.getIndex()])
 	calcDamage(cards)
 	legend.hide()
 	hand.hide()
@@ -270,6 +295,9 @@ func calcDamage(cards):
 ## Calculates the damage made on a character by the enemy (EnemyLogic).
 func calcEnemyDamage():
 	var target: int = EnemyLogic.calcEnemyDamage(enemy, enemies, characters, attackText, self)
+	if BattleLog.enabled:
+		BattleLog.event("enemy-hit", "who=%s target=%d crit=%d" % [BattleLog.quoted(enemy.getName()), target,
+			int(EnemyLogic.getCriticalHit())])
 	for i in range(glCharacters.size()):
 		var c = glCharacters.get_(i).getCreature()
 		if not c.isAlive():
@@ -578,6 +606,9 @@ func switchMode(m):
 		if monster.wouldLikeToTalk():
 			mode = BattleManager.TALKING
 			dialog = monster.next()
+			if BattleLog.enabled:
+				BattleLog.event("enemy-turn", "who=%s talk=1 %s" % [BattleLog.quoted(enemy.getName()),
+					BattleLog.lives(characters, enemies)])
 			hide()
 		else:
 			var target: int
@@ -587,6 +618,10 @@ func switchMode(m):
 			else:
 				attack = EnemyLogic.makeMove(enemy, characters)
 			target = monster.getTarget(characters, attack)
+			if BattleLog.enabled:
+				BattleLog.event("enemy-turn", "who=%s attack=%s target=%d %s" % [
+					BattleLog.quoted(enemy.getName()), BattleLog.quoted(attack.getName()), target,
+					BattleLog.lives(characters, enemies)])
 			glCharacters.setTarget(target, false)
 			if target != CharacterRow.ON_ALL:
 				hide()

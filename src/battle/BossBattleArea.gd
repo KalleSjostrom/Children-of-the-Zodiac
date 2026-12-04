@@ -51,6 +51,11 @@ func enterBattle(boss, bossName = null):
 	subGameModeInitiated = false
 
 
+## Step C of the battle: the battle's scene is this mode's (BattleScene).
+func create_scene() -> Node:
+	return bm.battleScene
+
+
 ## Ends the game: fades out and sets the next place to the game over screen.
 func gameOver():
 	exit("Game Over Screen", true)

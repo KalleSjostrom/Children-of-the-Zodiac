@@ -32,6 +32,11 @@ var starter = null
 var fadeBattleMusic: bool = true
 var prevName = ""
 var first: bool = false
+## Dev (the battle log, BattleLog): the battle's mode last logged.
+var _log_mode: int = -1
+## Step C of the battle: the battle's scene (BattleScene), in the tree while
+## the battle runs; its starter puts it there and frees it.
+var battleScene: BattleScene = null
 
 
 ## Initiates the game mode with the given information (Java init(HashMap info)).
@@ -51,6 +56,7 @@ func init(name, lab = null, hinders = null):
 		en = eg.getRandomEnemy()
 		freq = eg.getFrequency(en)
 
+	battleScene = BattleScene.new()
 	battle = Battle.new(boss, en, freq, self)
 	characters = battle.getCharacterRow()
 	enemies = battle.getEnemyRow()
@@ -68,6 +74,18 @@ func init(name, lab = null, hinders = null):
 	logicLoading = false
 	loadingDone()
 	battle.init()
+	if BattleLog.enabled:
+		_log_mode = battle.getMode()
+		BattleLog.event("start", "name=%s boss=%d mode=%s %s" % [BattleLog.quoted(info.get("name")),
+			int(boss), BattleLog.mode_name(_log_mode), BattleLog.lives(battle.characters, battle.enemies)])
+
+
+## The battle's scene goes with the battle if no starter holds it (a boss area
+## left or quit before it showed it).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(battleScene) \
+			and battleScene.get_parent() == null:
+		battleScene.free()
 
 
 ## Sets the BattleStarter (labyrinth, ...) whose leaveBattle() etc. is called
@@ -83,26 +101,37 @@ func update(elapsedTime: float):
 	match battle.getMode():
 		BATTLING:
 			if gameActions[GameMode.UP].isPressed():
+				BattleLog.event("button", "up")
 				battle.upPressed()
 			elif gameActions[GameMode.RIGHT].isPressed():
+				BattleLog.event("button", "right")
 				battle.rightPressed()
 			elif gameActions[GameMode.DOWN].isPressed():
+				BattleLog.event("button", "down")
 				battle.downPressed()
 			elif gameActions[GameMode.LEFT].isPressed():
+				BattleLog.event("button", "left")
 				battle.leftPressed()
 			elif gameActions[GameMode.TRIANGLE].isPressed():
+				BattleLog.event("button", "triangle")
 				battle.trianglePressed()
 			elif gameActions[GameMode.CIRCLE].isPressed():
+				BattleLog.event("button", "circle")
 				battle.circlePressed()
 			elif gameActions[GameMode.CROSS].isPressed():
+				BattleLog.event("button", "cross")
 				battle.crossPressed()
 			elif gameActions[GameMode.SQUARE].isPressed():
+				BattleLog.event("button", "square")
 				battle.squarePressed()
 			elif gameActions[GameMode.R1].isPressed():
+				BattleLog.event("button", "r1")
 				battle.R1Pressed()
 			elif gameActions[GameMode.L1].isPressed():
+				BattleLog.event("button", "l1")
 				battle.L1Pressed()
 			elif gameActions[GameMode.SELECT].isPressed():
+				BattleLog.event("button", "select")
 				# battle.toggleHelp();
 				battle.switchMode(BattleManager.EXIT)
 				mode = BattleManager.EXIT
@@ -114,8 +143,10 @@ func update(elapsedTime: float):
 				if r2 and l2:
 					battle.flee()
 				elif gameActions[GameMode.R2].isPressed():
+					BattleLog.event("button", "r2")
 					battle.R2Pressed()
 				elif gameActions[GameMode.L2].isPressed():
+					BattleLog.event("button", "l2")
 					battle.L2Pressed()
 		EXIT:
 			exit()
@@ -126,7 +157,12 @@ func update(elapsedTime: float):
 			battle.setMode(WAITING)
 		_:
 			if gameActions[GameMode.CROSS].isPressed():
+				BattleLog.event("button", "cross")
 				battle.crossPressed()
+	if BattleLog.enabled and battle.getMode() != _log_mode:
+		BattleLog.event("mode", "%s->%s" % [BattleLog.mode_name(_log_mode),
+			BattleLog.mode_name(battle.getMode())])
+		_log_mode = battle.getMode()
 	super.update(elapsedTime)
 
 
@@ -136,6 +172,8 @@ func exit(next = null, p_fadeBattleMusic = null):
 	if next is int:
 		super.exit(next)
 		return
+	if BattleLog.enabled:
+		BattleLog.event("end", BattleLog.lives(battle.characters, battle.enemies))
 	if starter != null:
 		starter.leaveBattle()
 	var list = Load.getCharacters()

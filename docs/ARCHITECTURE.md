@@ -55,6 +55,9 @@ scenes/
                           MinimapPart.gd (a batch of the minimap, section 12)
   dungeons/<Area>/        <Floor>.tscn, one per floor, named after its (deleted) .map file
                           ("The Great Mine/Tunnel.tscn")
+  battle/                 the battle's nodes (section 15): EnemyView and PanelQuad (.tscn + .gd
+                          each, step B); step C: BattleScene (a battle's scene) and Slide (a
+                          part's slide), built in code
   dungeon_objects/        DungeonObject.gd (base) and one scene per object kind:
                           DungeonChest, DungeonDoor, DungeonHinderDoor, DungeonButton,
                           DungeonSavePoint, DungeonVillager … (.tscn + .gd each)
@@ -397,6 +400,7 @@ Game options go after `--` on the command line (see the header of
 | `--uncapped` | No 60 FPS cap and no vsync. With `--seed` the result is the same, only faster. |
 | `--legacy=<a,b,…>` | Keep the legacy path of the listed subsystems (`Main.is_legacy`). `all` keeps every one. No code asks for a flag since phase 4.4 closed: the flags of the closed phases are gone with their legacy paths: phase 1's `villages` and `village_top_layer` (2026-11-03), phase 2's `dungeons` and `dungeon_drawing`, the particles phases' `particles` and `dungeon_particles`, phase 3's `dialog`, `fades`, `emotions`, `mission`, `pause`, `story_images`, `story_texts` and `tutorials`, phase 4.1's `world_map` and `airship` (2026-11-06), phase 4.2's `title`, `game_over`, `menu_list`, `menu_frame`, `menu_text`, `status`, `deck`, `automap`, `dim`, `bless` and `riddle` (2026-11-07), phase 4.4's `battle_screens`, `battle_flash`, `battle_legend`, `battle_enemy`, `battle_panels`, `battle_deck`, `battle_legend_back`, `battle_attack_name`, `battle_deck_text`, `battle_legend_text`, `battle_attack_text`, `battle_enemy_quads` and `battle_effect_draw` and the battle effects' `battle_effects` and `effect_waits` (2026-11-22), phase 4.3's `input` (the managers' own key and pad layouts and AutoPlay's direct presses, 2026-11-22; plan 6.9, 7.9, 8.4, 9.1, 9.2, 9.3, 9.4): a removed name is ignored (`Main.is_legacy` only answers for the names the code still asks about). The mechanism stays for later conversions (step C, phase 5): a phase that keeps a legacy path adds its name here. |
 | `--audio-log` | Dev only: every music and sound call is printed as an `[audio]` line (`AudioLog`, section 18): the track, the game time, a fade's kind, length, target and end volume, pause, resume, kill, the sound effects. With the music on (no `--mute`); the parity tool's `--music` records cases so. |
+| `--battle-log` | Dev only: every logic event of a battle is printed as a `[battle]` line (`BattleLog`, section 15, "Step C"): its start, the mode changes, the buttons it acts on, each turn and the cards played, the enemy's turns and hits, the effects' starts and impacts, every attack text, the spoils and the end, on the game clock with the random draws so far. Never the motion. `tools/parity/battle_log_compare.py` compares two sets recorded with `--args="--battle-log"`: the check of step C of the battle. |
 | `--hide-particles` | Dev only: the particles draw nothing (`Main.hide_particles`; they still run): the village and cutscene systems, the dungeon weather and save points, the card and enemy effects drawn as particles (not the sphere, image, slow and enemy-colour systems), with the GL state their drawing leaves; for parity runs that compare everything else. |
 | Console `padlost [on\|off]`, `emotion <who> <emotion\|off> [shake]` | Dev only (debug console, `scenes/debug/GameCommands.gd`; AutoPlay `console`): `padlost` makes `InputManagers.connectionLost` report a lost game pad (`lost_simulated`) until the overlay's menu is answered, for the "game pad lost" overlay without a pad (seeded runs read none); `emotion` sets a bubble on a party member or villager of the current village (`Sprite.setEmotion`, which only cutscenes call), for the emotions in a village frame. Parity cases `pad_lost`, `emotions_village`. |
 | Console `give <item\|equipment\|card> <name> [number]` | Dev only (phase 4.2's menu): gives the party a key item (`PartyItems.addItem`, any name) or a piece of equipment of `equipment.bank` (`Load.addEquipment`, as a chest gives one, number times); `_` stands for a space. The shipped saves have too few for the menu's lists that scroll in their bounding box (Key Items, the equip page's lists) and their "(n)" numbers. Parity cases `menu_key_items`, `menu_equip_list`. Phase 4.2's stores: `card <card>[:<level>][:all]` adds that card to the party deck number times (the names of `cast`), for a merge page with more kinds than two lines show (`store_card_merge`). |
@@ -2578,11 +2582,13 @@ geometry any more; the bridge orders the nodes (`Graphics.show_node`,
   the cards and their packets, the hide timers (`TimeHideable`), the waits on
   the effects (`isDestroyed`, `isReady`, `isDead`);
 * the input (`gameActions[…]` in `BattleManager.update`; phase 4.3's wrapper);
-* the timing: the slides (0.1 an update: the rows, the deck, the legend),
-  the cards' moves and turns (`updatePos`), the slots' flips (stepped in their
+* the timing: the slides (0.1 an update: the rows, the deck, the legend;
+  nodes since step C's part 1, below), the cards' moves and turns
+  (`updatePos`), the slots' flips (stepped in their
   draw), the attack name's slide (per draw), the texts' life (per update), the
-  effects' 30 Hz steps and the image and slow systems' coroutines (`Scheduler`
-  game time), the spoils screen's ticks and bars (decision 6);
+  effects' 30 Hz steps (in the update, `BattleAnimation.update`) and the image
+  and slow systems' coroutines (`Scheduler` game time), the spoils screen's
+  ticks and bars (decision 6);
 * the legacy `draw` methods as the place the twins run each frame: they make
   the GL state changes the nodes' materials and the later drawing read
   (colours, matrices, binds, the alpha test, blending), and the info texture
@@ -2594,6 +2600,86 @@ geometry any more; the bridge orders the nodes (`Graphics.show_node`,
   `fadeOldSchool`, `fadeOldSchoolColorWhite`, `drawGradient`,
   `drawMultiString`, `drawCenteredCurrent2D`, drawImage's percent part,
   `gluSphere`): no battle code calls the drawing ones any more.
+
+### Step C (2026-12-03): nodes that own their motion
+
+Step C turns the battle's parts into nodes that own their state and move
+themselves, one part at a time (plan 9.4, "Step C of the battle": the facts,
+the target layout, the order of the parts and each part's results). The
+logic stays legacy (`Battle`'s modes and the order of its update,
+`BattleManager` and its input, `EnemyLogic`, `HitElement`, `Card.use`, the
+random draws, the music calls) and reads the nodes' state where it waits on
+a motion. The check is the battle log (below): the same events at the same
+game times with the same random draws in every battle case, and parity at
+tolerance 0 where the decisions change no picture.
+
+**The battle's scene.** `BattleScene` (`scenes/battle/BattleScene.gd`, a
+`Node` its `BattleManager` makes; `Battle` is a legacy `class_name`) is in
+the tree exactly while the battle is updated: `Labyrinth.enterBattle` puts
+it under the floor's scene and `leaveBattle` frees it; a boss area shows it
+as its own scene (`BossBattleArea.create_scene`, under `World`: AutoPlay's
+lines there say `world=Battle`). It runs the nodes of the parts done so
+far. A part's node exists only while the scene runs it: the legacy part
+makes it from its own state when the scene takes it, the scene frees it
+when it lets go of it (with itself, or a deck that is no longer the
+current one), and the node hands its last state back to its part (a
+signal, which keeps no reference to the part). So nothing of a battle
+outlives its scene (no orphan node, nothing more to leak when the game's
+objects leak at exit), and a part reads where it stopped after its
+battle, as the legacy one did; a deck, which lives on its character from
+battle to battle, keeps its place between them.
+
+**Time (decision 6).** A node moves in `_process(delta)` at today's speed
+as a per-second rate (a step of 0.1 an update is 6 a second: the same
+motion at 60 frames a second, smooth at other rates), on the game clock:
+`Main.frame_seconds(delta)` is 1/60 s in a `--seed` or `--fixed-step` run
+(the game clock's step, whatever the real frame time) and the engine's
+`delta` otherwise. A node that stands in for a step the legacy battle took
+first in its update moves first in the frame (`process_priority` −1,
+before Main's frame): a motion the battle's logic starts, or a coroutine
+resumed with the frame's timers, moves on the same frames as before. Two
+points are not the same: a motion started or turned before `Game.update` in
+the frame (the developer console, an AutoPlay `console` line: `cast`,
+`kill`, `skip battle`) moves a frame later than the legacy step did (a
+slide that was moving takes one more step its old way first), and a
+`Scheduler.waitUntil` on a node's state (`CharacterRow.testShowCharacters`)
+sees it a frame earlier (a row at rest either way: no picture changes). A step
+the legacy battle takes after its logic (`updatePos`) or in its draw (the
+slots' flips, the attack name) has no such point in `_process`: plan 9.4,
+"Step C of the battle", says what that means for the next parts.
+
+**Part 1: the slides.** `Slide` (`scenes/battle/Slide.gd`) is a part that
+slides in and out along one axis at `Slide.SPEED` (6 a second) and stops at
+the end it is shown or hidden at, as `Hideable.update` stepped it (the same
+additions of exactly 0.1 at 60 frames a second, the same stop and snap):
+the rows, the deck and its weapon slots, the legend, the enemy's card and
+the attack name's background. `Hideable.startSlide` makes the part's
+node (`GLDeck.startSlides`, `BattleEnemy.startSlides` for their two);
+while it runs, `show`, `hide`, `translate`, `getXtrans` and `getYtrans` go
+to it and the parts read it through `getTrans`, `isShown` and `isMoving`;
+when it goes (`Slide.ended`), the part takes back its place, whether it is
+shown and whether it was still moving. The battle's scene runs the
+battle's own slides (`BattleScene.hold`) and the current deck's
+(`Battle.setCurrentDeck`, `BattleScene.set_deck`: only the current deck
+moves, as before). The labyrinth's `Hideable`s (the minimap, the mission)
+still step in `update()`, 0.1 an update.
+
+**The battle log** (`--battle-log`, dev only, section 7; `main/BattleLog.gd`):
+one line per logic event on the game clock,
+`[battle] t=<ms> <event> <key>=<value>… rng=<j>/<s>/<v>/<p>/<r>`: the start
+(the place, boss, the party and the enemies with their life), each change of
+`Battle`'s mode, each button the battle acts on, each turn (who, a shuffle,
+the cards shown, every life), the enemy's turn (its attack and target, or a
+boss's words) and hit, the cards played and their target, each effect's
+start and impact (landed or missed), every attack text (what, red or green,
+where: the damage, cures, misses, criticals), the spoils (experience, gold,
+the drop, each member's level) and the end. `rng` counts the draws of J's
+generator, J's seeds (`J.nextSeed`), `Values.rand`, `ParticleSystem.rand`
+and every `JRandom` so far (`J.draws`, `J.seeds`, the two generators'
+`JRandom.draws`, `JRandom.all_draws`). Never the motion: a part's speed may
+change in step C and the log still compares. `tools/parity/battle_log_compare.py <set a> <set b>`
+matches two sets' lines case by case (event and details in order; the times
+within `--tolerance=<ms>`, default 0; the draws unless `--ignore-rng`).
 
 ## 16. Input (phase 4.3)
 

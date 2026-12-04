@@ -105,7 +105,7 @@ static func toggleActive():
 
 func toggleLegend():
 	BATTLE_LEGEND_ACTIVE = not BATTLE_LEGEND_ACTIVE
-	if BATTLE_LEGEND_ACTIVE and not visible:
+	if BATTLE_LEGEND_ACTIVE and not isShown():
 		show()
-	elif not BATTLE_LEGEND_ACTIVE and visible:
+	elif not BATTLE_LEGEND_ACTIVE and isShown():
 		hide()

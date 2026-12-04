@@ -83,15 +83,21 @@ func initDraw(g: Graphics):
 	card.initDraw(g)
 
 
-## Java: update(float elapsedTime) in milliseconds.
+## Java: update(float elapsedTime) in milliseconds. The slides of the attack
+## name's background and of the card move themselves (startSlides; step C of
+## the battle, part 1).
 func update(progress = null):
 	var elapsedTime: float = float(progress) if progress != null else 0.0
-	attack_.update()
-	card.update()
 	for psp in particleSystem.duplicate():
 		psp.update(elapsedTime / 1000.0)
 		if psp.isDead():
 			particleSystem.erase(psp)
+
+
+## New slides of the attack name's background and of the enemy's card, for
+## the battle's scene to run (BattleScene.hold).
+func startSlides() -> Array[Slide]:
+	return [attack_.ab.startSlide(), card.startSlide()]
 
 
 ## Creates the texture coordinates for the enemy texture. (Java:

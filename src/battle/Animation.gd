@@ -80,6 +80,8 @@ func _addSystem(c, currentList) -> void:
 		animationDone = true
 		return
 	var s := AnimationSystem.new(tempCurrent, getSystem(c, getElement(c)))
+	if BattleLog.enabled:
+		BattleLog.event("effect", "card=%s index=%d" % [BattleLog.cards([c]), tempCurrent])
 	currentSystem.append(s)
 	c.playSound()
 
@@ -163,8 +165,13 @@ func update(elapsedTime):
 			if psp.isDestroyed() and not psp.isAdded():
 				psp.add()
 				var isEnemy: bool = targets[target] is Enemy
+				# The battle log's (BattleLog): the list is empty once the last enemy dies.
+				var card = list[s.index].getCard() if BattleLog.enabled else null
 
 				var landed: bool = attackTarget(isEnemy, s.index)
+				if BattleLog.enabled:
+					BattleLog.event("impact", "card=%s index=%d landed=%d" % [
+						BattleLog.cards([card]), s.index, int(landed)])
 				if isEnemy and landed:
 					var e = hitElements[hitElements.size() - 1]
 					enemy.setHideTimer(200, e.isCrit())

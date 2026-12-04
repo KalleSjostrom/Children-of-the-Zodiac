@@ -55,24 +55,24 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 	g.setColor(1)
 	translate(g)
 	if target == ON_ALL:
-		g.translate(0, -trans[Y], 0)
+		g.translate(0, -getTrans(Y), 0)
 	for i in creatures3D.size():
 		if i == target:
-			g.translate(0, -trans[Y], 0)
+			g.translate(0, -getTrans(Y), 0)
 		creatures3D[i].setSupport(supportMode and i == target)
 		creatures3D[i].draw(g)
 		if i == target:
-			g.translate(0, trans[Y], 0)
+			g.translate(0, getTrans(Y), 0)
 		translateCreature(g)
 		g.setColor(1, 1, 1)
 	if target == ON_ALL:
-		g.translate(0, trans[Y], 0)
+		g.translate(0, getTrans(Y), 0)
 
 
 ## Shows the row and, when it has stopped moving, targets all characters.
 func testShowCharacters():
 	show()
-	Scheduler.waitUntil(func(): return not shouldTranslate_, func(): target = ON_ALL)
+	Scheduler.waitUntil(func(): return not isMoving(), func(): target = ON_ALL)
 
 
 func testHideCharacters():

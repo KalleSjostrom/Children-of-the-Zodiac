@@ -49,6 +49,8 @@ extends Node
 ##                       console's "look <name>" lists them)
 ##   --audio-log         dev only: print every music and sound call (AudioLog), for
 ##                       comparing what two runs play (with the music on: no --mute)
+##   --battle-log        dev only: print every logic event of a battle (BattleLog: turns,
+##                       cards, hits, texts, the random draws), for comparing two runs
 ##   --village=<remake>[,<remake>...]  dev only: village places load a remake's
 ##                       scenes and cutscenes (VillageRemake, res://proto/villages/;
 ##                       the village-remake skill); the console's "village" switches it
@@ -117,6 +119,7 @@ func _ready() -> void:
 		_legacy = String(_args["legacy"]).split(",", false)
 	no_encounters = _args.has("no-encounters")
 	AudioLog.enabled = _args.has("audio-log")
+	BattleLog.enabled = _args.has("battle-log")
 	hide_particles = _args.has("hide-particles")
 	if _args.has("village"):
 		var bad_remake := VillageRemake.set_active(String(_args["village"]).split(",", false))
@@ -157,6 +160,16 @@ func _ready() -> void:
 		debug_console = DebugConsole.new()
 		debug_console.name = "DebugConsole"
 		add_child(debug_console)
+
+
+## The game time of a frame in seconds, for the _process(delta) of a node that
+## owns its motion (step C, decision 6): the game clock's step, 1/FPS, in a
+## --seed or --fixed-step run (whatever the real frame time), else the
+## engine's delta.
+static func frame_seconds(delta: float) -> float:
+	if instance != null and instance._fixed_step:
+		return 1.0 / Values.FPS
+	return delta
 
 
 ## True when --legacy lists the subsystem (or "all"): code converted to

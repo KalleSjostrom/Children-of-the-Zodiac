@@ -7,6 +7,15 @@ extends Object2D
 ## setLimit(low, high, lowHide)/setLimit(topRight) and
 ## setMovementSpeed(show, hide)/setMovementSpeed(float[])/setMovementSpeed(topRight)
 ## are merged; call them with the same arguments as in Java.
+##
+## Step C of the battle, part 1 (docs/ARCHITECTURE.md section 15): while a
+## battle's scene runs them, the battle's parts (the rows, the deck and its
+## weapon slots, the legend, the enemy's card and the attack name's
+## background) slide on a Slide node that moves itself (startSlide); show,
+## hide and the reads below go to it, and update() is not called. When the
+## scene lets go of the node, the part keeps where it stopped. The
+## labyrinth's (the minimap, the mission) still step in update(), 0.1 an
+## update.
 
 const SHOW := 0
 const HIDE := 1
@@ -26,10 +35,45 @@ var currentTransAmount := 0.0
 var axis := X_AXIS
 var zDepth := BattleValues.STANDARD_Z_DEPTH
 var states: Array = []
+## The node this part slides on while a battle's scene runs it (startSlide);
+## null otherwise, and always for the labyrinth's parts.
+var slide: Slide = null
 
 
 func _init(size: int = 0) -> void:
 	super(size)
+
+
+## A battle's part slides on a new node, which takes over where it is, for
+## the battle's scene to run (BattleScene.hold, set_deck). A node still in an
+## earlier battle's scene that is not freed yet (a boss area's) goes first.
+## Every battle part slides 0.1 an update towards the end it is shown or
+## hidden at (Slide.SPEED).
+func startSlide() -> Slide:
+	if is_instance_valid(slide):
+		slide.free()
+	var shownHigh: bool = visLimits[SHOW] == LIMITS_HIGH
+	var step: float = 0.1 if shownHigh else -0.1
+	assert(transAmount[SHOW] == step and transAmount[HIDE] == -step,
+			"Hideable: a battle slide moves 0.1 an update towards its ends")
+	slide = Slide.new()
+	slide.setup(axis, limits[LIMITS_LOW], limits[LIMITS_HIGH], shownHigh, trans[axis], visible,
+			shouldTranslate_)
+	slide.ended.connect(_slideEnded)
+	return slide
+
+
+## The node goes (its battle's scene let go of it): the part keeps where it
+## stopped, as if it had stepped itself. A part already released when the
+## game quits (ExitCleanup emptied its arrays) keeps nothing.
+func _slideEnded(p_offset: float, p_shown: bool, p_moving: bool) -> void:
+	slide = null
+	if trans.size() <= axis:
+		return
+	trans[axis] = p_offset
+	visible = p_shown
+	shouldTranslate_ = p_moving
+	currentTransAmount = transAmount[SHOW] if visible else transAmount[HIDE]
 
 
 func _shouldTranslate() -> bool:
@@ -41,10 +85,12 @@ func _shouldTranslate() -> bool:
 ## Loads identity and translates to this object's current position.
 func translate(g: Graphics) -> void:
 	g.loadIdentity()
-	g.translate(pos[X] + trans[X], pos[Y] + trans[Y], zDepth)
+	g.translate(getXtrans(), getYtrans(), zDepth)
 
 
+## The labyrinth's parts: a step of the slide (a battle's part moves itself).
 func update() -> void:
+	assert(slide == null, "Hideable: a battle slide moves itself")
 	if shouldTranslate_:
 		trans[axis] += currentTransAmount
 		shouldTranslate_ = _shouldTranslate()
@@ -57,21 +103,42 @@ func setZdepth(z: float) -> void:
 
 
 func show() -> void:
-	if not visible:
+	if slide != null:
+		slide.show()
+	elif not visible:
 		visible = true
 		shouldTranslate_ = true
 		currentTransAmount = transAmount[SHOW]
 
 
 func hide() -> void:
-	if visible:
+	if slide != null:
+		slide.hide()
+	elif visible:
 		visible = false
 		shouldTranslate_ = true
 		currentTransAmount = transAmount[HIDE]
 
 
+## True from show to hide.
+func isShown() -> bool:
+	return slide.shown if slide != null else visible
+
+
+## True while it slides.
+func isMoving() -> bool:
+	return slide.moving if slide != null else shouldTranslate_
+
+
+## How far it has slid along the given axis.
+func getTrans(p_axis: int) -> float:
+	if slide != null and p_axis == axis:
+		return slide.offset
+	return trans[p_axis]
+
+
 func pushState() -> void:
-	states.append(visible)
+	states.append(isShown())
 
 
 func popState() -> void:
@@ -83,13 +150,16 @@ func popState() -> void:
 
 
 func toggle() -> void:
-	if visible:
+	if isShown():
 		hide()
 	else:
 		show()
 
 
+## Hides at once: the steps of the slide out without the snap to the end
+## (a constructor's, before useSlide).
 func instantHide() -> void:
+	assert(slide == null, "Hideable: instantHide before useSlide")
 	if visible:
 		visible = false
 		currentTransAmount = transAmount[HIDE]
@@ -138,11 +208,11 @@ func setMovementSpeed(a, p_hide = null) -> void:
 
 
 func getYtrans() -> float:
-	return pos[Y] + trans[Y]
+	return pos[Y] + getTrans(Y)
 
 
 func getXtrans() -> float:
-	return pos[X] + trans[X]
+	return pos[X] + getTrans(X)
 
 
 func getPos(p_axis: int) -> float:

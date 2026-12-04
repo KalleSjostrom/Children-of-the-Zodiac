@@ -6735,6 +6735,342 @@ next.**
   wrapper directly. Phase 5 after step C. Sizes: the wrapper S–M, the
   autoload M, step C of the battle XL.
 
+**Step C of the battle.** Decisions 3, 6 and 8 are decided (13, 2026-12-03):
+step C now, the battle first, today's speed as per-second rates, the legacy
+look kept. Its check is the battle log (ARCHITECTURE 15, "Step C"): the same
+events at the same game times with the same random draws in every battle
+case, besides parity at tolerance 0 where a decision changes no picture.
+
+**The facts (part 1, 2026-12-03, `docs/phase4_4_stepc_prompt.md`).**
+What "Prepared after the closing" and ARCHITECTURE 15 ("After the closing")
+say holds; checked against the code, step C needs these besides:
+
+* **The frame.** `Main._process` runs, in order: the game clock (seeded
+  runs), AutoPlay (its presses and `console` commands), the input poll,
+  `Scheduler.process` (the `after`, `waitUntil` and `every` callbacks), the
+  music, `Game.update` (the current mode's update, then a switch if it
+  exits), `Game.draw`, the scene under `World` (`_sync_world`), the shots,
+  and in seeded runs the `await Scheduler.sleep` timers (`processTimers`;
+  in normal runs SceneTree timers, after the nodes' `_process` too). A
+  battle runs in its starter's update: `Labyrinth.update` calls
+  `labDrawable.update` (the `BattleManager`) while `runSubGameMode`, from
+  `enterBattle` (a step on a node with no inventory, or a boss node) to
+  `leaveBattle` (`BattleManager`'s exit), after the minimap's slide and the
+  weather; `BossBattleArea.update` calls it every frame after its weather.
+  So the battle is updated exactly while its starter is the current mode,
+  not loading (`Game.update`), and in battle: one update a frame (Main's
+  cutscene speed-up is for `VillageStory` only). It is drawn in the
+  starter's draw (`drawExtra`: `initDraw` once, `draw` under the weather's
+  front pass, `drawTopLayer` over the mission and the dialog), never after
+  `leaveBattle`.
+* **The update.** `BattleManager.update`: `Battle.update`, then the input
+  for the battle's mode, then `GameMode.update`. `Battle.update`, in order:
+  the slides (the current deck and its weapon slots, the party's row, the
+  enemies' row, the legend), the enemy (`BattleEnemy.update`: the attack
+  name's background and the enemy's card slides, its particle systems), the
+  texts' life (`AttackText.update`), then by mode: ANIMATE the card effects
+  (`BattleAnimation.update`: the packets, the damage at an impact) and their
+  end (`isDone`: the effects done and the texts gone; then RESULT, or a new
+  round when nothing was hit), SPOILS the bars (`SpoilsScreen.update`),
+  IDLING the progress bars and the queue (`updateIdlingMode`: a party
+  member's turn, `initNewRound`, or the enemy's, ENEMY_TURN), ENEMY_TURN the
+  enemy's hit frame (`shouldHit`: `calcEnemyDamage`) and its end (not
+  `isHitting`: IDLING); last the cards' moves and turns
+  (`currentDeck.updatePos`). The modes: IDLING, BATTLING (the party's input),
+  ANIMATE, RESULT, ENEMY_TURN, TALKING (a boss's words), SPOILS, EXIT,
+  EXIT_TO_NEXT (a boss's next place), GAME_OVER, WAITING, TUTORIAL, and
+  `J.INT_MAX` while a `Scheduler.after` waits (2500 ms before the game over
+  or the boss's last words, 800 ms after a boss's death).
+* **The input.** Only `BattleManager.update` reads it: 18 `gameActions[…]`
+  reads. In BATTLING the first pressed of Up, Right, Down, Left, Triangle,
+  Circle, Cross, Square, R1, L1, Select (leaves the battle), R2 and L2 held
+  together (flee, `isPressedDontReset`), R2, L2; in the other modes but
+  EXIT, EXIT_TO_NEXT and GAME_OVER, Cross (the result, the spoils, a
+  dialog, a tutorial). Right and Left are keys there (`DETECT_AS_KEY`: no
+  repeat). No motion reads the input: the slides need no `Input` (plan 12,
+  "The devices' OR" stays as it is).
+* **The motion, and what waits on it.** Per update (60 a second):
+  * the slides, 0.1 an update (`Hideable`: the rows, the deck and its
+    weapon slots, the legend, the enemy's card and the attack name's
+    background). Only the current deck moves; a deck keeps its slide
+    between battles (it lives on its character). Nothing of the battle's
+    logic waits on a slide: `CharacterRow.testShowCharacters` waits
+    (`Scheduler.waitUntil`) for the row to stop before it targets the whole
+    party (`ON_ALL`), which only changes the draw of a row at rest (a
+    translation by −0.0);
+  * the cards' moves and turns (`GLCard.update`: `MOVE_SPEED` ×
+    `LOGIC_INTERVAL` an update; `FlatObj`'s turn the same way), at the end of
+    the update; nothing waits on them;
+  * the texts' life (`AttackText`: `FADE` × `LOGIC_INTERVAL` an update, 0.008:
+    125 updates): the battle waits on it (ANIMATE ends when the texts are
+    gone);
+  * the enemy's particle systems (`BattleEnemy.update`, the update's game
+    time) at the start of the update, and the card effects' packets
+    (`BattleAnimation.update` in ANIMATE: each packet's systems in steps of
+    the original's 30 Hz, a 33 ms step every other update,
+    `Values.originalFrameStep`; the GPU systems run for every frame's game
+    time) with the waits the battle's logic reads right after the step (the
+    damage at `isDestroyed`, the next card at `isReady`, the packet's end at
+    `isDead`);
+  * the progress bars (`updateIdlingMode`: who acts next) and the spoils'
+    bars (`LevelUpBar`).
+  Per draw: the slots' flips (`GLSlot.draw`), the attack name's slide
+  (`Attack.draw`, 60 px a draw), the enemy's slice fade. On the `Scheduler`
+  (game time): an offense card's next system 400 ms after the last one
+  (`Scheduler.after`, `_addSystem`), a system's ready time
+  (`readModeDelayTime`), the image and slow systems' coroutines, the enemy's
+  attack frames (a coroutine of `Scheduler.sleep`: the hit frame and
+  `isHitting` are what ENEMY_TURN waits on) and its shake, rise and colour,
+  the hide timers (`TimeHideable`), the open wound (1000 ms and 1000 ms),
+  the spoils' steps (200 ms, then 700 ms a step, `Scheduler.every`).
+* **Where the motion is started.** A slide is shown or hidden by the logic
+  in `Game.update` (the battle's update and its input) or by a coroutine
+  resumed with the frame's timers (the enemy's attack frames, the open
+  wound), never in a `Scheduler.process` callback (those set modes: the
+  waits above, `Animation`'s next system, the spoils' steps, the slice's
+  end). The dev console's `cast`, `kill` and `skip battle` hide the deck,
+  the legend and the rows too; from an AutoPlay `console` line they run
+  before `Game.update`.
+* **The random draws.** `J.random()` (the number of enemies,
+  `Battle.fillIdling`; an enemy's attack kind, `Enemy`; its critical hit,
+  drawn at every hit, `EnemyLogic`; an attack text's x, `AttackText`; the
+  drop, `SpoilsScreen`), `Values.rand` (a card's hit and critical,
+  `Card.use`; an enemy's miss, `EnemyLogic`; `Creature`), `JRandom`s made
+  where they are used (a deck's shuffle, `GLDeck.shuffleCards`; an enemy's
+  target, `EnemyLogic`; the gold, `SpoilsScreen`; a creature's first
+  progress, `Creature`; in a seeded run each takes the next of J's seeds,
+  `J.nextSeed`) and `ParticleSystem.rand` (the effects' particles; their
+  counts decide when a packet is destroyed). The order is the logic's order
+  in the update; the battle log counts every generator's draws at every
+  event.
+* **The music and the sounds.** `Labyrinth.enterBattle` fades the floor's
+  music out (1 s, paused) and the battle's own starts with the
+  `BattleManager`'s mode; `leaveBattle` fades the battle's out fast and the
+  floor's back in; a boss's death switches to "No Music" or keeps it
+  (`dontFadeBattleMusic`), the spoils to "Level Up"; the sounds are the
+  cards' (`playSound` when a system starts), the navigation's and the
+  errors' (`SoundMap`), an enemy's death and its attack frames' sounds. The
+  audio log (phase 4.3) records them; none waits on a sound.
+* **The battle cases.** 45 of the 446 cases have a battle (a `[battle]`
+  line with `--battle-log`; `out/_work/battle_cases_stepc.txt`): the
+  closing's list of 45, no case more or less.
+
+* **The target layout.** A battle is a `BattleScene` (the plan's
+  `Battle.tscn`; `Battle` is a legacy `class_name`) in the tree exactly
+  while the battle is updated: under the floor's scene from `enterBattle` to
+  `leaveBattle`, or a boss area's own scene. Its parts become nodes that own
+  their state and motion, one part at a time, the legacy part keeping its
+  API and reading the node (as `Hideable` reads its `Slide`); a node exists
+  only while the scene runs it and hands its state back to its legacy part
+  when it goes (part 1's results):
+  * the slides (part 1, the pilot: `Slide`);
+  * the texts (`AttackTexts`, step B's node, owning each text's life and
+    rise, with a `finished` the ANIMATE mode's end reads instead of
+    `AttackText.isDone`);
+  * the deck and the hand (the cards' moves and turns, the slots' flips, the
+    pointer; the plan's "Tweens for flip and move");
+  * the enemy (its attack frames with the hit frame as a signal, shake,
+    rise, colour and slice as Tweens, the hide timers);
+  * the rows' creatures and bars (the info panels, the progress bars);
+  * the screens (result, spoils, level up: the spoils' steps a timer on the
+    game clock, the bars per second);
+  * the effects (a scene per card system with `impact`, `ready_for_next`
+    and `finished` in place of `isDestroyed`, `isReady`, `isDead`; the
+    sphere, image and slow systems; plan 9.4's list).
+  What stays legacy: the logic (`Battle`'s modes and their order in the
+  update, `BattleManager` and its input, `EnemyLogic`, `HitElement`,
+  `Card.use`, the queue and who acts next, the random draws in their
+  order, the music and sound calls) and, until decisions 8 and 2, the
+  bridge's order of the battle's 3D and texts (the chunks and slots) and
+  its camera.
+* **Time.** Each node moves in `_process(delta)` by
+  `Main.frame_seconds(delta)` (1/60 s of game clock in a seeded run, the
+  engine's delta otherwise) at today's speed as a per-second rate (decision
+  6). Where it stands in the frame decides whether it is exact: the legacy
+  battle steps its parts at three points, and a node's `_process` runs
+  before Main's frame (`process_priority` −1) or after its draw:
+  * at the start of the update (the slides, the texts' life): a node at −1
+    is the same step, on the same frame, as long as nothing between Main's
+    start and the update (AutoPlay's `console` lines, `Scheduler.process`'s
+    callbacks) starts the motion or reads it. The enemy's particle systems
+    step there too, but they draw from `ParticleSystem.rand`, which the card
+    effects' packets draw from later in the same update: moved before
+    Main's frame, their draws would come first;
+  * within the update, after the logic of the frame (the card effects'
+    packets in ANIMATE, whose systems `Scheduler.process` may have added in
+    the same frame; the cards' moves and turns, `currentDeck.updatePos`, at
+    its end), or in the draw (the slots' flips, the attack name's slide, the
+    slice's fade): a node at −1 takes the step a frame later than the legacy
+    did when the logic started the motion in that frame (the motion shows a
+    frame late; for the effects the waits the logic reads move too). Exact
+    parity there needs a point between Main's update and its draw (a signal
+    of Main's frame the nodes take their step at) or the step called from
+    the update where it is now, or the frame's lag accepted and listed;
+  * on the game clock (`Scheduler`: the next system's 400 ms, the enemy's
+    and the effects' coroutines, the spoils' steps, the hide timers): a
+    timer or a coroutine on the node, at the same game times.
+* **The order of the parts.** By the facts: first the motion nothing waits
+  on that a node takes exactly (the slides, part 1), then the texts (exact
+  at the start of the update, and the first wait the battle log checks:
+  ANIMATE's end), then the deck and the hand and the attack name (with
+  Main's point between update and draw, or the lag listed), then the
+  enemy and the screens (coroutines and `Scheduler` ticks as node timers;
+  the battle waits on the enemy's hit), then the effects (their scenes and
+  signals: the waits within about 0.1 s, plan 12), then the placement and
+  the camera with decisions 8 and 2, and last the logic's own move to the
+  scene (`BattleManager` and `Battle`'s update as the scene's `_process`,
+  the input through `Input`, plan 12 "The devices' OR").
+
+**What the plan had wrong** (9.4's first bullets, "Placement" to "Text",
+and "What step C of the battle needs decided" above, checked against the
+code):
+
+* **The battle's scene.** The plan's `Battle.tscn` is a Node3D under the
+  dungeon camera rig: that is the placement of the battle's 3D (decisions 8
+  and 2, later). What step C needs first is a scene that runs the nodes
+  owning the motion, in the tree exactly while the battle is updated: under
+  the floor's scene in a labyrinth (`enterBattle` to `leaveBattle`) and as
+  the scene of a boss area, which has no floor scene or camera rig.
+* **Tweens.** "Tweens for flip and move" (and the texts' `Label3D` +
+  Tween, the enemy's colour, shake and rise): a Tween steps on the engine's
+  time, not the game clock (a seeded run's frames would not be the same),
+  and between the logic and the draw only with `Tween.custom_step`; a
+  motion takes a per-second step on the game clock in the node's
+  `_process` (`Main.frame_seconds`) where the legacy step is first in the
+  update, and needs a point of Main's frame where it is later ("Time",
+  above).
+* **Decision 6's list.** The effects' 30 Hz steps are not per update: they
+  run on the update's game time already (`Values.originalFrameStep`, a
+  33 ms step every other update), so decision 6 does not change them; their
+  coroutines are on the game clock (`Scheduler`).
+* **The slides.** Besides the rows, the deck and the legend, the deck's
+  weapon slots, the enemy's card and the attack name's background slide
+  (seven `Hideable`s: the battle's five and the current deck's two); only
+  the current deck moves, and a deck keeps its place from battle to battle
+  (it lives on its character).
+* **The input.** No motion reads it: the battle's input is 18
+  `gameActions[…]` reads in `BattleManager.update`, so step C's motion
+  needs no `Input` (plan 12, "The devices' OR", stays as it is).
+* **The texts.** They are drawn twice a frame in ANIMATE (`Animation.draw`
+  and `Battle.drawBattle` both call `AttackText.draw`: two AttackTexts
+  nodes, the second over the first), a legacy fact the pictures keep;
+  their life is the one wait of the battle's logic on a motion outside the
+  effects (ANIMATE's end, `isDone`).
+
+**Results of step C's part 1** (2026-12-03, `docs/phase4_4_stepc_prompt.md`):
+
+* **Built:** the battle log (`--battle-log`, dev only; `main/BattleLog.gd`,
+  103 lines; ARCHITECTURE 15, "Step C", and 7) with hooks in
+  `BattleManager` (the start, the modes, the buttons, the end), `Battle`
+  (the turns, the cards played, the enemy's turn and hit), `Animation` (each
+  effect's start and impact), `AttackText` (every text) and `SpoilsScreen`
+  (the spoils), and the draws' counters (`J.draws`, `J.seeds`,
+  `JRandom.draws`, `JRandom.all_draws`); `tools/parity/battle_log_compare.py`
+  (139 lines). `BattleScene` (`scenes/battle/BattleScene.gd`, 40
+  lines) and `Slide` (`scenes/battle/Slide.gd`, 85 lines: one axis,
+  6 a second on the game clock, `process_priority` −1, `ended` when it
+  goes); `Main.frame_seconds(delta)`.
+* **Changed (legacy):** `Hideable` (`startSlide` makes the part's node from
+  its state, `_slideEnded` takes the state back, `getTrans`, `isShown` and
+  `isMoving` read the node while it runs; `update` and `instantHide` assert
+  that a part with a node does not step), `GLDeck` and `BattleEnemy`
+  (`startSlides`; their updates no longer step the slides), `Battle` (starts
+  the slides for its scene, `setCurrentDeck`; its update no longer steps
+  them), `Attack` (its `update` deleted), the readers of a slide's state
+  (`CharacterRow`'s draw and `testShowCharacters`, `Legend.toggleLegend`,
+  `AbstractDeck.drawHand`, `GLDeck.toggle`), `BattleManager` (makes the
+  scene, frees one no starter showed), `Labyrinth` (puts the scene under
+  the floor's and frees it), `BossBattleArea.create_scene`. In all
+  17 legacy files, 245 lines added and 36 removed,
+  the battle log's hooks and counters included.
+* **Two fixes after the pilot's first full run** (its sets were compared,
+  then recorded again): the battle log printed the dropped item as an
+  object (`<RefCounted#…>`, an id that changes from run to run: one spoils
+  line of `battle_spoils_skip` differed); it prints the item's name now.
+  And the slides were first kept by their parts from the start (the
+  parts' constructors made them) and freed by the scene: after its battle a
+  part read a freed node's stale start place (nothing draws it then, the
+  probe below saw it), and a deck's slides, orphan nodes between battles,
+  leaked with the decks at exit in a normal run with the music on (6 nodes;
+  the party's objects leak there, pre-existing). Now a node exists only
+  while the scene runs it and hands its state back (ARCHITECTURE 15).
+* **Stays legacy:** the labyrinth's `Hideable`s (the minimap, the mission:
+  0.1 an update in `update()`), every other motion of the battle ("The
+  order of the parts").
+* **Parity** (tolerance 0; 446 cases, 11,656 shots): the baseline `b0base`
+  on 65b39541 equals `s1after` (every shot and log line; 3 script, 2,421
+  error and 16 exit leak lines). The battle log on the baseline's code
+  (`L1`, every case): with the log off nothing changes (L1 vs. b0base: every
+  shot and AutoPlay line, and the whole logs without the `[battle]` lines,
+  identical); 45 battle cases, 2,621 events. The final code (`c1after`,
+  every case, vs. b0base): 11,585 of 11,656 shots identical; the other 71
+  are 8 battle cases' shots in the frames after a `console cast` or
+  `console kill` (`battle_effects_area` 14, `battle_effects_demolish` 21,
+  `battle_effects_image` 9, `battle_result` 7, `battle_rows_boss` 7,
+  `battle_spoils` 5, `battle_spoils_skip` 1, `battle_texts` 7: the probe
+  below); the logs differ in 9 cases only by `world=Battle` (a boss area's
+  scene is the battle's now; with `--ignore-world` identical); the script,
+  error and exit leak lines the same in every case (3, 2,421 and 16). The
+  battle log (`c1blog`, the 45 battle cases with `--battle-log`) vs. L1:
+  the same 2,621 events at the same game times with the same draws (the
+  spoils' drop compared without its format: L1 printed the object). The
+  pilot's first run (its sets `P0`, every case, and `P1`, the battle cases
+  with the log) has the same shots as the final code and, the drop's format aside, the
+  same events.
+  `tools/check.sh`: 510 scripts, 0 failed.
+* **The slides frame by frame** (a probe: every `Hideable`'s place after
+  each frame's draw, in a copy of the baseline and of the final code, 12
+  cases headless: the 8 that differ and 4 others): the same places on the
+  same frames, except from the frame of a `console cast` or `console kill`
+  on: there the changed slide moves a frame later (35 to 150 ms of motion),
+  and one that was moving takes one more step its old way first
+  (`battle_result` at 36.7 s: the deck the turn had just shown moves out
+  and back, where the legacy one never moved; `battle_effects_image`). The
+  developer console runs before `Game.update`, after the slides' step; a
+  player's buttons and the battle's own logic run in it.
+* **Normal runs** (no `--seed`, the music on, an APPDATA of their own,
+  `--battle-log`; `out/_work/b_normal.sh`): A, `Slot 1` on Forest Path: a
+  random battle (a Boar: a turn played, then the console's kill and the
+  spoils), then Grivera's boss (Shalomil: its words, a turn, kill, its last
+  words), on to the world map; B, `Slot 1` in Serphia's boss area: the
+  console leaves Zalzi alone at 1 hp, Serphia's next hit, its words, the
+  game over screen, the title. Both exit 0 by Escape, no script error;
+  A's two errors and three warnings are the exit leaks of a normal run with
+  the music (the baseline's run of A has them too, with more objects) and
+  Slot 1's missing bestiary entry `dragon`; B has no leak line. With
+  `--verbose` no node leaks (the baseline's run: none either).
+* **Surprises:** the pilot's first ownership (above); the battle log's
+  object id; a normal run's boss fight does not end by itself (the party's
+  cures outlast Serphia for minutes: the seeded case loses only by its
+  draws).
+
+**Prepared after part 1.**
+
+* **Part 2: the texts** (`docs/phase4_4_stepc2_prompt.md`; S–M). Their life
+  is stepped first in the update (after the slides): a node at −1 takes it
+  on the same frame (0.48 a second × 1/60 is the legacy 0.008 exactly, 125
+  steps). They are added in the update (the impacts, the enemy's hits, a
+  turn's text), by the open wound's coroutine (resumed with the frame's
+  timers: stepped first the next frame, both ways) and by the developer
+  console (`cast`, `kill`: before `Game.update`, so a frame late, as the
+  slides). ANIMATE ends when they are gone (`AttackText.isDone`): the first
+  wait of the logic on a node, checked by the battle log. `AttackText` is
+  a static singleton whose list outlives the battle (reset at the next
+  battle); a text's construction draws `J.random()` (its x, then
+  overwritten) and must keep that draw. Drawn twice in ANIMATE (above).
+* **Part 3: the deck, the hand and the attack name** needs a decision
+  first: where in the frame a node takes a step the legacy battle takes
+  after its logic (`updatePos`) or in its draw (the slots' flips, the
+  attack name's slide). Options: a signal of Main's frame between
+  `Game.update` and `Game.draw` that the nodes step at (exact; in phase 5,
+  when `Game` updates in its own `_process`, it becomes a
+  `process_priority` after `Game`'s), the legacy update calling the node's
+  step where it is now (exact, but the node owns its state and not its
+  time), or the lag accepted and listed (a frame late in every case that
+  shoots a card moving). Recommended: the signal.
+* Then, by "The order of the parts": the enemy and the screens, the
+  effects, the placement and the camera (decisions 8 and 2), the logic.
+
 ## 10. Phase 5: remove the emulation
 
 When no mode draws through `g` any more:
@@ -7085,6 +7421,30 @@ When no mode draws through `g` any more:
   line without a word in a release build. Run the round trip
   (`tools/saves/roundtrip.sh <out> <file>`) on an edited save; its report
   lists every line the game dropped or changed.
+* **Where a node moves in the frame** (step C of the battle, part 1). A
+  node's `_process` runs before Main's frame (`process_priority` −1) or
+  after its draw; the legacy battle steps its motion at the start of its
+  update (the slides, the texts' life), within it after the frame's logic
+  (the card effects' packets), at its end (the cards' moves and turns,
+  `updatePos`) or in its draw (the slots' flips, the attack name's slide).
+  A node takes the first kind exactly; the others a frame late whenever the
+  logic starts the motion in that frame. Commands that run before
+  `Game.update` (the developer console, AutoPlay's `console` lines) start
+  even the first kind a frame late (part 1: 71 shots of 8 battle cases, all
+  in the frames after a `console cast` or `kill`), and a
+  `Scheduler.waitUntil` on a node sees its state a frame early. Decide per
+  part whether the frame matters (does logic wait on it, does a shot catch
+  it) before choosing `_process`, a Tween (the engine's delta, not the game
+  clock) or a point in Main's frame.
+* **Nodes that outlive their battle** (step C of the battle, part 1). A
+  node kept by a legacy object (a `RefCounted`) is not freed with it unless
+  the object frees it, and in a normal run with the music on the game's
+  objects (the party, their decks) still leak at exit (pre-existing reference
+  cycles): the pilot's first version, where a deck kept its slide from
+  battle to battle, leaked those nodes with them (6 a normal run). A
+  battle's node exists only while the battle's scene runs it and hands its
+  state back to its legacy part when it goes; objects that ExitCleanup has
+  emptied at exit take nothing back.
 
 ## 13. Open decisions
 
@@ -7123,6 +7483,8 @@ When no mode draws through `g` any more:
    done (9.3, 2026-12-02):* "Prepared after the saves part" proposes
    answers to 3, 6 and 8 for step C of the battle
    (`docs/phase4_4_stepc_prompt.md`, to change before running it).
+   *Decided (2026-12-03, by the user, in that prompt):* step C now, the
+   battle first; its part 1 is done (9.4, "Step C of the battle").
 4. **Resolution:** keep the 1024×768, 4:3 virtual screen (recommended for
    now; menus, battle and dungeons assume it). Scenes make widescreen
    villages possible later.
@@ -7205,6 +7567,14 @@ When no mode draws through `g` any more:
    every frame on the game clock along the original's law, the volume and
    the end on the old 100 ms steps (the waits for a fade down unchanged);
    not Tweens (they run on the engine's delta, not the game clock).
+   *Decided for the battle's motion (step C, 2026-12-03, by the user):*
+   today's speed as per-second rates (a step of 0.1 an update is 6 a
+   second), every frame in the node's `_process` on the game clock
+   (`Main.frame_seconds`), so that the AutoPlay scripts reach the same
+   states at the same times and the battle log compares exactly; the
+   original's speed (about half for the per-update motion) is a tuning
+   ticket after step C, compared with the battle log. *Applied (part 1,
+   9.4):* the slides.
 7. **Village top layer** (from the pilot, 6.7): *decided (phase 1
    rollout):* roofs and treetops are always drawn (6.1, the pilot's
    default). The legacy rule draws a piece only where a sprite overlaps it,
@@ -7230,6 +7600,10 @@ When no mode draws through `g` any more:
    this decision. *Phase 4.3's audio part:* the Music and SFX buses exist;
    volume options are a new menu page of this decision (each a bus's
    volume; `HelpPage`'s two entries never did anything).
+   *Decided for step C of the battle (2026-12-03, by the user):* the legacy
+   look kept (the info texture, the cards, the texts, the order of the
+   battle's texts and 3D, Demolish's spheres as now); each look change is
+   its own decision later.
 
 ## 14. Suggested order and size
 
@@ -7246,7 +7620,7 @@ Sizes are relative: S ≈ a focused session, XL ≈ many sessions.
 | 4.1 | World map + airship. *Done through step B (9.1): the scenes, the name plate, legacy vs. scene identical; closed (9.1).* | M | 1 (converter), 3 | — |
 | 4.2 | Title, game over, mini-games, stores, menu. *Done through step B (9.2: the pilot, the menu, the stores and the mini-games, one session each) and closed (9.2, "Closing phase 4.2").* | L | 3 | — |
 | 4.3 | Input, audio, saves, `Game` autoload. *Prepared (9.3). Part 1, the input wrapper, done and closed (9.3, "Results of the input wrapper": the InputMap's actions, the devices fed from them, AutoPlay through `Input.parse_input_event`; `--legacy=input` and the old layouts removed). Part 2, the `Game` autoload, done (9.3, "Results of the Game autoload": the Organizer's state and rules in the autoload `Game`, main.bank's places in `PlaceRegistry`, the 49 calls through it; `Organizer.gd` and `GameModeQueue.gd` deleted). Part 3, audio, done (9.3, "Results of the audio part": the autoload `Music` and `MusicTrack`, the gapless intro to loop, the fades every frame on the original's steps, the Music and SFX buses, the audio log; `OggStreamer.gd` deleted). Part 4, saves, done (9.3, "Results of the saves part": the text kept with a schema, `docs/SAVES.md`, a version line and a round-trip check, `tools/saves/`; `Save.crypt` deleted): phase 4.3 is done; "Prepared after the saves part" recommends step C of the battle next.* | M | any time after 0; the autoload is best after 4.2 | 5; step C (the input wrapper) |
-| 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed).* | XL | 2, 3 | 5; step C of the battle |
+| 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed). Step C of the battle (decided 2026-12-03: decisions 3, 6 and 8): part 1 done (9.4, "Results of step C's part 1": the facts, the target layout and the order of the parts, the battle log `--battle-log` as the check, `BattleScene`, the slides as `Slide` nodes); "Prepared after part 1" recommends the texts next (`docs/phase4_4_stepc2_prompt.md`).* | XL | 2, 3 | 5; step C of the battle |
 | 5 | Remove the GL emulation; per-delta time | M | all of the above | — |
 
 After phase 2, P comes before phase 3 (2026-10-27): the particle

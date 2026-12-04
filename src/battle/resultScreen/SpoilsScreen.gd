@@ -119,6 +119,13 @@ func calcSpoils(enemy, enemySize):
 					if c.canLevelUp():
 						c.addAttribute(Creature.EXP_LEFT_TO_NEXT_LEVEL, -info[i].rest)
 			info[i].expToNextNext = c.getExpToNextLevel()
+	if BattleLog.enabled:
+		var got: Array[String] = []
+		for i in range(characters.size()):
+			got.append("%s:%d:%d" % [BattleLog.quoted(characters[i].getName()), info[i].recievedExp,
+				characters[i].getAttribute(Creature.LEVEL)])
+		var drop: String = "-" if droppedItem == null else BattleLog.quoted(droppedItem.getName())
+		BattleLog.event("spoils", "exp=%d gold=%d drop=%s got=%s" % [exp, gold, drop, ",".join(got)])
 
 
 func getSpoils(enemy, enemySize):

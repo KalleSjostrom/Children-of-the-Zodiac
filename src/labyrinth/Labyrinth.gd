@@ -292,6 +292,8 @@ func enterBattle(boss, bossName = null):
 	labDrawable = bm
 	bm.setBattleStarter(self)
 	bm.init(getBattleInfo(boss, bossName))
+	# Step C of the battle: its scene is under the floor's while it runs.
+	ensure_scene().add_child(bm.battleScene)
 	runSubGameMode = true
 	subGameModeInitiated = false
 	battles += 1
@@ -299,6 +301,8 @@ func enterBattle(boss, bossName = null):
 func leaveBattle():
 	pop()
 	runSubGameMode = false
+	# The battle's scene goes with it (its slides stay with their parts).
+	labDrawable.battleScene.queue_free()
 	if battleMusic[0].to_lower() != "no music":
 		labDrawable.setMusicMode(SoundValues.FADE_OUT, SoundValues.FAST,
 			SoundValues.NORMAL, SoundValues.KILL_MUSIC_ON_FADE_DOWN)
