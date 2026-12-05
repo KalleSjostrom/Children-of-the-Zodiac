@@ -47,6 +47,8 @@ func _init(boss = null, en = null, freq = null, p_manager = null) -> void:
 	fillIdling(boss, freq)
 	attackText = AttackText.getAttackText()
 	attackText.reset()
+	# Step C of the battle, part 2: the texts rise in the battle's scene.
+	attackText.run_in(p_manager.battleScene)
 
 	hand = GLHand.new(characters, enemies)
 	var e = enemies[0]
@@ -107,10 +109,10 @@ func fillIdling(boss, freq):
 
 ## Updates the battle. Depending on the mode, different parts are updated.
 ## The slides (the deck's, the rows', the legend's, the enemy's) were stepped
-## first here; they move themselves now (Slide), first in the frame.
+## first here, and the attack texts after the enemy; they move themselves now
+## (Slide, RisingText), first in the frame.
 func update(elapsedTime = null):
 	monster.update(elapsedTime)
-	attackText.update(elapsedTime)
 	if mode == BattleManager.ANIMATE and animate != null:
 		update_ = animate.update(elapsedTime)
 

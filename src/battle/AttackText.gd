@@ -9,6 +9,13 @@ extends RefCounted
 ## (gluPerspective(45, 4/3, 1, 75)) and the text is shown in screen space with
 ## the scaled font size (an AttackTexts node; the legacy draw3DText is removed:
 ## closing phase 4.4, plan 9.4).
+##
+## Step C of the battle, part 2 (docs/ARCHITECTURE.md section 15): each
+## text's life runs on a RisingText node that the battle's scene runs
+## (run_in, add); update() is gone. A text that fades leaves textToDraw in
+## that frame (isDone). The list outlives the battle (this is a singleton):
+## the texts left when the scene goes keep their life, unstepped, until the
+## next battle's reset, as before.
 
 var textToDraw = []
 var text = null
@@ -20,6 +27,9 @@ static var attackText = null
 const ATTACK_TEXTS_VIEW := "res://scenes/ui/AttackTexts.tscn"
 const HALF_DISTANCE = 1.39
 const HEIGHT_DISTANCE_BETWEEN_TEXT = 0.1
+## Step C of the battle, part 2: the battle's scene the texts' nodes run in
+## (run_in); a weak reference, as the scene goes with its battle.
+var _scene: WeakRef = null
 
 
 ## Creates a new AttackText (renderers of size 40, 30, bold 20 and bold 16).
@@ -36,13 +46,10 @@ static func getAttackText():
 	return attackText
 
 
-func update(elapsedTime):
-	var i: int = 0
-	while i < textToDraw.size():
-		if not textToDraw[i].update():
-			J.removeAt(textToDraw, i)
-			i -= 1
-		i += 1
+## Step C of the battle, part 2: the texts added from now on rise in the
+## given battle's scene (Battle._init: each battle's own).
+func run_in(scene: BattleScene) -> void:
+	_scene = weakref(scene)
 
 
 ## Draws the stored texts. Loads identity and translates 2 units into the screen.
@@ -92,7 +99,11 @@ func isDone():
 	return textToDraw.size() == 0
 
 
+## The texts' nodes go with them (a boss's next battle resets them while the
+## previous boss area's scene is still in the tree).
 func reset():
+	for t in textToDraw:
+		t.stopLife()
 	textToDraw.clear()
 
 
@@ -140,6 +151,20 @@ func add(info, x, y, support, size = null):
 	t.setRenderer(getRenderer(size))
 	t.setColor(AttackTextText.GREEN if support else AttackTextText.RED)
 	textToDraw.append(t)
+	# Step C of the battle, part 2: its life runs in the battle's scene. A
+	# text added with no scene (an open wound's after its battle was left)
+	# stays as it is, as an unstepped legacy text did.
+	var scene: BattleScene = _scene.get_ref() if _scene != null else null
+	if scene != null:
+		var rising: RisingText = t.startLife()
+		rising.faded.connect(_textFaded.bind(t))
+		scene.hold_text(rising)
+
+
+## Step C of the battle, part 2: a text whose life ran out is gone (what
+## AttackText.update did to it).
+func _textFaded(t: AttackTextText) -> void:
+	textToDraw.erase(t)
 
 
 func getRenderer(size):
@@ -210,6 +235,10 @@ class textSize extends RefCounted:
 
 ## Java inner class AttackText.Text: one text drawn in 3D space that moves
 ## upwards while fading.
+##
+## Step C of the battle, part 2: its life runs on a RisingText node while a
+## battle's scene runs it (startLife; Java's update and FADE: the node's
+## RisingText.SPEED); life is where it stopped otherwise.
 class AttackTextText extends RefCounted:
 	static var GREEN = [0.0, 1.0, 0.0]
 	static var RED = [1.0, 0.0, 0.0]
@@ -218,8 +247,9 @@ class AttackTextText extends RefCounted:
 	var life: float = 1.0
 	var x: float = (J.random() - 0.5) / 2
 	var y: float = 0.0
-	static var FADE: float = 0.00048
 	var color = RED
+	## The node its life runs on (startLife); null when no scene runs it.
+	var rising: RisingText = null
 
 	func _init(info = null) -> void:
 		text = str(info)
@@ -239,12 +269,31 @@ class AttackTextText extends RefCounted:
 	## colour and blend function, and the text where it would be drawn
 	## (AttackText.place_3d_text; [] when it would draw nothing).
 	func place_text(g) -> Array:
-		g.setColor(color[0], color[1], color[2], life)
+		var l: float = getLife()
+		g.setColor(color[0], color[1], color[2], l)
 		g.setBlendFunc(Graphics.GL_ONE_MINUS_SRC_ALPHA)
-		return AttackText.place_3d_text(g, text, x, y + (1 - life) / 5, 0, 0.005, textRenderer,
-				Color(color[0], color[1], color[2], life))
+		return AttackText.place_3d_text(g, text, x, y + (1 - l) / 5, 0, 0.005, textRenderer,
+				Color(color[0], color[1], color[2], l))
 
-	## Reduces the life by FADE; returns true if life is above zero.
-	func update():
-		life -= FADE * Values.LOGIC_INTERVAL
-		return life > 0
+	## Step C of the battle, part 2: its life runs on a new node from where
+	## it is, for the battle's scene to run (BattleScene.hold_text).
+	func startLife() -> RisingText:
+		stopLife()
+		rising = RisingText.new(life)
+		rising.ended.connect(_lifeEnded)
+		return rising
+
+	## Its node goes now (AttackText.reset).
+	func stopLife() -> void:
+		if is_instance_valid(rising):
+			rising.free()
+		rising = null
+
+	## The node went: the text keeps its life where it stopped.
+	func _lifeEnded(p_life: float) -> void:
+		rising = null
+		life = p_life
+
+	## 1 when added, gone at 0: its node's while one runs it.
+	func getLife() -> float:
+		return rising.life if rising != null else life

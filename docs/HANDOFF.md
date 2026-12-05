@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-12-03, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides)
+# Handoff: state of the Godot port (2026-12-04, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, and part 2, the texts)
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -534,6 +534,46 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
   Only `c42after` is kept in `tools/parity/out`.
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
+
+**Modernization: step C of the battle, part 2: done** (2026-12-04; plan 9.4,
+"The facts (part 2, the texts)", "Results of step C's part 2"; conventions in
+`docs/ARCHITECTURE.md` section 15, "Step C", part 2;
+`docs/phase4_4_stepc2_prompt.md`):
+- The facts (plan 9.4): every text is added in `Game.update` (the impacts,
+  the enemy's hits, a turn's text) or with the frame's timers (the open
+  wound's coroutine), after the texts' step; the developer console adds
+  none. Only ANIMATE's end reads them (`isDone`); TALKING draws none. A
+  battle's `_init` and a boss area's next battle reset them. The battle is
+  updated exactly while its scene is in the tree. The target layout's
+  `AttackTexts` view cannot own a life (it is the drawing).
+- `RisingText` (`scenes/battle/RisingText.gd`): a text's life, 1 to gone at
+  0.48 a second on the game clock (`process_priority` −1; 0.48 × 1/60 is the
+  legacy 0.008 exactly), `faded` the frame it runs out, `ended` with its
+  life when it goes. `AttackText.add` makes it after the text (its
+  `J.random()` stays put) and `BattleScene.hold_text` runs it; the text
+  reads its life (`getLife`) and is dropped from the list when it fades;
+  `reset` frees the nodes of the texts it drops. Deleted:
+  `AttackText.update`, the text's `update` and `FADE`.
+- Parity (tolerance 0; 446 cases, 11,656 shots; the baseline `c2base` on
+  af8a2657 equals `c1after`, and `c2bblog` equals `c1blog`): the change
+  (`c2after`, every case with `--mute`) has every shot and every log line
+  identical, script, error and exit leak lines the same in every case (3,
+  2,421 and 16); the battle log (`c2blog`, the 45 battle cases with
+  `--battle-log`): the same 2,621 events at the same game times with the
+  same draws. A probe of the texts frame by frame (`out/_work/c2_text_*`):
+  the same in all 45 battle cases, and as many nodes as texts on every
+  frame. `tools/check.sh`: 511 scripts, 0 failed. Kept in
+  `tools/parity/out`: `c2after`, `c2blog` (and `a2alog`, `c42after`).
+- Normal runs (`out/_work/c2_normal.sh`, `c2_normal_v.sh`): part 1's random
+  battle and Grivera's boss, and Serphia's boss lost to the game over: exit
+  0, no script error, the exit leaks of a run with the music only (as part
+  1's), no node leaked (the engine's `--verbose`: `b_normal.sh` takes engine
+  flags in `ENGINE_ARGS`, as its game arguments go after `--`).
+- Prepared (plan 9.4, "Prepared after part 2"): part 3, the deck, the hand
+  and the attack name (`docs/phase4_4_stepc3_prompt.md`), with a decision to
+  confirm first: where in the frame their nodes step (recommended: C, each
+  where the legacy part steps, called from there; a node at −1 or a signal
+  after `Game.update` each shift about 80 shots in 32 battle cases).
 
 **Modernization: step C of the battle, part 1: done** (2026-12-03; plan 9.4,
 "Step C of the battle", "Results of step C's part 1"; conventions in
@@ -1124,10 +1164,13 @@ decision 5 decided in plan section 13):
    closed, 2026-11-22), the `Game` autoload (2026-11-25), audio
    (2026-11-28) and saves (2026-12-02). Step C of the battle (decisions 3,
    6 and 8 decided, 2026-12-03): part 1, the facts, the battle log and the
-   slides as nodes, is done (2026-12-03). Next (plan 9.4, "Prepared after
-   part 1"): part 2, the texts (`docs/phase4_4_stepc2_prompt.md`); part 3
-   (the deck, the hand, the attack name) needs a decision on where in the
-   frame a node steps after the battle's logic. The audio tickets of
+   slides as nodes, is done (2026-12-03), and part 2, the texts' lives as
+   nodes (2026-12-04). Next (plan 9.4, "Prepared after part 2"): part 3,
+   the deck, the hand and the attack name (`docs/phase4_4_stepc3_prompt.md`),
+   once its decision is made: where their nodes step (the cards step
+   between the battle's logic and its buttons, where Main's frame has no
+   point; recommended: the legacy update and draw call each node's step
+   where they stepped). The audio tickets of
    `TODO.md` and the saves' quirks
    (`tickets/triage.md` S1 to S7, COTZ-045) at any time (checked with the
    audio log and the round trip); phase 5 after step C. Record goldens

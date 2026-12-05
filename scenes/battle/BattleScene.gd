@@ -13,6 +13,9 @@ extends Node
 ## (Hideable.startSlide); the scene frees them when it lets go of them (with
 ## itself, or the previous deck's at set_deck), and each part keeps where its
 ## slide stopped: a deck lives on its character from battle to battle.
+##
+## Part 2: it runs the attack texts' lives (RisingText: hold_text), each
+## from the frame after AttackText.add until it fades or the scene goes.
 
 ## The current deck's slides.
 var _deck: Array[Slide] = []
@@ -38,3 +41,9 @@ func set_deck(slides: Array[Slide]) -> void:
 	_deck = slides
 	for slide in _deck:
 		add_child(slide)
+
+
+## Runs an attack text's life (AttackText.add); the text fades and the node
+## frees itself (RisingText.faded), or it goes with the scene.
+func hold_text(text: RisingText) -> void:
+	add_child(text)

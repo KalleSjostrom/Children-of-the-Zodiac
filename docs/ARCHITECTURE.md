@@ -56,8 +56,8 @@ scenes/
   dungeons/<Area>/        <Floor>.tscn, one per floor, named after its (deleted) .map file
                           ("The Great Mine/Tunnel.tscn")
   battle/                 the battle's nodes (section 15): EnemyView and PanelQuad (.tscn + .gd
-                          each, step B); step C: BattleScene (a battle's scene) and Slide (a
-                          part's slide), built in code
+                          each, step B); step C: BattleScene (a battle's scene), Slide (a
+                          part's slide) and RisingText (an attack text's life), built in code
   dungeon_objects/        DungeonObject.gd (base) and one scene per object kind:
                           DungeonChest, DungeonDoor, DungeonHinderDoor, DungeonButton,
                           DungeonSavePoint, DungeonVillager … (.tscn + .gd each)
@@ -353,8 +353,11 @@ and the twins `Attack._show_with_shadow`, `GLDeck._show_lines`, `Legend._show_li
 and those of `AttackBackground` and `EnemyCard` (`show_tex`), and part 5's (the card effects that are not
 particles) `Graphics.place_centered_current_2d`, `Utils3D.show_triangles`, `Particle.show_particle`,
 `SphereParticle.show_particle` and the twins in `SphereParticleSystem.draw`, `ImageParticleSystem.draw` and
-`SlowParticleSystem.draw`, and the closing's `Character3D._show_red_screen`:
-section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
+`SlowParticleSystem.draw`, and the closing's `Character3D._show_red_screen`,
+and step C's `BattleScene.hold`, `set_deck` and `hold_text` with the parts
+that make their nodes (`Hideable.startSlide`, `GLDeck.startSlides`,
+`BattleEnemy.startSlides`, `AttackText.run_in`, `AttackTextText.startLife`
+and `stopLife`): section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
 `Main.keys_reach_game` and `AutoPlay._send_action`: section 16; and the Game autoload's
 `Game.current_mode`, `previous_mode` (a villager's story sets it), `next_place`,
 `places.info_for`, `places.update_next_place_for`, `next_suspended_mode`, `delete_suspended`,
@@ -2585,7 +2588,8 @@ geometry any more; the bridge orders the nodes (`Graphics.show_node`,
 * the timing: the slides (0.1 an update: the rows, the deck, the legend;
   nodes since step C's part 1, below), the cards' moves and turns
   (`updatePos`), the slots' flips (stepped in their
-  draw), the attack name's slide (per draw), the texts' life (per update), the
+  draw), the attack name's slide (per draw), the texts' life (per update;
+  nodes since step C's part 2, below), the
   effects' 30 Hz steps (in the update, `BattleAnimation.update`) and the image
   and slow systems' coroutines (`Scheduler` game time), the spoils screen's
   ticks and bars (decision 6);
@@ -2646,7 +2650,9 @@ slide that was moving takes one more step its old way first), and a
 sees it a frame earlier (a row at rest either way: no picture changes). A step
 the legacy battle takes after its logic (`updatePos`) or in its draw (the
 slots' flips, the attack name) has no such point in `_process`: plan 9.4,
-"Step C of the battle", says what that means for the next parts.
+"Step C of the battle", says what that means for the next parts (its
+"Prepared after part 2": the cards step between the battle's logic and its
+buttons, where Main's frame has no point at all).
 
 **Part 1: the slides.** `Slide` (`scenes/battle/Slide.gd`) is a part that
 slides in and out along one axis at `Slide.SPEED` (6 a second) and stops at
@@ -2663,6 +2669,33 @@ battle's own slides (`BattleScene.hold`) and the current deck's
 (`Battle.setCurrentDeck`, `BattleScene.set_deck`: only the current deck
 moves, as before). The labyrinth's `Hideable`s (the minimap, the mission)
 still step in `update()`, 0.1 an update.
+
+**Part 2: the texts.** `RisingText` (`scenes/battle/RisingText.gd`) is the
+life of an attack text (the damage, "Miss", "Critical Hit!", a cure, a
+status, the shuffle's "Shuffle", the open wound's): it runs out at
+`RisingText.SPEED` (0.48 a second: the legacy 0.008 an update, the same 125
+steps at 60 frames a second), and the text rises (1 − life) / 5 and fades
+with it. `AttackText.add` makes the text (its `J.random()` x drawn as
+before) and the text makes its node (`AttackTextText.startLife`), which
+the battle's scene runs (`BattleScene.hold_text`; `Battle._init` tells the
+singleton its battle's scene, `AttackText.run_in`, held weakly: the
+singleton outlives every scene). The draw reads each text's life from its
+node (`getLife`). In the frame its life runs out the node emits `faded` and
+`AttackText` drops the text from its list, so `isDone` (the ANIMATE mode's
+end) sees it gone in that frame, as before; the node frees itself at the
+end of the frame (a node queued for deletion is still a child: the list
+counts, not the scene's children). `reset` frees the nodes of the texts it
+drops (a boss's next battle resets them while the last boss area's scene
+is still in the tree). When the scene goes with texts still rising, each
+text takes back its life (`RisingText.ended`) and stays in the singleton's
+list, neither stepped nor drawn, until the next battle's reset, as before;
+a text added with no scene to run it (an open wound's after its battle was
+left) gets no node and stays as it was added. Every text is added in
+`Game.update` (the effects' impacts, an enemy's hit, the shuffle) or by the
+open wound's coroutine resumed with the frame's timers, after the texts'
+step, and the console adds none: the nodes step on the frames the legacy
+update stepped the texts, and the battle waits on them on the same frames
+(the battle log's mode events).
 
 **The battle log** (`--battle-log`, dev only, section 7; `main/BattleLog.gd`):
 one line per logic event on the game clock,
