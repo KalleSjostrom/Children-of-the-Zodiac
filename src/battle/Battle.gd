@@ -61,12 +61,14 @@ func _init(boss = null, en = null, freq = null, p_manager = null) -> void:
 	glCharacters.init(boss)
 	glEnemies = EnemyRow.new(enemies)
 	glEnemies.init(boss)
-	# Step C of the battle, part 1: the slides move themselves in the
-	# battle's scene (BattleScene).
-	var slides: Array[Slide] = [glCharacters.startSlide(), glEnemies.startSlide(),
+	# Step C of the battle: the slides (part 1) and the enemy's motion (parts
+	# 3 and 4) run on nodes in the battle's scene (BattleScene), and so do the
+	# parts' hide timers (TimeHideable.run_in).
+	var nodes: Array[Node] = [glCharacters.startSlide(), glEnemies.startSlide(),
 			legend.startSlide()]
-	slides.append_array(monster.startSlides())
-	p_manager.battleScene.hold(slides)
+	nodes.append_array(monster.startNodes())
+	p_manager.battleScene.hold(nodes)
+	TimeHideable.run_in(p_manager.battleScene)
 	setCurrentDeck(attacker.get2DDeck())
 
 
@@ -203,11 +205,11 @@ func initNewRound(character):
 		tutorial.setActive(true)
 
 
-## The deck the party member whose turn it is plays from; its slides move
-## (BattleScene.set_deck), the others' stay where they are.
+## The deck the party member whose turn it is plays from; its slides, cards
+## and slots move (BattleScene.set_deck), the others' stay where they are.
 func setCurrentDeck(deck) -> void:
 	currentDeck = deck
-	manager.battleScene.set_deck(deck.startSlides())
+	manager.battleScene.set_deck(deck.startNodes())
 
 
 ## Dev (the battle log, BattleLog): a party member's turn, the cards it is dealt
@@ -408,6 +410,9 @@ func checkIfEnemiesAreDead(endForCharacters):
 		else:
 			finishRoundForCharacters(true, false)
 			spoilsScreen = SpoilsScreen.new(enemy, enemySize)
+			# Step C of the battle, part 4: the screen's steps run on a node.
+			var steps: Array[Node] = [spoilsScreen.startSteps()]
+			manager.battleScene.hold(steps)
 			mode = BattleManager.SPOILS
 	elif endForCharacters:
 		finishRoundForCharacters(true, true)

@@ -2389,7 +2389,8 @@ state of the drawing (the font size, the plain font, the text colour at
 * the attack name: two `ShadowText` nodes (each `drawWithShadow` is one: the
   black copy 3 px down and to the right of a point sliding in from the other
   side, then the white line; each over its black shadow 1 px off), size 46;
-  `Attack.pos` still steps by 60 px in the draw;
+  `Attack.pos` still steps by 60 px in the draw (a `NameSlide` since step
+  C's part 3);
 * the deck's lines: one `MenuText` with the card's name at 34, the pile's
   count at 50 (centred as `calcAlignCenter` places it, 5 px further left for
   10 to 19 cards, none for an empty pile), the card's info lines (one or two:
@@ -2582,17 +2583,20 @@ geometry any more; the bridge orders the nodes (`Graphics.show_node`,
 `show_ui`: the chunks, the slots, the layers). What stays legacy, for step C:
 
 * the state and the logic: `Battle`'s modes, `BattleManager`, `EnemyLogic`,
-  the cards and their packets, the hide timers (`TimeHideable`), the waits on
+  the cards and their packets, the hide timers (`TimeHideable`; nodes since
+  step C's part 4), the waits on
   the effects (`isDestroyed`, `isReady`, `isDead`);
 * the input (`gameActions[…]` in `BattleManager.update`; phase 4.3's wrapper);
 * the timing: the slides (0.1 an update: the rows, the deck, the legend;
   nodes since step C's part 1, below), the cards' moves and turns
   (`updatePos`), the slots' flips (stepped in their
-  draw), the attack name's slide (per draw), the texts' life (per update;
-  nodes since step C's part 2, below), the
+  draw), the attack name's slide (per draw; nodes since step C's part 3),
+  the texts' life (per update; nodes since step C's part 2, below), the
+  enemy's attack frames, shake, rise, colour and slice and the spoils
+  screen's ticks (nodes since step C's part 4), the
   effects' 30 Hz steps (in the update, `BattleAnimation.update`) and the image
   and slow systems' coroutines (`Scheduler` game time), the spoils screen's
-  ticks and bars (decision 6);
+  bars (decision 6);
 * the legacy `draw` methods as the place the twins run each frame: they make
   the GL state changes the nodes' materials and the later drawing read
   (colours, matrices, binds, the alpha test, blending), and the info texture
@@ -2649,10 +2653,10 @@ slide that was moving takes one more step its old way first), and a
 `Scheduler.waitUntil` on a node's state (`CharacterRow.testShowCharacters`)
 sees it a frame earlier (a row at rest either way: no picture changes). A step
 the legacy battle takes after its logic (`updatePos`) or in its draw (the
-slots' flips, the attack name) has no such point in `_process`: plan 9.4,
-"Step C of the battle", says what that means for the next parts (its
-"Prepared after part 2": the cards step between the battle's logic and its
-buttons, where Main's frame has no point at all).
+slots' flips, the attack name, the slice) has no such point in `_process`
+(the cards step between the battle's logic and its buttons, where Main's
+frame has no point at all): the legacy calls the node's step where its own
+was (option C, parts 3 and 4, below).
 
 **Part 1: the slides.** `Slide` (`scenes/battle/Slide.gd`) is a part that
 slides in and out along one axis at `Slide.SPEED` (6 a second) and stops at
@@ -2696,6 +2700,103 @@ open wound's coroutine resumed with the frame's timers, after the texts'
 step, and the console adds none: the nodes step on the frames the legacy
 update stepped the texts, and the battle waits on them on the same frames
 (the battle log's mode events).
+
+**Option C: a step where the legacy stepped** (parts 3 and 4). A motion
+the legacy battle stepped after its logic or in its draw is a node too, but
+it has no `_process`: its `step()` is called by the legacy code where the
+legacy step was. The node owns its state and its rate; the legacy update or
+draw decides when it moves, so the frames and the pauses stay as they were
+(only the current deck steps; no deck is drawn while a boss talks; no name
+for a dead enemy). Such a step takes the frame's game time from
+`Main.current_frame_seconds()` (`frame_seconds` of the frame's delta). A
+motion that ends at a target clamps there (`minf`, `maxf`, `GLCard.move`):
+no `==` test on a float.
+
+**Part 3: the deck and the attack name.**
+
+* `Flip` (`scenes/battle/Flip.gd`): a turn about y towards a side
+  (`FlatObj.FRONT` 0°, `BACK` 180°) at `Flip.SPEED` (600° a second),
+  clamped at it; `step()` returns `HALF_WAY` (nearer the target than the
+  start: the side drawn changes) and `DONE`. `FlatObj.startFlip` makes it
+  from the part's rotation, target and start; while it runs `flip`,
+  `GLSlot.toggleSide`, `getRotation` and `getTargetRotation` go to it, and
+  `FlatObj.update` steps it (calling `rotatedHalfWay` and `rotateDone` as
+  before). The weapon's mode icon and slots: `GLSlot.draw` calls `update()`
+  first, as before (`GLWeapon.startFlips`).
+* `MovingCard` (`MovingCard.gd`, a `Flip`): a card's move along x
+  (`CARD_MOVE_SPEED` per update times the updates of the frame's time:
+  1.8 a second), its rise into a weapon slot (along `y = kx + m`, or
+  2.4 a second when the line is vertical) and its turn; at the end of a
+  move it turns face up (`flip(FRONT)`, `ARRIVED`). `GLCard.startMove`;
+  `setTarget`, `reset`, `setInSlot`, `getX` and `getYOffset` go to it. The
+  cards step where `Battle.update` calls `currentDeck.updatePos()`
+  (`FlatObj.update`).
+* `NameSlide` (`NameSlide.gd`): the attack name from off the screen's left
+  to the centre at 3,600 px a second, clamped; `Attack.startName`;
+  `setAttackName`, `show` and `hide` go to it; `Attack.draw` steps it while
+  it shows and draws it at `int(pos)`.
+* `GLDeck.startNodes` makes the deck's nodes for `BattleScene.set_deck`:
+  its two slides, the weapon's flips and a `MovingCard` for every card of
+  the deck (`allCards`) and the saved card. A card on the pile or discarded
+  has one too, which nothing steps (`updatePos` steps the shown cards, the
+  weapon's and the saved card) until a shuffle deals it again.
+
+**Part 4: the enemy, the hide timers and the spoils.**
+
+* `EnemyMotion` (`EnemyMotion.gd`, `process_priority` −2): the enemy's
+  attack frames, shake, rise, colour recovery and slice. The legacy
+  coroutines on `Scheduler.sleep` are coroutines on the node's timers
+  (`sleep(ms)`, one list in start order, as the Scheduler's). `attack`
+  awaits `play_frames(times, …)`: the timeline is the node's, each frame's
+  work stays in `BattleEnemy._attackFrame` in the legacy order (picture,
+  sound, music, the party's row, the card systems, rise, hit, exit,
+  shakes), and the battle reads `shouldHit` and `isHitting` as before.
+  `shakeit`, `rise` and `changeColor` start the node's coroutines; the draw
+  reads `shake_x`, `shake_y + rise_y` and `colour`, and while `isSlicing()`
+  steps the slice (`stepSlice`, option C) and reads `slice_xs` and
+  `slice_life`; `getTempHeight` reads `rise_y`. −2 runs it before the
+  slides (−1), which an attack frame shows and hides, as the legacy timers
+  woke before the next frame's slides.
+* `HideTimer` (`HideTimer.gd`, no `_process`): the ends of a part's hides
+  on `J.currentTimeMillis()` (as the legacy `Scheduler.after`), read where
+  the draw asks (`is_hidden`). `TimeHideable.hideFor` makes it at the
+  part's first hide in a battle (`TimeHideable.run_in`: the battle's scene,
+  held weakly); `isVisible` reads it. The parts that hide (the creatures,
+  the enemy) are made per battle.
+* `SpoilsSteps` (`SpoilsSteps.gd`, `process_priority` −1): the spoils
+  screen's ticks (200 ms, then 700 ms a step, 70 ms while paused, until
+  done; first counted the frame after the screen came). `stepped` calls
+  `SpoilsScreen.next`; the screen writes `paused` and `done`
+  (`_syncSteps`); the node frees itself when done. The bars' count stays
+  in the battle's update (the last bar's end moves the step: logic), per
+  update (`elapsedTime / LOGIC_INTERVAL` updates).
+
+**Timers in a node** (the pattern for the effects' waits). What the logic
+waits on keeps the legacy's milliseconds on the game clock (`--seed` runs
+must give the same battle log):
+
+* a `Scheduler.sleep` wakes at the end of Main's frame (`processTimers`
+  in a seeded run, a SceneTree timer otherwise); a node first in the next
+  frame that subtracts `Main.frame_seconds(delta) * 1000.0` (Main's step
+  exactly) wakes on the same frame, if a timer started during its own pass
+  is first counted in the next pass (a coroutine going on starts its next
+  sleep there; one started in `Game.update` is first counted at that
+  frame's end in the legacy, at the next pass here: the same);
+* a `Scheduler.after` is an end on `J.currentTimeMillis()` (the integer
+  game clock in a seeded run, the real milliseconds otherwise), run before
+  the update: keep the end on the same clock and read it where it is
+  needed (in a seeded run the clock does not move between the two);
+* a `Scheduler.every` ticks before the update, from the frame after it is
+  made: a node at −1 counts at the same point.
+
+**Ownership** (as parts 1 and 2). Each node takes its part's state when the
+scene takes it and hands it back on `ended` (emitted at
+`NOTIFICATION_PREDELETE`). When the scene goes, the enemy's coroutines stop
+with its node (an attack's frames left, a shake, a rise: the legacy ones
+went on after the battle where nothing drew them; the colour comes back as
+the enemy's own when a recovery ran), a hide is kept as it is (its part is
+never drawn again) and the spoils' ticks stop. No timer or callback of these
+outlives the scene; none of them is in the `Scheduler` any more.
 
 **The battle log** (`--battle-log`, dev only, section 7; `main/BattleLog.gd`):
 one line per logic event on the game clock,

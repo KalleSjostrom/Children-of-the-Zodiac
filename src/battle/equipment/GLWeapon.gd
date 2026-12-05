@@ -46,6 +46,16 @@ func setSlots(c):
 	setFreeSlots()
 
 
+## New nodes for the mode icon's and the slots' turns, for the battle's scene
+## to run with the current deck (GLDeck.startNodes; step C of the battle,
+## part 3).
+func startFlips() -> Array[Node]:
+	var nodes: Array[Node] = [icon.startFlip()]
+	for slot in slots:
+		nodes.append(slot.startFlip())
+	return nodes
+
+
 func initDraw(g: Graphics):
 	icon.initDraw(g)
 	for i in slots.size():

@@ -172,6 +172,15 @@ static func frame_seconds(delta: float) -> float:
 	return delta
 
 
+## The current frame's game time in seconds (frame_seconds of the frame's
+## delta), for a node whose legacy part calls its step from the game's update
+## or draw (step C of the battle, part 3: option C of plan 9.4), outside the
+## node's own _process: it works for a node not in the tree yet (a boss area's
+## scene enters it after its first draw).
+static func current_frame_seconds() -> float:
+	return frame_seconds(instance.get_process_delta_time() if instance != null else 0.0)
+
+
 ## True when --legacy lists the subsystem (or "all"): code converted to
 ## scenes keeps its legacy path for parity runs (docs/ARCHITECTURE.md).
 static func is_legacy(subsystem: String) -> bool:

@@ -6,8 +6,14 @@ extends FlatObj
 ## It draws the ordinary Card object that the player has in his deck in 3D.
 ## It therefore has some methods for flipping and moving around the card
 ## in a 3D space.
+##
+## Step C of the battle, part 3 (docs/ARCHITECTURE.md section 15): a card of
+## the current deck moves, rises and turns on a MovingCard node that the
+## battle's scene runs (startMove; BattleScene.set_deck); setTarget,
+## setInSlot, reset, flip and the draw's reads go to it, and update() (the
+## deck's updatePos, at the end of the battle's update) steps it. When the
+## node goes, the card keeps its place, line and angle.
 
-static var MOVE_SPEED: float = BattleValues.CARD_MOVE_SPEED
 const USE_COLOR_BALLS_ON_GRAY_IMAGES = true
 var xTarget: float = 0.0
 var yOffset: float = 0.0
@@ -101,8 +107,8 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 		return
 	var y: float = alpha
 	g.loadIdentity()
-	g.translate(xPos, y + yOffset, BattleValues.STANDARD_Z_DEPTH)
-	g.rotate(rotation, 0, 1, 0)
+	g.translate(getX(), y + getYOffset(), BattleValues.STANDARD_Z_DEPTH)
+	g.rotate(getRotation(), 0, 1, 0)
 	_show_card(g)
 
 
@@ -128,14 +134,48 @@ func _show_card(g) -> void:
 			_show_card_draw_list(g, 2, 4)
 
 
+## A new node for the battle's scene to run (BattleScene.set_deck), which
+## takes over the card's place, line and angle (FlatObj.startFlip).
+func startMove() -> MovingCard:
+	_stopFlip()
+	flip_node = MovingCard.new()
+	_setupFlip()
+	(flip_node as MovingCard).setup_move(xPos, xTarget, yOffset, k, m)
+	return flip_node
+
+
+## The node goes: the card keeps its place and line (and its angle).
+func _flipEnded() -> void:
+	var moving := flip_node as MovingCard
+	xPos = moving.x
+	xTarget = moving.x_target
+	yOffset = moving.y_offset
+	k = moving.k
+	m = moving.m
+	super._flipEnded()
+
+
+## Where it is along the deck's row.
+func getX() -> float:
+	return (flip_node as MovingCard).x if flip_node != null else xPos
+
+
+## How far below its row it is (rising into a weapon slot).
+func getYOffset() -> float:
+	return (flip_node as MovingCard).y_offset if flip_node != null else yOffset
+
+
 ## Sets the target location (on the x axis) for this card.
 func setTarget(newTarget, supportMode = null):
-	xTarget = newTarget
+	if flip_node != null:
+		(flip_node as MovingCard).x_target = newTarget
+	else:
+		xTarget = newTarget
 
 
 ## Moves the object towards the given target. If the position after the
 ## step is further away than before, the target is returned (no overshoot).
-func move(pos, target, p_speed):
+static func move(pos, target, p_speed):
 	var dist: float = absf(pos - target)
 	var p: float = pos
 	p += p_speed if target > p else -p_speed
@@ -145,47 +185,52 @@ func move(pos, target, p_speed):
 ## Resets this cards x position to the position of the deck and turns the
 ## card so that the back is showing.
 func reset():
-	xTarget = BattleValues.DECK_POSITION
-	xPos = xTarget
-	targetRotation = BACK
-	rotation = targetRotation
+	if flip_node != null:
+		var moving := flip_node as MovingCard
+		moving.x_target = BattleValues.DECK_POSITION
+		moving.x = moving.x_target
+		moving.target = BACK
+		moving.rotation = moving.target
+		moving.y_offset = 0
+	else:
+		xTarget = BattleValues.DECK_POSITION
+		xPos = xTarget
+		targetRotation = BACK
+		rotation = targetRotation
+		yOffset = 0
 	currentSide = BOTH_SIDES
 	enabled = true
-	yOffset = 0
 	card.reset()
-
-
-## Updates the rotation and moves the card towards its target location.
-func update(progress = null):
-	super.update()
-	if xPos != xTarget:
-		xPos = move(xPos, xTarget, MOVE_SPEED * Values.LOGIC_INTERVAL)
-		if xPos == xTarget:
-			flip(FRONT)
-	if yOffset != 0:
-		if k == INF:
-			yOffset = move(yOffset, 0.0, BattleValues.CARD_MOVE_SPEED_2 * Values.LOGIC_INTERVAL)
-		else:
-			yOffset = (k * xPos) + m
 
 
 ## Sets this card in the weapon slot where x is the x position of the slot.
 func setInSlot(x):
-	xTarget = x
-	yOffset = BattleValues.DECK_HEIGHT_CARDS
-	calc(xPos, yOffset, xTarget, 0.0)
+	var y: float = BattleValues.DECK_HEIGHT_CARDS
+	var line: Array = calc(getX(), y, x, 0.0)
+	if flip_node != null:
+		var moving := flip_node as MovingCard
+		moving.x_target = x
+		moving.y_offset = y
+		moving.k = line[0]
+		moving.m = line[1]
+	else:
+		xTarget = x
+		yOffset = y
+		k = line[0]
+		m = line[1]
 
 
-## Calculates k and m in y = kx + m from the given points.
-func calc(x1, y1, x2, y2):
+## Calculates k and m in y = kx + m from the given points: [k, m].
+static func calc(x1, y1, x2, y2) -> Array:
 	var dx: float = float(x2) - float(x1)
 	var dy: float = float(y2) - float(y1)
+	var kk: float
 	if dx == 0.0:
 		# Java float division by zero.
-		k = INF if dy > 0 else (-INF if dy < 0 else NAN)
+		kk = INF if dy > 0 else (-INF if dy < 0 else NAN)
 	else:
-		k = dy / dx
-	m = y2 - (k * x2)
+		kk = dy / dx
+	return [kk, y2 - (kk * x2)]
 
 
 ## Sets if this card should be enabled for play or not (gray if not).

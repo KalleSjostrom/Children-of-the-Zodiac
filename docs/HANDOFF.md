@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-12-04, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, and part 2, the texts)
+# Handoff: state of the Godot port (2026-12-05, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, and parts 3 and 4, every other motion but the effects')
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -534,6 +534,42 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
   Only `c42after` is kept in `tools/parity/out`.
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
+
+**Modernization: step C of the battle, parts 3 and 4: done** (2026-12-05;
+plan 9.4, "The facts (parts 3 and 4)", "Results of step C's parts 3 and 4";
+conventions in `docs/ARCHITECTURE.md` section 15, "Step C", parts 3 and 4,
+"Timers in a node"; `docs/phase4_4_stepc3_prompt.md`):
+- Decided (in the prompt, option C): a step the legacy took after its logic
+  or in its draw stays there, as a call of the node's step. The tolerance of
+  2026-12-05 (docs/PHASE_PROMPTS.md, plan 13 decision 6): what the logic
+  waits on keeps its game times and order; what only the draw reads moves at
+  per-second rates.
+- Nodes (`scenes/battle/`): `Flip` (the weapon's slots and mode icon,
+  stepped in `GLSlot.draw`), `MovingCard` (the current deck's cards, stepped
+  by `updatePos` at the end of `Battle.update`), `NameSlide` (the attack
+  name, stepped in `Attack.draw`), `EnemyMotion` (−2: the enemy's attack
+  frames, shake, rise, colour and slice on its own game-clock timers; the
+  slice stepped in the draw), `HideTimer` (a part's hide ends, read where
+  the draw asks), `SpoilsSteps` (−1: the spoils' ticks). The legacy parts
+  keep their API, read the nodes and take their state back when the scene
+  lets go of them. No battle code uses the `Scheduler` for these any more.
+- Parity (tolerance 0; 446 cases, 11,656 shots; the baseline `c3bblog` on
+  74b644cd equals `c2blog`): the final run (`c3after`, every case with
+  `--battle-log`) has every shot identical to `c2after`, the whole logs
+  without the `[battle]` lines identical, script, error and exit leak lines
+  the same in every case (3, 2,421 and 16), and the same 2,621 battle-log
+  events at the same game times with the same draws as `c2blog`.
+  `tools/check.sh`: 517 scripts, 0 failed. Kept in `tools/parity/out`:
+  `c3after` (and `a2alog`, `c42after`).
+- Normal runs (`out/_work/c3_normal.sh`): a random battle (flips, a discard,
+  a save, an enemy turn, the spoils) and Grivera's boss, and Serphia's boss
+  lost to the game over: exit 0, no script error, only the exit leaks of a
+  run with the music; no node leaked (`--verbose`).
+- Prepared (plan 9.4, "Prepared after parts 3 and 4"): the rest of step C
+  in three prompts: part 5, the effects (`docs/phase4_4_stepc5_prompt.md`,
+  with two decisions to confirm: option C for the packets' steps, the waits
+  kept as reads), then the placement and the camera (decisions 8 and 2
+  first) and the logic's move (its own decisions first), in either order.
 
 **Modernization: step C of the battle, part 2: done** (2026-12-04; plan 9.4,
 "The facts (part 2, the texts)", "Results of step C's part 2"; conventions in
@@ -1164,13 +1200,14 @@ decision 5 decided in plan section 13):
    closed, 2026-11-22), the `Game` autoload (2026-11-25), audio
    (2026-11-28) and saves (2026-12-02). Step C of the battle (decisions 3,
    6 and 8 decided, 2026-12-03): part 1, the facts, the battle log and the
-   slides as nodes, is done (2026-12-03), and part 2, the texts' lives as
-   nodes (2026-12-04). Next (plan 9.4, "Prepared after part 2"): part 3,
-   the deck, the hand and the attack name (`docs/phase4_4_stepc3_prompt.md`),
-   once its decision is made: where their nodes step (the cards step
-   between the battle's logic and its buttons, where Main's frame has no
-   point; recommended: the legacy update and draw call each node's step
-   where they stepped). The audio tickets of
+   slides as nodes, is done (2026-12-03), part 2, the texts' lives as
+   nodes (2026-12-04), and parts 3 and 4, the deck's cards and slots, the
+   attack name, the enemy's motion, the hide timers and the spoils' ticks
+   as nodes (2026-12-05). Next (plan 9.4, "Prepared after parts 3 and 4"):
+   part 5, the effects (`docs/phase4_4_stepc5_prompt.md`), once its two
+   decisions are confirmed (option C for the packets' steps; the waits kept
+   as reads); then the placement and the camera (decisions 8 and 2 first)
+   and the logic's move (its own decisions first). The audio tickets of
    `TODO.md` and the saves' quirks
    (`tickets/triage.md` S1 to S7, COTZ-045) at any time (checked with the
    audio log and the round trip); phase 5 after step C. Record goldens

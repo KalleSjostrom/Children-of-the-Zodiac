@@ -5,6 +5,10 @@ extends FlatObj
 ## This class is GL wrapper for the objects of the Slot class. This is
 ## done to be able to draw them in 3D space. It has two slots, one for each
 ## mode of the weapon.
+##
+## Step C of the battle, part 3: in a battle the current deck's slots turn on
+## a Flip node (FlatObj.startFlip; GLWeapon.startFlips), stepped in the draw
+## as the legacy stepped them (so a slot stops while its deck is not drawn).
 
 var slots = null
 
@@ -55,7 +59,8 @@ func loadTextures():
 ## Java overloads: draw(Graphics g) (empty) and draw(Graphics g, float y).
 ## Draws the slot at the given y position. Loads the identity matrix.
 ## Bridge (phase 4.4's rollout, part 3): the side drawn is a PanelQuad in its
-## batch's slot (show_tex); the flip's update and the matrix calls stay.
+## batch's slot (show_tex); the matrix calls stay. Step C, part 3: the turn's
+## step on the slot's Flip (update) stays here, where the legacy stepped it.
 func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 	if alpha == null:
 		return
@@ -63,7 +68,7 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 	update()
 	g.loadIdentity()
 	g.translate(xPos, y, BattleValues.STANDARD_Z_DEPTH - 0.001)
-	g.rotate(rotation, 0, 1, 0)
+	g.rotate(getRotation(), 0, 1, 0)
 	if currentList == 0:
 		show_tex(g, [get_instance_id(), &"side"], 0, 0, true)
 	else:
@@ -83,7 +88,9 @@ func hasCard():
 
 ## Turns the slot around.
 func toggleSide():
-	if targetRotation != FRONT:
+	if flip_node != null:
+		flip_node.toggle()
+	elif targetRotation != FRONT:
 		targetRotation = FRONT
 	else:
 		targetRotation = BACK
@@ -91,7 +98,7 @@ func toggleSide():
 
 ## Called when the object has rotated half way: switches the drawn side.
 func rotatedHalfWay():
-	currentList = 1 if targetRotation == BACK else 0
+	currentList = 1 if getTargetRotation() == BACK else 0
 
 
 ## Throws away the card residing in this slot.

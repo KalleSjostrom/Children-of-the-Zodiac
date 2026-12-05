@@ -5,7 +5,9 @@ extends ResultScreenBase
 ##
 ## Port note: the Java constructor started a thread that slept 200 ms and
 ## then, until done, slept 70 ms while paused or 700 ms followed by next().
-## This is a Scheduler.every tick (_threadTick) with the same timing.
+## Step C of the battle, part 4 (docs/ARCHITECTURE.md section 15): this is a
+## SpoilsSteps node with the same timing (startSteps: the battle's scene runs
+## it), and the bars count at a per-second rate (LevelInfo.update).
 
 const BAR_HEIGHT_DISTANCE = 35
 static var x = [230, 335, 555, 680]
@@ -27,10 +29,9 @@ var droppedItem = null
 var info = null
 var done: bool = false
 var pause: bool = false
-
-# State of the replaced Java thread.
-var _threadWait: float = 0.0
-var _threadPendingNext: bool = false
+## The node of the screen's steps while the battle's scene runs it
+## (startSteps); null otherwise.
+var steps: SpoilsSteps = null
 
 
 ## Creates a new result screen that should display the spoils of battle.
@@ -43,30 +44,25 @@ func _init(enemy = null, enemySize = null) -> void:
 	for i in range(info.size()):
 		info[i] = LevelInfo.new()
 	calcSpoils(enemy, enemySize)
-	_threadWait = 200
-	_threadPendingNext = false
-	Scheduler.every(_threadTick)
 
 
-## Replacement of the Java thread loop:
-##   sleep(200); while (!done) { if (pause) sleep(70); else { sleep(700); next(); } }
-func _threadTick(delta_ms) -> bool:
-	_threadWait -= float(delta_ms)
-	if _threadWait > 0:
-		return true
-	if _threadPendingNext:
-		_threadPendingNext = false
-		next()
-	if done:
-		return false
-	if pause:
-		_threadWait += 70
-	else:
-		_threadWait += DECREASE_MILLISECONDS
-		_threadPendingNext = true
-	if _threadWait < 0:
-		_threadWait = 0
-	return true
+## The node of the screen's steps (the Java thread: sleep(200); while (!done)
+## { if (pause) sleep(70); else { sleep(700); next(); } }), for the battle's
+## scene to run (BattleScene.hold; Battle makes the screen and starts it at
+## once, as the Java constructor started its thread).
+func startSteps() -> SpoilsSteps:
+	steps = SpoilsSteps.new()
+	steps.stepped.connect(next)
+	_syncSteps()
+	return steps
+
+
+## The node waits as the screen says: paused, or done (a node gone, done or
+## with its scene, takes nothing).
+func _syncSteps() -> void:
+	if is_instance_valid(steps):
+		steps.paused = pause
+		steps.done = done
 
 
 ## Calculates the spoils gotten when defeating enemySize number of enemies
@@ -148,13 +144,16 @@ func getSpoils(enemy, enemySize):
 		Database.addStatus(enemy.getDbName() + "drop", 0)
 
 
+## The bars count down (LevelInfo.update), from the battle's update: the
+## frame's updates' worth at 60 a second (its game time, elapsedTime ms).
 func update(elapsedTime):
 	var characters = Load.getCharacters()
+	var updates: float = float(elapsedTime) / Values.LOGIC_INTERVAL
 	for i in range(characters.size()):
 		if step > 1 + i:
 			var c = characters[i]
 			if c.isAlive():
-				step = info[i].update(elapsedTime, step, i == characters.size() - 1)
+				step = info[i].update(updates, step, i == characters.size() - 1)
 
 
 ## Draws the spoils of battle (and level ups) on the given graphics. Bridge
@@ -227,6 +226,7 @@ func next():
 	step += 1
 	if step > Load.getCharacters().size():
 		pause = true
+	_syncSteps()
 
 
 ## Called when the user presses the cross button. Skips ahead to the last
@@ -238,6 +238,7 @@ func crossPressed():
 	else:
 		step = 100
 		pause = true
+	_syncSteps()
 	return done
 
 
@@ -254,10 +255,14 @@ class LevelInfo extends RefCounted:
 	var hasLeveledUp: bool = false
 	var canLevelUp: bool = false
 
-	func update(elapsedTime, step, updateStep):
+	## The bar counts down for the given updates' worth of the game clock
+	## (expDecrease an update: the exp received in 700 ms, at 60 updates a
+	## second; taken per update for the legacy's float steps, as the count's
+	## end moves the screen's step).
+	func update(updates, step, updateStep):
 		if canLevelUp:
 			if expCounter > 0:
-				expCounter -= expDecrease
+				expCounter -= expDecrease * updates
 				updateETN()
 
 				if etn >= 1:

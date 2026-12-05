@@ -6,8 +6,10 @@ extends AbstractDeck
 ## Port notes (merged overloads):
 ## * update(Character c) resynchronizes this deck with the character's deck;
 ##   the Java's per-frame update() stepped the slides of the deck and its
-##   weapon slots, which move themselves now (Slide, startSlides; step C of
-##   the battle, part 1).
+##   weapon slots, which move themselves now (Slide, startNodes; step C of
+##   the battle, part 1). The cards' moves and turns and the slots' flips run
+##   on nodes too (MovingCard, Flip: part 3), stepped where the legacy
+##   stepped them (updatePos, GLSlot.draw).
 ## * drawTopCard(): without arguments it is the Java private drawTopCard()
 ##   (takes the top card from the pile); with (g, deck) it is
 ##   AbstractDeck.drawTopCard(g, deck).
@@ -49,10 +51,18 @@ func update(progress = null):
 	_updateFromCharacter(progress)
 
 
-## New slides of the deck and of its weapon slots, for the battle's scene to
-## run (BattleScene.set_deck: the current deck's move).
-func startSlides() -> Array[Slide]:
-	return [startSlide(), weaponDeck.startSlide()]
+## New nodes for the battle's scene to run while this is the current deck
+## (BattleScene.set_deck): the slides of the deck and of its weapon slots,
+## the turns of the weapon's mode icon and slots, and every card's move and
+## turn (the pile's, the shown ones, the weapon's and the saved card).
+func startNodes() -> Array[Node]:
+	var nodes: Array[Node] = [startSlide(), weaponDeck.startSlide()]
+	nodes.append_array(weaponDeck.startFlips())
+	for card in allCards:
+		nodes.append(card.startMove())
+	if savedCard != null:
+		nodes.append(savedCard.startMove())
+	return nodes
 
 
 ## Wraps the given deck into this 3D deck.
