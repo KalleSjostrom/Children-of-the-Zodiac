@@ -4,7 +4,10 @@ extends RefCounted
 ## character plays cards. It also does the actual damage on the targets.
 ##
 ## Port note: the Java thread in nextSystem() (sleep 400 ms for offense
-## cards, then add the next system) is a Scheduler.after() callback.
+## cards, then add the next system) is an action on the battle's effects'
+## timers (BattleEffects.after, run first in the battle's update; step C of
+## the battle, part 5). Each packet runs on its node while it is in
+## currentSystem (ParticleSystemPacket.update; release when it leaves).
 
 var currentSystem = []
 var test = {}
@@ -52,6 +55,8 @@ func reset():
 	done = false
 	animationDone = false
 	tempCurrent = -1
+	for s in currentSystem:
+		s.getSystem().release()
 	currentSystem = []
 	hitElements.clear()
 	test.clear()
@@ -66,7 +71,10 @@ func nextSystem():
 		var c = list[tempCurrent].getCard()
 		var sleepTime: int = 400 if ClassRegistry.getClassName(c).contains("offense") else 0
 		var currentList = list
-		Scheduler.after(sleepTime, func(): _addSystem(c, currentList))
+		var effects := BattleEffects.running()
+		assert(effects != null, "BattleAnimation: the effects play in a battle")
+		if effects != null:
+			effects.after(sleepTime, func(): _addSystem(c, currentList))
 	else:
 		animationDone = true
 
@@ -182,6 +190,7 @@ func update(elapsedTime):
 	var i: int = 0
 	while i < currentSystem.size():
 		if currentSystem[i].getSystem().isDead():
+			currentSystem[i].getSystem().release()
 			J.removeAt(currentSystem, i)
 		else:
 			i += 1

@@ -2,6 +2,14 @@ class_name ParticleSystemPacket
 extends RefCounted
 ## Port of particleSystem.ParticleSystemPacket: a group of particle systems
 ## with individual start delays (ms).
+##
+## Step C of the battle, part 5 (docs/ARCHITECTURE.md section 15): the time
+## of its systems (their delays, the steps of the original's 30 a second, the
+## GPU systems' game time, the ready times) is its EffectPacket node's while a
+## battle runs it: update makes the node (the battle's BattleEffects runs it)
+## and steps it where the legacy stepped; draw reads the delays; release lets
+## go of it when the packet leaves its list. The fields below keep the state
+## while no node runs it.
 
 var systems = []
 var delays = {}
@@ -10,6 +18,9 @@ var added: bool = false
 var useStartStop: bool = false
 # Not in Java: milliseconds not yet simulated (see update).
 var stepTime: float = 0.0
+## The node that runs the packet (update) until release or its battle's end;
+## null otherwise.
+var node: EffectPacket = null
 
 ## Java overloads: ParticleSystemPacket() [= true] and (boolean useStartStop).
 func _init(p_useStartStop = null) -> void:
@@ -37,7 +48,7 @@ func draw(g):
 		if useStartStop:
 			systems[0].start(g)
 		for ps in systems:
-			var delay: int = delays[ps]
+			var delay: int = node.delay_of(ps) if node != null else delays[ps]
 			if delay <= 0:
 				ps.draw(g)
 		if useStartStop:
@@ -45,26 +56,42 @@ func draw(g):
 
 ## elaspsedTime in seconds (delays are in ms). The particles fade per update
 ## but move per second, so the port steps the systems as the original's real
-## frame rate did (Values.originalFrameStep).
+## frame rate did (Values.originalFrameStep). Step C of the battle, part 5:
+## the node takes the step (EffectPacket.step, for the frame's game time:
+## elaspsedTime's in a seeded run), made at the first update; the battle's
+## logic reads the waits right after.
 func update(elaspsedTime):
-	# Bridge (the battle effects phase): the GPU systems run for the game time
-	# of every frame (ParticleSystem.gpu_elapsed), not in the legacy steps.
-	for ps in systems:
-		if ps.gpu and delays[ps] <= 0:
-			ps.gpu_elapsed += elaspsedTime
-			ps.gpu_age += elaspsedTime
-	stepTime += elaspsedTime * 1000
-	var dt: float = Values.originalFrameStep(stepTime)
-	if dt == 0:
+	if node == null:
+		_startNode()
+	if node != null:
+		node.step()
+
+
+## The battle's effects run the packet's node from its state, which it takes
+## back when the node goes.
+func _startNode() -> void:
+	var effects := BattleEffects.running()
+	assert(effects != null, "ParticleSystemPacket: a packet steps in a battle")
+	if effects == null:
 		return
-	stepTime -= dt
-	var step: float = dt / 1000.0
+	node = effects.run_packet(systems, delays, stepTime)
+	node.ended.connect(_nodeEnded)
 	for ps in systems:
-		var delay: int = delays[ps]
-		if delay <= 0:
-			ps.update(step)
-		else:
-			delays[ps] = int(delay - step * 1000)
+		ps.runOn(node)
+
+
+## The packet leaves its list (dead, cleared, a new animation): its node goes.
+func release() -> void:
+	if node != null:
+		node.free()
+
+
+func _nodeEnded() -> void:
+	for ps in systems:
+		delays[ps] = node.delay_of(ps)
+		ps.runEnded(node)
+	stepTime = node.step_time()
+	node = null
 
 func isDestroyed():
 	var destroyed: bool = true

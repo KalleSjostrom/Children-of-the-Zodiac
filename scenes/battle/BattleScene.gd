@@ -21,6 +21,8 @@ extends Node
 ## * Part 4: the enemy's motion (EnemyMotion, hold: its attacks' frames, its
 ##   shake, rise, colour and slice); the parts' hide timers (HideTimer, hold);
 ##   the spoils screen's steps (SpoilsSteps, hold).
+## * Part 5: the effects (BattleEffects, hold: the effects' timers, and an
+##   EffectPacket node for each packet while it runs).
 
 ## The current deck's nodes.
 var _deck: Array[Node] = []

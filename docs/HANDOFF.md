@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-12-05, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, and parts 3 and 4, every other motion but the effects')
+# Handoff: state of the Godot port (2026-12-05, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, parts 3 and 4, every other motion but the effects', and part 5, the effects)
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -534,6 +534,40 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
   Only `c42after` is kept in `tools/parity/out`.
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
+
+**Modernization: step C of the battle, part 5: done** (2026-12-05; plan 9.4,
+"The facts (part 5, the effects)", "Results of step C's part 5"; conventions
+in `docs/ARCHITECTURE.md` section 15, "Step C", part 5, "Timers in a node";
+`docs/phase4_4_stepc5_prompt.md`):
+- Decided (in the prompt): option C for the packets' steps; the waits on the
+  effects (`isDestroyed`, `isReady`, `isDead`) kept as reads until the
+  logic's move.
+- Nodes (`scenes/battle/`): `EffectPacket` (a packet's delays, step time,
+  GPU times and ready times; stepped by `ParticleSystemPacket.update` where
+  the legacy stepped, in `BattleAnimation.update` and `BattleEnemy.update`)
+  and `BattleEffects` (−2: the battle's effects, their packets' parent and
+  their timers: the image and slow systems' and a magic card's sounds'
+  sleeps; the next system and an offense card's delayed sound, run first in
+  `Battle.update`). The battle's `Scheduler` calls left: its own waits and
+  `Camera.shakeit`.
+- Parity (tolerance 0; 446 cases; the baseline `c5bblog` on 5f1dbf9f equals
+  `c3after`): the final run (`c5after`, every case with `--battle-log`) has
+  every one of the 11,656 shots identical to `c3after`, the whole logs
+  without the `[battle]` lines identical, the script, error and exit leak
+  lines the same in every case (3, 2,421 and 16), and the same 2,621
+  battle-log events at the same game times with the same draws.
+  `tools/check.sh`: 519 scripts, 0 failed. Kept in `tools/parity/out`:
+  `c5after` (and `a2alog`, `c42after`).
+- Normal runs (`out/_work/c5_normal.sh`): A5 (a random battle, Grivera's
+  boss) and B5 (Serphia: Slow, Destroyer, Crushing Saber and Fire 2 cast,
+  then the game over): exit 0, no script error; no node leaked
+  (`--verbose`). A long Serphia battle leaks a `CrushingSaber` card and its
+  `HitElement` at exit, as the start commit does (`effects_offense_1`'s
+  known leak lines).
+- Prepared (plan 9.4, "Prepared after part 5"): part 6, the placement and
+  the camera (`docs/phase4_4_stepc6_prompt.md`), with three decisions to
+  confirm (the order of the battle's texts and 3D, the weather's front pass,
+  Demolish's spheres); then part 7, the logic's move.
 
 **Modernization: step C of the battle, parts 3 and 4: done** (2026-12-05;
 plan 9.4, "The facts (parts 3 and 4)", "Results of step C's parts 3 and 4";
@@ -1203,11 +1237,12 @@ decision 5 decided in plan section 13):
    slides as nodes, is done (2026-12-03), part 2, the texts' lives as
    nodes (2026-12-04), and parts 3 and 4, the deck's cards and slots, the
    attack name, the enemy's motion, the hide timers and the spoils' ticks
-   as nodes (2026-12-05). Next (plan 9.4, "Prepared after parts 3 and 4"):
-   part 5, the effects (`docs/phase4_4_stepc5_prompt.md`), once its two
-   decisions are confirmed (option C for the packets' steps; the waits kept
-   as reads); then the placement and the camera (decisions 8 and 2 first)
-   and the logic's move (its own decisions first). The audio tickets of
+   as nodes (2026-12-05), and part 5, the effects' steps and timers as
+   nodes (2026-12-05). Next (plan 9.4, "Prepared after part 5"): part 6,
+   the placement and the camera (`docs/phase4_4_stepc6_prompt.md`), once
+   its three decisions are confirmed (decision 8's order of the texts and
+   3D, the weather's front pass, decision 2's spheres); then the logic's
+   move (its own decisions first). The audio tickets of
    `TODO.md` and the saves' quirks
    (`tickets/triage.md` S1 to S7, COTZ-045) at any time (checked with the
    audio log and the round trip); phase 5 after step C. Record goldens

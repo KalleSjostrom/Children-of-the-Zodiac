@@ -87,12 +87,15 @@ func initDraw(g: Graphics):
 
 ## Java: update(float elapsedTime) in milliseconds. The slides of the attack
 ## name's background and of the card move themselves (startNodes; step C of
-## the battle, part 1).
+## the battle, part 1). The particle systems step on their packets' nodes
+## (ParticleSystemPacket.update; part 5), here, first in the battle's
+## update; a packet that leaves the list lets go of its node (release).
 func update(progress = null):
 	var elapsedTime: float = float(progress) if progress != null else 0.0
 	for psp in particleSystem.duplicate():
 		psp.update(elapsedTime / 1000.0)
 		if psp.isDead():
+			psp.release()
 			particleSystem.erase(psp)
 
 
@@ -348,6 +351,8 @@ func _attackFrame(i: int, frames: Array, target, state: Dictionary) -> void:
 			2:
 				battle.testHideCharacters()
 	if frame.shouldClearSystems():
+		for psp in particleSystem:
+			psp.release()
 		particleSystem.clear()
 	if frame.hasCard() and frame.shouldPreload():
 		preloadedSystem = frame.getCardSystem(self, target)

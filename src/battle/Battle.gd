@@ -33,6 +33,9 @@ var finishRound_ = null # Java Semaphore (not needed)
 var update_: bool = false
 var dialog = null
 var mode: int = 0
+## The battle's effects (step C of the battle, part 5): the packets' nodes and
+## the effects' timers, in the battle's scene.
+var effects: BattleEffects = null
 var enemySize: int = 0
 
 
@@ -63,12 +66,14 @@ func _init(boss = null, en = null, freq = null, p_manager = null) -> void:
 	glEnemies.init(boss)
 	# Step C of the battle: the slides (part 1) and the enemy's motion (parts
 	# 3 and 4) run on nodes in the battle's scene (BattleScene), and so do the
-	# parts' hide timers (TimeHideable.run_in).
+	# parts' hide timers (TimeHideable.run_in) and the effects (part 5: after
+	# the enemy's motion, whose attack frames start effects and sounds).
 	var nodes: Array[Node] = [glCharacters.startSlide(), glEnemies.startSlide(),
 			legend.startSlide()]
 	nodes.append_array(monster.startNodes())
 	p_manager.battleScene.hold(nodes)
 	TimeHideable.run_in(p_manager.battleScene)
+	effects = BattleEffects.run_in(p_manager.battleScene)
 	setCurrentDeck(attacker.get2DDeck())
 
 
@@ -112,8 +117,11 @@ func fillIdling(boss, freq):
 ## Updates the battle. Depending on the mode, different parts are updated.
 ## The slides (the deck's, the rows', the legend's, the enemy's) were stepped
 ## first here, and the attack texts after the enemy; they move themselves now
-## (Slide, RisingText), first in the frame.
+## (Slide, RisingText), first in the frame. First the effects' actions whose
+## time has come (a card's next system, a sound: BattleEffects.run_due), which
+## the Scheduler ran before the update (step C of the battle, part 5).
 func update(elapsedTime = null):
+	effects.run_due()
 	monster.update(elapsedTime)
 	if mode == BattleManager.ANIMATE and animate != null:
 		update_ = animate.update(elapsedTime)

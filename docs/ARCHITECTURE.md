@@ -1157,7 +1157,8 @@ legacy simulation's quads, the Flame's pre-run and their flags are gone.
   without face culling (the GL state culls back faces, which the legacy
   quads never are, but would cull the QuadMesh).
 * Step B. The legacy `ParticleSystem` stays in charge: the cards build the
-  same packets, the packets step their systems as before, and a system still
+  same packets, the packets step their systems as before (on their
+  `EffectPacket` nodes since step C's part 5, section 15), and a system still
   moves, emits, is destroyed and triggers its shakes and slices. A system
   drawn as particles (`ParticleSystem.gpu`: not the sphere, image, slow and
   enemy colour systems) has a pool of at most `GPU_WAIT_PARTICLES` (64) particles (`reduce_for_waits`: the
@@ -1173,7 +1174,8 @@ legacy simulation's quads, the Flame's pre-run and their flags are gone.
   not shown in) and hands it its state (`ParticleSystem.gpu_state`): the
   settings at the first frame (the seed, the pool, the process shader's
   uniforms, the image points), then every frame the game time it ran (every
-  frame, not in the 30 Hz steps), its body's position and velocity, its
+  frame, not in the 30 Hz steps; its packet's node counts it), its body's
+  position and velocity, its
   gravity, whether its emitter emits, an interpolating emitter's path time
   (its time counter, which lags while the pool is empty), its destroy,
   plain destroy and kill counts, the GL render state and textures. The node
@@ -2585,7 +2587,8 @@ geometry any more; the bridge orders the nodes (`Graphics.show_node`,
 * the state and the logic: `Battle`'s modes, `BattleManager`, `EnemyLogic`,
   the cards and their packets, the hide timers (`TimeHideable`; nodes since
   step C's part 4), the waits on
-  the effects (`isDestroyed`, `isReady`, `isDead`);
+  the effects (`isDestroyed`, `isReady`, `isDead`: reads of the nodes since
+  step C's part 5);
 * the input (`gameActions[…]` in `BattleManager.update`; phase 4.3's wrapper);
 * the timing: the slides (0.1 an update: the rows, the deck, the legend;
   nodes since step C's part 1, below), the cards' moves and turns
@@ -2594,9 +2597,10 @@ geometry any more; the bridge orders the nodes (`Graphics.show_node`,
   the texts' life (per update; nodes since step C's part 2, below), the
   enemy's attack frames, shake, rise, colour and slice and the spoils
   screen's ticks (nodes since step C's part 4), the
-  effects' 30 Hz steps (in the update, `BattleAnimation.update`) and the image
-  and slow systems' coroutines (`Scheduler` game time), the spoils screen's
-  bars (decision 6);
+  effects' 30 Hz steps (in the update, `BattleAnimation.update`), the image
+  and slow systems' coroutines (`Scheduler` game time) and the effects' other
+  timers (nodes since step C's part 5), the spoils screen's bars (decision
+  6);
 * the legacy `draw` methods as the place the twins run each frame: they make
   the GL state changes the nodes' materials and the later drawing read
   (colours, matrices, binds, the alpha test, blending), and the info texture
@@ -2701,7 +2705,7 @@ step, and the console adds none: the nodes step on the frames the legacy
 update stepped the texts, and the battle waits on them on the same frames
 (the battle log's mode events).
 
-**Option C: a step where the legacy stepped** (parts 3 and 4). A motion
+**Option C: a step where the legacy stepped** (parts 3 to 5). A motion
 the legacy battle stepped after its logic or in its draw is a node too, but
 it has no `_process`: its `step()` is called by the legacy code where the
 legacy step was. The node owns its state and its rate; the legacy update or
@@ -2771,6 +2775,49 @@ no `==` test on a float.
   in the battle's update (the last bar's end moves the step: logic), per
   update (`elapsedTime / LOGIC_INTERVAL` updates).
 
+**Part 5: the effects.**
+
+* `EffectPacket` (`EffectPacket.gd`, no `_process`): the time of a packet's
+  particle systems: each system's start delay (the legacy int
+  milliseconds), the step time not run yet, the game time each GPU system
+  ran (`age_of`, `stepped_of`, `take_elapsed`: `ParticleSystem.gpu_state`
+  reads them for its view) and each system's ready time (`start_ready`,
+  `is_ready_done`: an end on `J.currentTimeMillis()`, read where the system
+  asks, as `HideTimer`'s). `ParticleSystemPacket.update` makes it at the
+  packet's first update (`BattleEffects.run_packet`, from the packet's
+  `systems`, `delays` and `stepTime`) and calls `step()` where the legacy
+  packet stepped (option C: `BattleAnimation.update` in ANIMATE,
+  `BattleEnemy.update` first in every update): the frame's game time
+  (`Main.current_frame_seconds()`), then, once one is due, a step of the
+  original's 30 a second (`Values.originalFrameStep`), which the systems
+  that started run with their legacy laws (`ParticleSystem.update`) and the
+  others count off their delays. The battle's logic reads `isDestroyed`,
+  `isReady` and `isDead` right after, as before (reads, not signals, until
+  the logic moves); `ParticleSystemPacket.draw` reads the delays from it. The
+  packet lets go of it when the packet leaves its list (`release`: dead, an
+  attack frame's clear, a new animation's reset), else it goes with the
+  battle's scene; the packet and its systems take back their state then
+  (`ended`; `ParticleSystem.runOn`, `runEnded`).
+* `BattleEffects` (`BattleEffects.gd`, `process_priority` −2): a battle's
+  effects. `Battle._init` makes it for the battle's scene after the enemy's
+  nodes (`run_in`); the legacy code that starts a timer finds it with
+  `BattleEffects.running()` (held weakly). It is the parent of the
+  `EffectPacket`s and owns the effects' timers, which were the `Scheduler`'s:
+  * `sleep(ms)`: the coroutines' timers (the image and slow systems' fades
+    and blinks, started at the system's first draw; a magic card's sounds,
+    `Card._playSoundSequence`), one list in start order, counted in its
+    `_process`;
+  * `after(ms, action)`: an action once `J.currentTimeMillis()` has passed
+    its end: a card's next system (`BattleAnimation.nextSystem`: 400 ms
+    after an offense card, 0 after the others) and an offense card's delayed
+    sound (`BattleCard.playBattleSound`: its variant is a `J.randInt` draw,
+    so the delay is in the battle log's draws). `Battle.update` runs the due
+    ones first (`run_due`), where the frame's `Scheduler.process` ran them
+    before `Game.update`, on the same clock: nothing between the two draws
+    from the generators they draw from or reads what they start (the next
+    system's packet draws from `ParticleSystem.rand` before the enemy's
+    systems step, as before).
+
 **Timers in a node** (the pattern for the effects' waits). What the logic
 waits on keeps the legacy's milliseconds on the game clock (`--seed` runs
 must give the same battle log):
@@ -2781,11 +2828,17 @@ must give the same battle log):
   exactly) wakes on the same frame, if a timer started during its own pass
   is first counted in the next pass (a coroutine going on starts its next
   sleep there; one started in `Game.update` is first counted at that
-  frame's end in the legacy, at the next pass here: the same);
+  frame's end in the legacy, at the next pass here: the same); a timer
+  started in an earlier node's pass of the same frame waits as well (an
+  attack frame's sound, started in `EnemyMotion`'s pass, for
+  `BattleEffects`: each timer is stamped with `Engine.get_process_frames()`
+  and counted from the next frame on);
 * a `Scheduler.after` is an end on `J.currentTimeMillis()` (the integer
   game clock in a seeded run, the real milliseconds otherwise), run before
   the update: keep the end on the same clock and read it where it is
-  needed (in a seeded run the clock does not move between the two);
+  needed (in a seeded run the clock does not move between the two); an
+  action is run first in the update that would see what it does
+  (`BattleEffects.run_due` at the start of `Battle.update`), in start order;
 * a `Scheduler.every` ticks before the update, from the frame after it is
   made: a node at −1 counts at the same point.
 
@@ -2795,8 +2848,13 @@ scene takes it and hands it back on `ended` (emitted at
 with its node (an attack's frames left, a shake, a rise: the legacy ones
 went on after the battle where nothing drew them; the colour comes back as
 the enemy's own when a recovery ran), a hide is kept as it is (its part is
-never drawn again) and the spoils' ticks stop. No timer or callback of these
-outlives the scene; none of them is in the `Scheduler` any more.
+never drawn again), the spoils' ticks stop, and so do the effects: a pending
+next system or delayed sound is dropped, a coroutine waits for good, and
+each packet and its systems take back their delays, step time and times
+(the legacy timers went on after the battle: a next system made its packet,
+logged its effect and played its card's sound, a coroutine went on drawing;
+no battle case leaves a battle with one pending). No timer or callback of
+these outlives the scene; none of them is in the `Scheduler` any more.
 
 **The battle log** (`--battle-log`, dev only, section 7; `main/BattleLog.gd`):
 one line per logic event on the game clock,

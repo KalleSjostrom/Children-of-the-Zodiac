@@ -44,10 +44,15 @@ func playSound():
 	playBattleSound(s, i[0])
 
 
+## The sound's variant is a draw of J's generator when it plays
+## (SoundPlayer.playSoundWithRandom).
 static func playBattleSound(effect, delay):
-	if delay > 0:
-		# Java: a thread sleeping delay ms before playing the sound.
-		Scheduler.after(delay, func(): SoundPlayer.playSoundWithRandom(effect, 2))
+	var effects := BattleEffects.running() if delay > 0 else null
+	assert(delay <= 0 or effects != null, "BattleCard: a card's sound plays in a battle")
+	if effects != null:
+		# Java: a thread sleeping delay ms before playing the sound; the battle's
+		# effects' timers (step C of the battle, part 5).
+		effects.after(delay, func(): SoundPlayer.playSoundWithRandom(effect, 2))
 	else:
 		SoundPlayer.playSoundWithRandom(effect, 2)
 

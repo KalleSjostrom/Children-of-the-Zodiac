@@ -346,10 +346,14 @@ func playSound():
 
 
 ## Replaces the Java sound thread: plays the sounds with the given delays
-## (runs as a coroutine, call without await).
+## (runs as a coroutine, call without await), on the battle's effects' timers
+## (BattleEffects.sleep; step C of the battle, part 5).
 func _playSoundSequence(soundEffectDelay, soundEffect, size: int) -> void:
+	var effects := BattleEffects.running()
+	assert(effects != null, "Card: a card's sounds play in a battle")
 	for i in range(size):
-		await Scheduler.sleep(soundEffectDelay[i])
+		if effects != null:
+			await effects.sleep(soundEffectDelay[i])
 		SoundPlayer.playSound(soundEffect[i])
 
 

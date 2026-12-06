@@ -116,7 +116,8 @@ var _tmpForce = null
 ## its updates stepped and the game time since its last draw; gpu_destroys,
 ## gpu_plains, gpu_kills: its destroy, plainDestroy and kill calls so far;
 ## gpu_preprocess: a warm-up for the GPU (the Flame's pre-run); gpu_shown: its
-## node has its settings.
+## node has its settings. Step C of the battle, part 5: gpu_age, gpu_stepped and
+## gpu_elapsed are its packet's node's while a battle runs it (effect).
 const GPU_WAIT_PARTICLES := 64
 static var gpu_rand := JRandom.new(0)
 var gpu := false
@@ -131,6 +132,9 @@ var gpu_plains := 0
 var gpu_kills := 0
 var gpu_preprocess := 0.0
 var gpu_shown := false
+## The node that runs its packet (step C of the battle, part 5; runOn): its
+## time (the game time, the ready time) is the node's then; null otherwise.
+var effect: EffectPacket = null
 
 ## Java overloads: ParticleSystem(AnimSettings, BattleEnemy) and
 ## ParticleSystem(AnimSettings).
@@ -245,7 +249,6 @@ func create(nrOfParticles, p_settings):
 ## Java: update(float elapsedTime) (seconds).
 func update(elapsedTime, body = null):
 	super.update(elapsedTime)
-	gpu_stepped += elapsedTime
 	_updateParticles(elapsedTime)
 
 	if checkShouldDestroy(getPosition(), target, particlesDestroyed):
@@ -356,7 +359,7 @@ func getGravity():
 	return gravity
 
 func isDead():
-	if readyModeDone:
+	if _readyDone():
 		return particlesLeft <= isDeadLimit if destroyed else false
 	if readyMode != WAITING:
 		return particlesLeft <= isDeadLimit if destroyed else false
@@ -372,10 +375,35 @@ func isReady():
 		IS_DELAYED:
 			readyMode = WAITING
 			readyModeDone = false
-			Scheduler.after(readModeDelayTime, func(): readyModeDone = true)
+			# Java: a thread sleeping readModeDelayTime, then readyModeDone; the
+			# packet's node keeps the end (step C of the battle, part 5).
+			assert(effect != null, "ParticleSystem: a system waits in a battle")
+			if effect != null:
+				effect.start_ready(self, readModeDelayTime)
 		WAITING:
-			ret = readyModeDone
+			ret = _readyDone()
 	return ret
+
+
+## Whether its ready time has passed (readyModeDone): the node's while it
+## runs.
+func _readyDone() -> bool:
+	return effect.is_ready_done(self) if effect != null else readyModeDone
+
+
+## Step C of the battle, part 5: the node of its packet runs it from now on.
+func runOn(node: EffectPacket) -> void:
+	effect = node
+
+
+## The node goes: the system takes back its time.
+func runEnded(node: EffectPacket) -> void:
+	gpu_age = node.age_of(self)
+	gpu_stepped = node.stepped_of(self)
+	gpu_elapsed = node.take_elapsed(self)
+	readyModeDone = node.is_ready_done(self)
+	effect = null
+
 
 ## Destroys the system (can result in an explosion depending on the system).
 func destroy(body = null):
@@ -439,23 +467,26 @@ func show_gpu(g) -> void:
 ## Bridge: the state EffectParticles3D.show_state takes (see there), in Godot
 ## types; the settings the first time (gpu_settings).
 func gpu_state(g) -> Dictionary:
-	var ahead: float = clampf(gpu_age - gpu_stepped, 0.0, 0.1)
+	var age: float = effect.age_of(self) if effect != null else gpu_age
+	var stepped: float = effect.stepped_of(self) if effect != null else gpu_stepped
+	var ahead: float = clampf(age - stepped, 0.0, 0.1)
 	var p = getPosition()
 	var v = getVelocity()
 	var grav = getGravity()
 	var textures_2d: Array = []
 	for i in textures:
 		textures_2d.append(tex[i].texture)
-	var state := {"elapsed": gpu_elapsed,
+	var elapsed: float = effect.take_elapsed(self) if effect != null else gpu_elapsed
+	gpu_elapsed = 0.0
+	var state := {"elapsed": elapsed,
 		"body_position": Vector3(p.x, p.y, p.z) + Vector3(v.x, v.y, v.z) * ahead,
 		"body_velocity": Vector3(v.x, v.y, v.z),
 		"emitting": not emitter.isDestroyed(),
 		"gravity": Vector3(grav.x, grav.y, grav.z) if grav != null else null,
 		"destroy_events": gpu_destroys, "plain_events": gpu_plains, "kill_events": gpu_kills,
 		"flare_pull": emitter is FlareEmitter and emitter.time_ > emitter.limit_,
-		"path_time": emitter.getTimeCounter() if emitter is InterpolatingEmitter else gpu_age,
+		"path_time": emitter.getTimeCounter() if emitter is InterpolatingEmitter else age,
 		"render": g.render_state_3d(), "textures": textures_2d}
-	gpu_elapsed = 0.0
 	if not gpu_shown:
 		gpu_shown = true
 		state.merge(gpu_settings())

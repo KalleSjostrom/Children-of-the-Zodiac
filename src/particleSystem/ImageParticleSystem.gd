@@ -34,25 +34,31 @@ func draw(g, t = null, pPos = null):
 	bindTexture(g, currentImage)
 	particles[0].show_particle(g, [get_instance_id(), &"image"])
 
-## Java: the anonymous Thread of draw (runs as a coroutine, not awaited).
+## Java: the anonymous Thread of draw (runs as a coroutine, not awaited). Its
+## sleeps are the battle's effects' timers (BattleEffects.sleep; step C of the
+## battle, part 5): plainDestroy and the fade decide the battle's waits.
 func _animate() -> void:
+	var effects := BattleEffects.running()
+	assert(effects != null, "ImageParticleSystem: the image animates in a battle")
+	if effects == null:
+		return
 	var fadeSpeed: float = 0.05
 	var fadeingUp: bool = true
 	while fadeingUp:
 		for p in particles:
 			p.addLife(fadeSpeed)
 			fadeingUp = p.getLife() < 0.5
-		await Scheduler.sleep(30)
+		await effects.sleep(30)
 	var open: int = 180
 	var close: int = 100
-	await Scheduler.sleep(500)
+	await effects.sleep(500)
 	for i in range(4):
 		currentImage = 1
-		await Scheduler.sleep(open)
+		await effects.sleep(open)
 		currentImage = 2
-		await Scheduler.sleep(close)
+		await effects.sleep(close)
 	currentImage = 1
-	await Scheduler.sleep(open)
+	await effects.sleep(open)
 	plainDestroy()
 	var fadeingDown: bool = true
 	fadeSpeed = 0.025
@@ -60,4 +66,4 @@ func _animate() -> void:
 		for p in particles:
 			p.addLife(-fadeSpeed)
 			fadeingDown = p.getLife() > 0
-		await Scheduler.sleep(30)
+		await effects.sleep(30)
