@@ -79,22 +79,22 @@ func initDraw(g: Graphics):
 ## Bridge (phase 4.4's rollout, part 3, step B, docs/ARCHITECTURE.md section
 ## 15): the Java makeCardDrawList without the drawing: the binds and a PanelQuad per
 ## batch (the picture; the level's balls, one batch of one to three quads of
-## one texture: Utils3D.show_quad joins them).
+## one texture: BattleLayers.show_quad joins them).
 func _show_card_draw_list(g, base, ball) -> void:
 	var id := get_instance_id()
 	match card.getLevel():
 		1:
-			Utils3D.show_quad(g, [id, &"picture"], Utils3D.place_3d(g, texture[base].getTexture(), coordList[0]))
-			Utils3D.show_quad(g, [id, &"ball", 0], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[2]))
+			BattleLayers.show_quad([id, &"picture"], Utils3D.place_3d(g, texture[base].getTexture(), coordList[0]))
+			BattleLayers.show_quad([id, &"ball", 0], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[2]))
 		2:
-			Utils3D.show_quad(g, [id, &"picture"], Utils3D.place_3d(g, texture[base].getTexture(), coordList[0]))
-			Utils3D.show_quad(g, [id, &"ball", 0], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[3]))
-			Utils3D.show_quad(g, [id, &"ball", 1], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[4]))
+			BattleLayers.show_quad([id, &"picture"], Utils3D.place_3d(g, texture[base].getTexture(), coordList[0]))
+			BattleLayers.show_quad([id, &"ball", 0], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[3]))
+			BattleLayers.show_quad([id, &"ball", 1], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[4]))
 		3:
-			Utils3D.show_quad(g, [id, &"picture"], Utils3D.place_3d(g, texture[base].getTexture(), coordList[0]))
-			Utils3D.show_quad(g, [id, &"ball", 0], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[2]))
-			Utils3D.show_quad(g, [id, &"ball", 1], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[5]))
-			Utils3D.show_quad(g, [id, &"ball", 2], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[6]))
+			BattleLayers.show_quad([id, &"picture"], Utils3D.place_3d(g, texture[base].getTexture(), coordList[0]))
+			BattleLayers.show_quad([id, &"ball", 0], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[2]))
+			BattleLayers.show_quad([id, &"ball", 1], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[5]))
+			BattleLayers.show_quad([id, &"ball", 2], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[6]))
 
 
 ## Java overloads: draw(Graphics g) (empty) and draw(Graphics g, float y).

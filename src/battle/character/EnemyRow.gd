@@ -66,7 +66,7 @@ func drawBack(g):
 
 	# Bridge (phase 4.4's rollout, part 2): a PanelQuad in the gradient's
 	# batch slot (Graphics.place_gradient: the Java's drawGradient).
-	Utils3D.show_quad(g, [get_instance_id(), &"back"], g.place_gradient(
+	BattleLayers.show_quad([get_instance_id(), &"back"], g.place_gradient(
 			Vector3f.ZERO, BACK_ALPHA_TOP, BACK_ALPHA_BOTTOM, xRight,
 			xLeft, yBottom, yTop, false, true))
 

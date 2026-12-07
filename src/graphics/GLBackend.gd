@@ -15,9 +15,15 @@ extends RefCounted
 ## mode shows a 3D scene in the main viewport (a converted dungeon floor),
 ## the frame's first 3D chunk, when nothing 2D was drawn before it, goes into
 ## that scene instead of a SubViewport (SceneChunk, under scene_3d): the
-## legacy 3D drawn there (a battle, the weather's front pass during it, the
-## minimap) shares the depth buffer and the blending with the scene, as it
-## shared one chunk with the legacy walls.
+## legacy 3D drawn there (the weather's front pass, the minimap) shares the
+## depth buffer and the blending with the scene, as it shared one chunk with
+## the legacy walls.
+##
+## Bridge (step C of the battle, part 6, docs/ARCHITECTURE.md section 15): a
+## battle's scene places its own layers (BattleLayers): its first takes the
+## scene chunk's next slots (scene_slot), its 2D takes one slot of the frame's
+## 2D order (show_canvas), and the frame's 3D after it goes on in the layer
+## the battle's drawing ended in (continue_scene_chunk, continue_3d_in).
 ##
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): a node of new
 ## code on a layer above LegacyLayer (a dialog box on UI, the fade on
@@ -49,6 +55,10 @@ var _cur_vp: Chunk3D = null
 var scene_3d: Node3D = null
 var _scene_chunk: SceneChunk = null
 var _scene_chunk_used := false
+## Bridge: the chunk of a battle's layer the frame's 3D goes on in
+## (continue_3d_in), and whether it is used this frame.
+var _outer_chunk: OuterChunk = null
+var _outer_chunk_used := false
 
 var _chunk_nodes := {} # show_node key -> [node, frame it was shown in]
 var _frame := 0
@@ -152,6 +162,9 @@ func _start_drawing() -> void:
 	if _scene_chunk != null:
 		_scene_chunk.begin_frame()
 	_scene_chunk_used = false
+	if _outer_chunk != null:
+		_outer_chunk.begin_frame()
+	_outer_chunk_used = false
 	scene_3d = null
 	_cur_kind = 0
 	_cur_ci = RID()
@@ -173,6 +186,11 @@ func end_frame() -> void:
 			_scene_chunk.end_frame()
 		else:
 			_scene_chunk.set_active(false)
+	if _outer_chunk != null:
+		if _outer_chunk_used:
+			_outer_chunk.end_frame()
+		else:
+			_outer_chunk.set_active(false)
 	for i in range(_vp_used, _vp_pool.size()):
 		_vp_pool[i].set_active(false)
 	for i in range(_ci_used, _ci_pool.size()):
@@ -261,12 +279,6 @@ func canvas_material(additive: bool, alpha_func: int, alpha_ref: float) -> Mater
 ## end. The levels only go up in a frame: a node of a lower layer than one
 ## shown before it would be drawn under that one (a warning, once).
 func show_ui(path: String, layer: int) -> CanvasItem:
-	if layer < _level and not _ui_warned:
-		_ui_warned = true
-		push_warning("GLBackend.show_ui: %s on layer %d after a node of layer %d is drawn under it" % [path, layer, _level])
-	_level = maxi(_level, layer)
-	# The next legacy 2D starts a canvas item of its own, after the node.
-	_cur_kind = 0
 	var key := "%s@%d" % [path, layer]
 	var count: int = _ui_count.get(key, 0)
 	_ui_count[key] = count + 1
@@ -277,11 +289,37 @@ func show_ui(path: String, layer: int) -> CanvasItem:
 		_level_layers[layer].add_child(made)
 		pool.append(made)
 	var node: CanvasItem = pool[count]
+	_place_ui(node, layer)
+	_ui_shown[node] = true
+	return node
+
+
+## Bridge (step C of the battle, part 6, docs/ARCHITECTURE.md section 15): a
+## node of new code that orders its own 2D (a battle's canvas, BattleLayers)
+## takes the next slot of the frame's 2D order on the given layer of new code,
+## as a node of show_ui does (moved to the layer the first time); its owner
+## hides it in a frame it does not show it.
+func show_canvas(node: CanvasItem, layer: int) -> void:
+	var parent: CanvasLayer = _level_layers[layer]
+	if node.get_parent() != parent:
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
+		parent.add_child(node)
+	_place_ui(node, layer)
+
+
+## Puts a node of new code next in the frame's 2D order: the legacy 2D drawn
+## after it goes to its layer's canvas, after it.
+func _place_ui(node: CanvasItem, layer: int) -> void:
+	if layer < _level and not _ui_warned:
+		_ui_warned = true
+		push_warning("GLBackend: %s on layer %d after a node of layer %d is drawn under it" % [node.name, layer, _level])
+	_level = maxi(_level, layer)
+	# The next legacy 2D starts a canvas item of its own, after the node.
+	_cur_kind = 0
 	node.visible = true
 	RenderingServer.canvas_item_set_draw_index(node.get_canvas_item(), _order)
 	_order += 1
-	_ui_shown[node] = true
-	return node
 
 
 ## Hides the nodes of show_ui that were not shown this frame.
@@ -407,13 +445,13 @@ func reserve_scene_slot() -> float:
 	return chunk.reserve_slot()
 
 
-## Bridge (the battle effects phase): a node of new code that draws itself in
-## the current 3D chunk where the legacy drawing would draw (a card effect's
-## EffectParticles3D): the node of key, made with make the first time, kept
-## from frame to frame (moved along when the drawing lands in another
-## chunk), in a batch slot of the chunk (reserve_slot). A node not shown in
-## a frame is freed at its end. The key is an int or an array (compared by
-## value).
+## Bridge (the battle effects phase; phase 3's minimap): a node of new code
+## that draws itself in the current 3D chunk where the legacy drawing would
+## draw (the minimap's MinimapPart): the node of key, made with make the first
+## time, kept from frame to frame (moved along when the drawing lands in
+## another chunk), in a batch slot of the chunk (reserve_slot). A node not
+## shown in a frame is freed at its end. The key is an int or an array
+## (compared by value).
 func show_node(key: Variant, make: Callable) -> GeometryInstance3D:
 	var chunk := vp_3d()
 	var entry: Array = _chunk_nodes.get(key, [])
@@ -429,12 +467,42 @@ func show_node(key: Variant, make: Callable) -> GeometryInstance3D:
 	return node
 
 
-## Bridge (phase 4.4's rollout, part 2, Graphics.batch_mark): the frame, the
-## current 3D chunk and its batch count, or [] outside a 3D chunk.
-func batch_mark() -> Array:
-	if _cur_kind != 2 or _cur_vp == null:
-		return []
-	return [_frame, _cur_vp, _cur_vp.batches.size()]
+## Bridge (step C of the battle, part 6): the sorting offset the next 3D node
+## would get in the current mode's 3D scene: the scene chunk is open, or the
+## next 3D would open it (nothing 2D drawn yet). NAN when the next 3D would go
+## into a SubViewport chunk. A SubViewport chunk of the bridge's own is never
+## open here (a battle's drawing starts after the floor's 3D or 2D).
+func scene_slot() -> float:
+	if _cur_kind == 2:
+		assert(_cur_vp == _scene_chunk, "GLBackend.scene_slot: a SubViewport chunk is open")
+		return _cur_vp.next_slot() if _cur_vp == _scene_chunk else NAN
+	if _order == 0 and not _scene_chunk_used and is_instance_valid(scene_3d):
+		return SceneChunk.BASE
+	return NAN
+
+
+## Bridge (part 6): a battle's drawing ended in its first layer, in the scene
+## (scene_slot): the scene chunk is the current 3D chunk, its next slot at
+## next_offset (after the battle's nodes).
+func continue_scene_chunk(next_offset: float) -> void:
+	var chunk := vp_3d()
+	assert(chunk == _scene_chunk, "GLBackend.continue_scene_chunk: the scene chunk is not the battle's")
+	chunk.skip_to(next_offset)
+
+
+## Bridge (part 6): a battle's drawing ended in a layer of its own (a
+## SubViewport, parent): the current 3D chunk is that layer, its next slot at
+## next_offset, until the next 2D.
+func continue_3d_in(parent: Node, next_offset: float) -> void:
+	if _outer_chunk == null:
+		_outer_chunk = OuterChunk.new()
+	_outer_chunk.attach(parent)
+	_outer_chunk.begin_frame()
+	_outer_chunk.base_offset = next_offset
+	_outer_chunk_used = true
+	_cur_kind = 2
+	_cur_vp = _outer_chunk
+	_cur_2d_key = ""
 
 
 ## Frees the nodes of show_node that were not shown this frame.
@@ -627,6 +695,15 @@ class Chunk3D extends RefCounted:
 		batches.append({"slot": true})
 		return base_offset + float(batches.size() - 1) * 1000.0
 
+	## The sorting offset the next batch would get.
+	func next_slot() -> float:
+		return base_offset + float(batches.size()) * 1000.0
+
+	## Reserves the slots before offset (a battle's nodes took them).
+	func skip_to(offset: float) -> void:
+		while next_slot() < offset:
+			batches.append({"slot": true})
+
 	func _instance(i: int) -> MeshInstance3D:
 		while instances.size() <= i:
 			var mi := MeshInstance3D.new()
@@ -680,12 +757,15 @@ class Chunk3D extends RefCounted:
 ## batches are drawn after the scene's own instances (whose sorting offsets
 ## are below 1e6).
 class SceneChunk extends Chunk3D:
-	func _init() -> void:
-		base_offset = 1000000.0
+	const BASE := 1000000.0
 
-	## Moves the chunk to another scene node (the pool of the old one is
+	func _init() -> void:
+		base_offset = BASE
+
+	## Moves the chunk to another node (a scene's, or a battle layer's
+	## SubViewport: GLBackend.continue_3d_in; the pool of the old one is
 	## dropped: freed with its scene, or now).
-	func attach(node: Node3D) -> void:
+	func attach(node: Node) -> void:
 		if node == parent:
 			return
 		for mi in instances:
@@ -700,6 +780,13 @@ class SceneChunk extends Chunk3D:
 			parent = null
 			return
 		super.set_active(active)
+
+
+## A 3D chunk in a battle's layer (continue_3d_in: a SubViewport of the
+## battle's scene, with its camera), from the slot after the battle's nodes.
+class OuterChunk extends SceneChunk:
+	func _init() -> void:
+		base_offset = 0.0
 
 
 ## A 3D chunk of its own: a SubViewport with a camera matching the original

@@ -185,21 +185,26 @@ func getBattleMode():
 	return battle.getMode()
 
 
-## Initiates the drawing of all the objects and of the battle.
+## Initiates the drawing of all the objects and of the battle (in the
+## frame's drawing of the battle: its scene's layers, BattleScene.begin_draw).
 func initDraw(g):
+	battleScene.begin_draw(g)
 	for i in range(objects.size()):
 		var o = objects[i]
 		o.initDraw(g)
 	battle.initDraw(g)
 
 
-## Draws the battle.
+## Draws the battle: step C, part 6, its scene places and orders what the
+## drawing shows (BattleScene.begin_draw to end_draw).
 func draw(g, alpha = null):
+	battleScene.begin_draw(g)
 	g.loadIdentity()
 	for i in range(objects.size()):
 		objects[i].draw(g)
 
 	battle.drawBattle(g)
+	battleScene.end_draw(g)
 
 
 ## Java overloads switchMusic(music) [fadeSpeed 500] and switchMusic(music, fadeSpeed):

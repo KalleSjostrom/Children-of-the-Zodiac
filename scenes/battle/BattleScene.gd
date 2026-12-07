@@ -23,13 +23,30 @@ extends Node
 ##   the spoils screen's steps (SpoilsSteps, hold).
 ## * Part 5: the effects (BattleEffects, hold: the effects' timers, and an
 ##   EffectPacket node for each packet while it runs).
+## * Part 6: the drawing's layers (BattleLayers: the scene places and orders
+##   the 3D nodes and the texts' nodes the drawing shows, from begin_draw to
+##   end_draw) and the floor camera's shake (CameraShake, hold).
 
 ## The current deck's nodes.
 var _deck: Array[Node] = []
+## The drawing's layers.
+var _layers := BattleLayers.new()
 
 
 func _init() -> void:
 	name = "Battle"
+	add_child(_layers)
+
+
+## The frame's drawing of the battle starts (BattleManager.initDraw or draw,
+## once a frame): what it shows goes into the scene's layers.
+func begin_draw(g) -> void:
+	_layers.begin_draw(g)
+
+
+## The frame's drawing of the battle ends (BattleManager.draw).
+func end_draw(g) -> void:
+	_layers.end_draw(g)
 
 
 ## Runs nodes of the battle's parts until the scene goes (or they free

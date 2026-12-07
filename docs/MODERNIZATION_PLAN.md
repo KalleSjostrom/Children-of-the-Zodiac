@@ -7664,6 +7664,141 @@ battle's scene owning its layers), the weather's front pass (kept under the
 battle) and decision 2's spheres (their look kept, built once). Part 7 (the
 logic's move) changes no picture and could still come first.
 
+**The facts (part 6, the placement and the camera; 2026-12-06,
+`docs/phase4_4_stepc6_prompt.md`).** From the code and part 5's facts; the
+test run's probe checked that nothing else of the battle reaches the bridge:
+
+* **What the battle draws.** `BattleManager.draw` (from the starter's
+  `drawExtra`; `initDraw` before it in a battle's first frame) shows, in
+  order: the enemy (`EnemyView`) and its particle systems
+  (`EffectParticles3D`), its attack name (two `ShadowText`s), the attack's
+  background and the enemy's card, the rows' panels (`PanelQuad`s); then,
+  in every mode but TALKING, the deck and its lines (`MenuText`), the
+  target hand, the legend's gradient and lines, and in ANIMATE the effects
+  (`EffectParticles3D`, Death's and Slow's `PanelQuad`s, Demolish's
+  spheres) and the attack texts. Since the closing every 3D part is a node
+  the bridge placed (`show_node`, `Utils3D.show_quad`, `show_triangles`),
+  every text a UI node of `show_ui`; no legacy primitive, no `glClear`, no
+  projection switch.
+* **Where the bridge put it.** A text ends the bridge's 3D chunk; the next
+  3D opens a SubViewport chunk (its own world and camera, cleared
+  transparent), composited premultiplied at its place in the 2D order. On
+  a floor the battle's first 3D went into the scene chunk (the floor's
+  World3D, slots from 1e6; nothing 2D is drawn before it): the floor's
+  depth buffer and linear blending. That chunk ends at the attack name,
+  else the deck's lines, else the legend's; a boss's words (TALKING) draw
+  no text, so the whole battle stays in it. A boss area sets no
+  `use_scene_3d`: every chunk is a SubViewport, the first on LegacyLayer
+  until the first text lifts the level to UI (nothing lies between the
+  two: the same picture).
+* **Eye space.** The corners go through the modelview on the CPU; the
+  nodes stay at the identity under a camera at the origin with
+  `gluPerspective(45, 4/3, 1, 75)` (keep height), each with GLBackend's
+  material for its render state (`material_3d`). The fog and the lights
+  are global shader parameters read when the frame renders, the same in
+  either world.
+* **What follows the battle** (the starter's): the weather's front pass
+  (`reserve_scene_slot`: the scene chunk's next slot when the battle ended
+  there, else its own offset in the floor's world, under the battle; after
+  a text an empty SubViewport chunk), the minimap (`show_node`: in the
+  battle's last chunk, or that new one), the mission, the dialog, the top
+  layer, the fade.
+* **The camera's shake** (`Camera.shakeit`, a coroutine on
+  `Scheduler.sleep`). Two callers: an enemy's attack frame marked
+  `cameraShake` (`BattleEnemy._attackFrame`, in `EnemyMotion`'s pass: the
+  frame's time) and an effect's end with `destroyCameraShake`
+  (`ParticleSystem.update`, in the battle's update: 1,000 ms; Colliding,
+  an enemy's Earth). `int(ms) / 50` steps after 50 ms sleeps: a phase
+  (static, shared by all shakes) goes 0, 1, 2 and the offset along the
+  view with it (0.05, 0, −0.05); after the last step, or at once below
+  50 ms, the offset is 0, even while another shake runs. The offset across
+  the view is never set. `Camera.lookAt` adds it to the floor's modelview;
+  a boss area has no floor. The coroutine went on after its battle.
+* **Demolish's spheres** (`SphereParticleSystem`, four systems a packet):
+  each a `gluSphere(size, 50, 50)`, 15,000 vertices and normals computed
+  in GDScript every frame, captured and merged three a batch, each batch's
+  mesh built at the frame's end. The modelview there is a translation.
+  Lit and untextured (light 2 at (0, 2, 0)); GLBackend's shader has lights
+  0 and 1 only and reads the light state the frame ends with: white discs
+  on Berca's floor, near-black ones in Serphia's area (plan 12).
+
+**Results of step C's part 6** (2026-12-06, `docs/phase4_4_stepc6_prompt.md`;
+its three decisions confirmed in the prompt: decision 8's order kept, the
+battle's scene owning its layers; the weather's front pass under the
+battle; decision 2's spheres with their look, built once):
+
+* **Built** (`scenes/battle/`, 612 lines): `BattleLayers` (394, a child of
+  `BattleScene`: the battle's layers, its nodes by key, its text pools and
+  its canvas), `SphereView` (87: a sphere, its mesh built at its first
+  show) and `CameraShake` (131, −2: the shake's timers and offset).
+  `BattleScene` +17 (`begin_draw`, `end_draw`). On the bridge
+  (`GLBackend`, `Graphics`): `scene_slot`, `continue_scene_chunk`,
+  `continue_3d_in` (an `OuterChunk`: a bridge chunk in a node the battle
+  gives) and `show_canvas`.
+* **Deleted:** `Utils3D.show_quad` and `show_triangles`,
+  `Graphics.batch_mark`, `gluSphere` and `_sph`, `PanelQuad`'s queued
+  triangles, `SphereParticle`'s quadric, `Camera`'s shake (`shakeit`,
+  `shakeit2`, the mode, both offsets).
+* **Changed (legacy):** the twins call `BattleLayers` (`show_quad` in 11
+  files, `show_ui` in `AttackText` and `Attack`, `show_lines` in `GLDeck`
+  and `Legend`, `show_node` in `BattleEnemy` and `ParticleSystem`,
+  `show_sphere` in `SphereParticle`); `BattleManager` opens and closes the
+  frame's drawing, `Battle` makes the shake's node, `Camera.lookAt` reads
+  `CameraShake.offset()`. Over `src/` and `scenes/` (27 files): 283 lines
+  added, 300 removed.
+* **Where the nodes are** (ARCHITECTURE 15, part 6): the 3D nodes in the
+  battle's layers, each in its layer's next slot; on a floor the first
+  layer in the floor's world, the others SubViewports of `BattleLayers`;
+  the texts and the composites on the battle's canvas in drawing order, on
+  UI at the battle's place in the frame. In the 45 battle cases' 63,791
+  frames: 42,947 used the floor's world, at most three SubViewports a frame
+  (two on a floor); 8,163 ended in a SubViewport and 1,234 in the floor's
+  world (the starter's 3D goes on there), the others with a text.
+* **What is left of the bridge's battle path, and why.** `scene_slot`,
+  `continue_scene_chunk` and `continue_3d_in`: the starter's 3D after the
+  battle (the weather's front pass, the minimap) is the bridge's and goes
+  on in the battle's last layer (decision 8's order). `show_canvas`: the
+  starter's 2D takes the frame's 2D order from the bridge. `material_3d`
+  and the modelview: the twins' render state and corners are `g` calls.
+  The top layer stays on `show_ui`. All of it goes in phase 5.
+* **What the plan had wrong.** "Prepared after parts 3 and 4" put the
+  battle's 3D "under the camera rig": with decision 8's order kept the
+  nodes stay in eye space under cameras of their own (the rig is the look
+  change, plan 13). Demolish's spheres are not one mesh: each particle has
+  its own size, so each `SphereView` builds its mesh once, at its first
+  show.
+* **Parity.** The baseline `c6bblog` (the 45 battle cases with the log, on
+  26475fae) equals `c5after`. The change's 45 cases with a probe (any
+  bridge drawing during the battle's drawing: none) equal the baseline:
+  2,621 events at the same game times with the same draws, all 4,730 shots
+  identical, the same 16 leak lines. The final run (`c6after`, every case
+  with `--battle-log`, 446 cases) vs. `c5after`: all 11,656 shots
+  identical, the whole logs without the `[battle]` lines identical, the
+  script, error and exit leak lines the same in every case (3, 2,421 and
+  16), the same 2,621 events. No picture changed, so there are no
+  differences to group by kind: the floor's shake now ends with its battle
+  (the legacy coroutine went on), and no case leaves a battle while a
+  shake runs. `c6after` replaces `c5after`. `tools/check.sh`: 522 scripts,
+  0 failed.
+* **Normal runs** (`out/_work/c6_normal.sh`): A6 and B6 (part 5's two), A6c
+  (Colliding and Demolish in Grivera's boss battle: the floor camera's
+  shake, the spheres in the floor's world) and B6c (Demolish in Serphia's
+  area). All exit 0 by Escape, no script error, no node leaked
+  (`--verbose`); the exit leaks are the known ones (the music's exit cycle;
+  the Crushing Saber's and Demolish's cards, as `c5after`'s cases).
+* **Surprises:** `SceneChunk.attach` took a `Node3D`, so the first test's
+  8,163 frames that ended in a SubViewport could not hand it back (a
+  script error each; the minimap opened a chunk of its own, the same
+  picture); it takes a `Node` now.
+
+**Prepared after part 6.** Next, and the last of step C: part 7, the
+logic's move (`docs/phase4_4_stepc7_prompt.md`), with three decisions to
+confirm first: where in the frame the battle's update runs (proposed: where
+it runs now, the starter's update inside `Game.update`), the buttons
+(proposed: phase 4.3's wrapper, as now) and the effects' waits (proposed:
+`EffectPacket`'s signals, emitted in its step where the reads are). Phase 5
+(the twins' drawing, the bridge) after step C.
+
 ## 10. Phase 5: remove the emulation
 
 When no mode draws through `g` any more:
@@ -8079,7 +8214,9 @@ When no mode draws through `g` any more:
    dark purple spheres with a white highlight (light 2 above the camera, a
    diffuse (.2, 0, .2) and specular 1 material, shininess 100) need that
    light, the material and a specular term in the shader (or a `SphereMesh`
-   with a Godot light): a look change, with decision 8.
+   with a Godot light): a look change, with decision 8. *Step C's part 6
+   (confirmed in its prompt):* the look kept, each sphere's mesh built once
+   (`SphereView`, 9.4) instead of 15,000 vertices a frame in GDScript.
 3. **Step C timing:** accept changes in movement and collision feel (and fix
    the speed TODOs) right after step B, or only after every mode is on
    scenes. *Since the closing of phase 4.4 (2026-11-22) every mode is through
@@ -8231,7 +8368,12 @@ When no mode draws through `g` any more:
    *Decided for step C of the battle (2026-12-03, by the user):* the legacy
    look kept (the info texture, the cards, the texts, the order of the
    battle's texts and 3D, Demolish's spheres as now); each look change is
-   its own decision later.
+   its own decision later. *Applied in step C's part 6 (confirmed in its
+   prompt):* the order kept, the battle's scene owning its layers
+   (`BattleLayers`: the floor's world first, then SubViewports of its own
+   between the texts, as the bridge's chunks were; 9.4), and the weather's
+   front pass kept under the battle. A `Battle.tscn` under the rig (all of
+   its 3D under every text, one camera) stays a look change of its own.
 
 ## 14. Suggested order and size
 
@@ -8248,7 +8390,7 @@ Sizes are relative: S ≈ a focused session, XL ≈ many sessions.
 | 4.1 | World map + airship. *Done through step B (9.1): the scenes, the name plate, legacy vs. scene identical; closed (9.1).* | M | 1 (converter), 3 | — |
 | 4.2 | Title, game over, mini-games, stores, menu. *Done through step B (9.2: the pilot, the menu, the stores and the mini-games, one session each) and closed (9.2, "Closing phase 4.2").* | L | 3 | — |
 | 4.3 | Input, audio, saves, `Game` autoload. *Prepared (9.3). Part 1, the input wrapper, done and closed (9.3, "Results of the input wrapper": the InputMap's actions, the devices fed from them, AutoPlay through `Input.parse_input_event`; `--legacy=input` and the old layouts removed). Part 2, the `Game` autoload, done (9.3, "Results of the Game autoload": the Organizer's state and rules in the autoload `Game`, main.bank's places in `PlaceRegistry`, the 49 calls through it; `Organizer.gd` and `GameModeQueue.gd` deleted). Part 3, audio, done (9.3, "Results of the audio part": the autoload `Music` and `MusicTrack`, the gapless intro to loop, the fades every frame on the original's steps, the Music and SFX buses, the audio log; `OggStreamer.gd` deleted). Part 4, saves, done (9.3, "Results of the saves part": the text kept with a schema, `docs/SAVES.md`, a version line and a round-trip check, `tools/saves/`; `Save.crypt` deleted): phase 4.3 is done; "Prepared after the saves part" recommends step C of the battle next.* | M | any time after 0; the autoload is best after 4.2 | 5; step C (the input wrapper) |
-| 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed). Step C of the battle (decided 2026-12-03: decisions 3, 6 and 8): part 1 done (9.4, "Results of step C's part 1": the facts, the target layout and the order of the parts, the battle log `--battle-log` as the check, `BattleScene`, the slides as `Slide` nodes); part 2 done (9.4, "Results of step C's part 2": the texts' lives as `RisingText` nodes, every shot, log line and battle-log event the same); parts 3 and 4 done (9.4, "Results of step C's parts 3 and 4": the deck's cards, slots and mode icon and the attack name stepped where the legacy stepped them, option C; the enemy's attack frames, shake, rise, colour and slice, the hide timers and the spoils' ticks on the nodes' own timers; every shot and battle-log event the same); "Prepared after parts 3 and 4" divides the rest into three prompts; part 5 done (9.4, "Results of step C's part 5": the effects' packets stepped on `EffectPacket` nodes where the legacy stepped them, option C; their ready times, coroutines, next systems and sound delays on the battle's `BattleEffects` timers; every shot and battle-log event the same); next the placement and the camera (`docs/phase4_4_stepc6_prompt.md`, decisions 8 and 2 first) and the logic's move, each after decisions of its own.* | XL | 2, 3 | 5; step C of the battle |
+| 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed). Step C of the battle (decided 2026-12-03: decisions 3, 6 and 8): part 1 done (9.4, "Results of step C's part 1": the facts, the target layout and the order of the parts, the battle log `--battle-log` as the check, `BattleScene`, the slides as `Slide` nodes); part 2 done (9.4, "Results of step C's part 2": the texts' lives as `RisingText` nodes, every shot, log line and battle-log event the same); parts 3 and 4 done (9.4, "Results of step C's parts 3 and 4": the deck's cards, slots and mode icon and the attack name stepped where the legacy stepped them, option C; the enemy's attack frames, shake, rise, colour and slice, the hide timers and the spoils' ticks on the nodes' own timers; every shot and battle-log event the same); "Prepared after parts 3 and 4" divides the rest into three prompts; part 5 done (9.4, "Results of step C's part 5": the effects' packets stepped on `EffectPacket` nodes where the legacy stepped them, option C; their ready times, coroutines, next systems and sound delays on the battle's `BattleEffects` timers; every shot and battle-log event the same); part 6 done (9.4, "Results of step C's part 6": the battle's 3D and texts placed and ordered by the battle's scene, `BattleLayers`, in the bridge's order (decision 8 kept); the camera's shake on `CameraShake`'s timers; Demolish's spheres as `SphereView`s built once (decision 2's look kept); every shot and battle-log event the same); next the logic's move (`docs/phase4_4_stepc7_prompt.md`, its decisions first), the last part.* | XL | 2, 3 | 5; step C of the battle |
 | 5 | Remove the GL emulation; per-delta time | M | all of the above | — |
 
 After phase 2, P comes before phase 3 (2026-10-27): the particle

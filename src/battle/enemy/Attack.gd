@@ -100,8 +100,8 @@ func draw(g):
 
 ## Bridge (phase 4.4's rollout, part 4): Graphics.drawWithShadow(name, x, y,
 ## c) without the drawing (Graphics.place_with_shadow: the text colours and drawString's
-## setColor(color) after each line), shown by the frame's next ShadowText on
-## the UI layer at the size and in the font set now, in the material of the
+## setColor(color) after each line), shown by the battle's next ShadowText
+## (BattleLayers.show_ui) at the size and in the font set now, in the material of the
 ## 2D state here (the alpha test BattleEnemy.draw sets: GREATER .1). Nothing
 ## is shown for an empty name (the legacy drawing draws nothing then).
 func _show_with_shadow(g, x: int, y: int, c = null) -> void:
@@ -110,7 +110,7 @@ func _show_with_shadow(g, x: int, y: int, c = null) -> void:
 	var text := str(name)
 	if text == "":
 		return
-	var view = g.show_ui(SHADOW_TEXT, Graphics.UI_LAYER)
+	var view = BattleLayers.show_ui(SHADOW_TEXT)
 	if view != null:
 		view.show_text(text, Vector2i(x, y), MenuText.role(Graphics.getCurrentFontSize()), colours[0], colours[1],
 				Graphics.font_bold(), mat)

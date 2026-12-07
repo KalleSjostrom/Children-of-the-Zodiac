@@ -110,7 +110,7 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 
 ## Bridge (phase 4.4's rollout, part 3, step B, docs/ARCHITECTURE.md section
 ## 15): draw's slots without the drawing (the Java's draw3D calls): the binds and the quads of the
-## hand's slots (transball.png each: one batch, Utils3D.show_quad joins them)
+## hand's slots (transball.png each: one batch, BattleLayers.show_quad joins them)
 ## and of the save slot, each batch a PanelQuad in its slot.
 func _show_slots(g) -> void:
 	var cl: Array = J.array2d(3, 2, 0.0)
@@ -121,10 +121,10 @@ func _show_slots(g) -> void:
 	cl[Z][0] = coordList[0][Z][0]
 	cl[Z][1] = coordList[0][Z][1]
 	for i in nrOfSlots:
-		Utils3D.show_quad(g, [get_instance_id(), &"slot", i], Utils3D.place_3d(g, texture[0].getTexture(), cl))
+		BattleLayers.show_quad([get_instance_id(), &"slot", i], Utils3D.place_3d(g, texture[0].getTexture(), cl))
 		cl[X][0] += BattleValues.CARD_DISTANCE_BETWEEN
 		cl[X][1] += BattleValues.CARD_DISTANCE_BETWEEN
-	Utils3D.show_quad(g, [get_instance_id(), &"save"], Utils3D.place_3d(g, texture[1].getTexture(), coordList[1]))
+	BattleLayers.show_quad([get_instance_id(), &"save"], Utils3D.place_3d(g, texture[1].getTexture(), coordList[1]))
 
 
 ## Draws all the cards in the given deck (Array of GLCard). The selected card
@@ -146,7 +146,7 @@ func drawHand(g, index, offset):
 	if isShown():
 		g.loadIdentity()
 		g.translate(xs[index] + offset + 0.01, 0, BattleValues.STANDARD_Z_DEPTH)
-		Utils3D.show_quad(g, [get_instance_id(), &"pointer"],
+		BattleLayers.show_quad([get_instance_id(), &"pointer"],
 				Utils3D.place_3d(g, texture[2].getTexture(), coordList[2]))
 
 

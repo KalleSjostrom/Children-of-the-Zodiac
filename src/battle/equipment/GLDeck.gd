@@ -107,7 +107,7 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 		var yBottom: float = -0.145 + getYtrans()
 		var yTop: float = 0.146 + getYtrans()
 
-		Utils3D.show_quad(g, [get_instance_id(), &"back"], g.place_gradient(
+		BattleLayers.show_quad([get_instance_id(), &"back"], g.place_gradient(
 				Vector3f.ZERO, CreatureRow.BACK_ALPHA_TOP, CreatureRow.BACK_ALPHA_BOTTOM,
 				xRight, xLeft, yBottom, yTop, true, true))
 
@@ -121,9 +121,9 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 ## pile's count at 50 centred, the card's two info lines and "Deck" at 24,
 ## each black copy 2 px down and to the right at the text alpha, then white at
 ## alpha 1): the same text state changes in the same order (startText,
-## setTextColorAndApply, finishText), the lines shown by the frame's next
-## MenuText on the UI layer in the order they were drawn, in the material of
-## the 2D state here (AbstractPage.show_lines).
+## setTextColorAndApply, finishText), the lines shown by the battle's next
+## MenuText in the order they were drawn, in the material of the 2D state
+## here (BattleLayers.show_lines).
 func _show_lines(g, c) -> void:
 	var lines: Array = []
 	var x: int = 760
@@ -159,7 +159,7 @@ func _show_lines(g, c) -> void:
 	g.place_multi_string(lines, "Deck", textx, texty)
 	g.finishText()
 	if not lines.is_empty():
-		AbstractPage.show_lines(g, lines)
+		BattleLayers.show_lines(lines, g.canvas_material())
 
 
 func initCards(g):

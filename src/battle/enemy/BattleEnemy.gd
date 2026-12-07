@@ -165,8 +165,8 @@ func drawTopLayer(g: Graphics):
 
 ## Draws the enemy, its particle systems, the attack name and the card.
 ## Bridge (phase 4.4's rollout, step B, docs/ARCHITECTURE.md section 15): the
-## enemy's frame or slice is an EnemyView node in the 3D chunk and batch slot
-## of its batch (_show_frame, _show_slice: the same state changes). Step C,
+## enemy's frame or slice is an EnemyView node in the layer and slot of its
+## batch (_show_frame, _show_slice: the same state changes). Step C,
 ## part 4: the offsets, the height, the colour and the slice are its node's
 ## (EnemyMotion), and the slice's step stays here (stepSlice).
 func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
@@ -264,10 +264,11 @@ func _show_slice(g, texIndex: int, coordIndex: int) -> void:
 	_show_view(g, corners, uvs)
 
 
-## The EnemyView in this frame's 3D chunk, in the slot of the enemy's batch,
-## with the quads (eye space) in the current colour, normal and render state.
+## The EnemyView where the battle's drawing is, in the slot of the enemy's
+## batch (BattleLayers.show_node), with the quads (eye space) in the current
+## colour, normal and render state.
 func _show_view(g, corners: PackedVector3Array, uvs: PackedVector2Array) -> void:
-	var view: EnemyView = g.show_node(get_instance_id(), func() -> GeometryInstance3D: return ENEMY_VIEW.instantiate()) as EnemyView
+	var view: EnemyView = BattleLayers.show_node(get_instance_id(), func() -> GeometryInstance3D: return ENEMY_VIEW.instantiate()) as EnemyView
 	if view != null:
 		view.show_quads(g.material_3d(), corners, uvs, g.getCurrentColor(), g.eye_normal())
 
@@ -375,7 +376,7 @@ func _attackFrame(i: int, frames: Array, target, state: Dictionary) -> void:
 		if frame.shouldShake():
 			shake(frame.getAnimTime())
 		if frame.shouldCameraShake():
-			Camera.shakeit(frame.getAnimTime())
+			CameraShake.shake(frame.getAnimTime())
 
 
 func exit():

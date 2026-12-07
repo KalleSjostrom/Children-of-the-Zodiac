@@ -3,15 +3,6 @@ extends RefCounted
 ## Port of graphics.Utils3D: static helpers for drawing textures as quads in 3D.
 ## Texture coordinates follow the JOGL convention (see GameTexture.TextureCoords).
 
-## Bridge (phase 4.4's rollout, parts 2 and 3): the node of a legacy batch of
-## quads (show_quad) and the one shown last, with its quad and batch mark (a
-## merge).
-const QUAD_NODE := preload("res://scenes/battle/PanelQuad.tscn")
-static var _last_quad := {}
-## Bridge (part 5): the node of a legacy batch of triangles (show_triangles)
-## shown last, with its batch and batch mark (a merge).
-static var _last_triangles := {}
-
 
 static func _draw3D(g: Graphics, tc, x: Array, y: Array, z: Array) -> void:
 	var gl := g.getGL()
@@ -102,59 +93,6 @@ static func place_3d_backside(g: Graphics, tex: GameTexture, coordList: Array) -
 				Vector3(x[1], y[0], z[0]), Vector3(x[0], y[0], z[0])]),
 			PackedVector2Array([Vector2(tc.right(), tc.top()), Vector2(tc.left(), tc.top()),
 				Vector2(tc.left(), tc.bottom()), Vector2(tc.right(), tc.bottom())]))
-
-
-## Bridge (phase 4.4's rollout, parts 2 and 3, step B, docs/ARCHITECTURE.md
-## section 15): the PanelQuad of key (an array: the legacy object's instance
-## id and the part) in this frame's 3D chunk, in the slot of the batch the
-## quad would have been (Graphics.show_node: kept from frame to frame, freed
-## in a frame it is not shown), showing quad (Graphics.place_quad's). A quad
-## of the same material right after the last one shown, with nothing drawn in
-## the chunk in between, would have merged into its batch (a card's balls,
-## the deck's slots, the enemy row's gradient after the character row's when
-## no character is drawn): it joins that node instead (Graphics.batch_mark).
-## Nothing is shown in 2D (no 3D chunk: show_node gives no node).
-static func show_quad(g: Graphics, key: Array, quad: Dictionary) -> void:
-	var mark: Array = g.batch_mark()
-	if not mark.is_empty() and _last_quad.get("mark") == mark and _last_quad.quad.mat == quad.mat:
-		var merged: Dictionary = _last_quad.quad.duplicate()
-		merged.v = merged.v + quad.v
-		merged.uv = merged.uv + quad.uv
-		merged.c = merged.c + quad.c
-		merged.n = merged.n + quad.n
-		_last_quad.node.show_quads(merged.mat, merged.v, merged.uv, merged.c, merged.n)
-		_last_quad.quad = merged
-		return
-	var node: PanelQuad = g.show_node(key, func() -> GeometryInstance3D: return QUAD_NODE.instantiate()) as PanelQuad
-	if node != null:
-		node.show_quads(quad.mat, quad.v, quad.uv, quad.c, quad.n)
-		_last_quad = {"mark": g.batch_mark(), "node": node, "quad": quad}
-
-
-## Bridge (phase 4.4's rollout, part 5, step B, docs/ARCHITECTURE.md section
-## 15): show_quad for a batch of triangles (Graphics.end_capture_3d's: one
-## captured primitive, Demolish's sphere), shown by the PanelQuad of key in
-## the slot of its batch. Triangles of the same material right after the last
-## ones shown, with nothing drawn in the chunk in between, merge into their
-## batch while it stays under GLBackend.MAX_SURFACE_VERTS vertices (as
-## Chunk3D.add_triangles merges them: three spheres a batch): they are
-## appended to that node's batch, whose mesh is built once at the end of the
-## frame's processing (PanelQuad.queue_triangles). Nothing is shown in 2D.
-static func show_triangles(g: Graphics, key: Array, batch: Dictionary) -> void:
-	var mark: Array = g.batch_mark()
-	if not mark.is_empty() and _last_triangles.get("mark") == mark \
-			and _last_triangles.batch.mat == batch.mat \
-			and _last_triangles.batch.v.size() + batch.v.size() < GLBackend.MAX_SURFACE_VERTS:
-		var last: Dictionary = _last_triangles.batch
-		last.v.append_array(batch.v)
-		last.uv.append_array(batch.uv)
-		last.c.append_array(batch.c)
-		last.n.append_array(batch.n)
-		return
-	var node: PanelQuad = g.show_node(key, func() -> GeometryInstance3D: return QUAD_NODE.instantiate()) as PanelQuad
-	if node != null:
-		node.queue_triangles(batch)
-		_last_triangles = {"mark": g.batch_mark(), "node": node, "batch": batch}
 
 
 ## Bridge (phase 4.4's rollout, part 2): draw3DPart (removed: closing phase

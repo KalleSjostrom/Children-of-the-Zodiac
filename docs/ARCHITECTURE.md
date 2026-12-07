@@ -304,7 +304,8 @@ not rename legacy members to suit new code.
 `Main.is_legacy("<subsystem>")`, `Main.no_encounters`,
 `MapLoader.dungeon_scene_for`, `Graphics.use_scene_3d`, `Main.hide_particles`,
 `Graphics.reserve_scene_slot`, `Graphics.show_node`, `Graphics.show_ui`,
-`Graphics.show_fade` (section 12), the snake_case
+`Graphics.show_fade` (section 12), the battle's layers (`BattleLayers.show_node`,
+`show_quad`, `show_sphere`, `show_ui`, `show_lines`: section 15), the snake_case
 methods of the scenes it owns (`VillageScene.load_into`, `show_*`;
 `DungeonScene.load_into`, `show_floor`, `show_view`, `show_object` …) and the
 difficulty (`Difficulty.scale_experience`, `scale_enemy_damage`,
@@ -343,21 +344,23 @@ of section 12, `Graphics.modelview_2d`, `screen_points`, `begin_capture_3d`,
 `shadow_lines`, `value_lines`, `LevelUpBar.place` and the screens', the legend's and the
 enemy's twins: section 15; its rollout's `Graphics.material_3d`, `eye_points`, `eye_normal`
 and `BattleEnemy._show_frame`, `_show_slice`, and part 2's (the info panels) `Graphics.place_quad`,
-`place_gradient`, `batch_mark`, `show_node`'s array keys, `Utils3D.place_3d`, `place_3d_coords`,
+`place_gradient`, `show_node`'s array keys, `Utils3D.place_3d`, `place_3d_coords`,
 `place_3d_part`, `BattleProgressBar.show_bar` and the twins
 `Creature3D._show_panel`, `_show_image`, `_show_elements`, `_show_boosts`, and part 3's (the deck and the hand)
-`Utils3D.show_quad` (part 2's `CreatureRow.show_panel_quad`, shared since), `place_3d_backside`,
+`place_3d_backside`,
 `Object2D.show_tex` and the twins `GLCard._show_card`, `_show_card_draw_list`, `AbstractDeck._show_slots`, and part 4's (the texts among the 3D chunks)
 `Graphics.place_multi_string`, `place_multi_centered_text`, `AttackText.place_3d_text`, `AttackTextText.place_text`
 and the twins `Attack._show_with_shadow`, `GLDeck._show_lines`, `Legend._show_lines`, `AttackText._show_texts`
 and those of `AttackBackground` and `EnemyCard` (`show_tex`), and part 5's (the card effects that are not
-particles) `Graphics.place_centered_current_2d`, `Utils3D.show_triangles`, `Particle.show_particle`,
+particles) `Graphics.place_centered_current_2d`, `Particle.show_particle`,
 `SphereParticle.show_particle` and the twins in `SphereParticleSystem.draw`, `ImageParticleSystem.draw` and
 `SlowParticleSystem.draw`, and the closing's `Character3D._show_red_screen`,
 and step C's `BattleScene.hold`, `set_deck` and `hold_text` with the parts
 that make their nodes (`Hideable.startSlide`, `GLDeck.startSlides`,
 `BattleEnemy.startSlides`, `AttackText.run_in`, `AttackTextText.startLife`
-and `stopLife`): section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
+and `stopLife`), its part 6's `BattleScene.begin_draw`, `end_draw`,
+`CameraShake.shake`, `offset` and the bridge's `Graphics.scene_slot`,
+`continue_scene_chunk`, `continue_3d_in`, `show_canvas`: section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
 `Main.keys_reach_game` and `AutoPlay._send_action`: section 16; and the Game autoload's
 `Game.current_mode`, `previous_mode` (a villager's story sets it), `next_place`,
 `places.info_for`, `places.update_next_place_for`, `next_suspended_mode`, `delete_suspended`,
@@ -960,8 +963,8 @@ floor's first frame (`ensure_scene`), before Main adds it to `World`. Where
   `Graph.drawInventory`.
 * the weather: `WeatherSystem.place_particles` for the back pass and the
   front pass (on the GPU path its state, `place_gpu`; see "Dungeon particles"
-  below); over a battle or riddle the front pass takes its place among the
-  3D bridge's batches (`Labyrinth.show_weather_over`).
+  below); over a battle or riddle the front pass takes its place after the
+  battle's 3D (`Labyrinth.show_weather_over`).
 
 Decisions that make the scene draw the legacy pixels to the bit (legacy
 vs. scene: identical at tolerance 0 on every pilot case, and on 2,962 of
@@ -1035,12 +1038,16 @@ by `Graphics.use_scene_3d`, cleared every frame) makes the frame's first 3D
 chunk, when nothing 2D was drawn before it, a `SceneChunk`: its batches are
 MeshInstance3D children of the scene's `Legacy` node, with GLBackend's
 materials, drawn after the scene's instances (sorting offsets from 1e6). So
-the legacy 3D of a labyrinth frame (a battle, the weather's front pass over
-it, the minimap, drawn with the depth test off) shares the depth buffer and
-the linear blending with the scene, as it shared one SubViewport with the
+the legacy 3D of a labyrinth frame (the weather's front pass over a battle,
+the minimap, drawn with the depth test off) shares the depth buffer and the
+linear blending with the scene, as it shared one SubViewport with the
 walls. Composited as a separate transparent SubViewport it would blend in
 sRGB over the scene (the minimap's disk darker) and the battle would lose
-the walls' depth. Later 3D chunks (after 2D) stay SubViewports.
+the walls' depth. Later 3D chunks (after 2D) stay SubViewports. A battle
+places its own 3D since step C's part 6 (section 15, "Part 6"): its first
+layer is in the floor's world in the scene chunk's next slots
+(`Graphics.scene_slot`), and the chunk goes on after it
+(`continue_scene_chunk`) when the battle's drawing ended there.
 
 **Lifetime.** The scene is the Labyrinth's `scene_root` and is freed with
 it; the Labyrinth is freed since phase 2 (section 8). Each logs it
@@ -1112,9 +1119,10 @@ Objects/<save point> (DungeonSavePoint)
   view test used values cached while the player stood still (they lagged by
   the flakes' drift, at most 0.06 units a second); the GPU test is fresh.
 * Over a battle or riddle the front pass draws where the legacy front pass
-  drew, after the battle's batches and before the minimap: a batch slot of
-  the 3D bridge's chunk (`Graphics.reserve_scene_slot`,
-  `Chunk3D.reserve_slot`: the sorting offset the batch would have).
+  drew, after the battle's 3D and before the minimap: a batch slot of the 3D
+  bridge's chunk (`Graphics.reserve_scene_slot`, `Chunk3D.reserve_slot`: the
+  sorting offset the batch would have) when the battle's drawing ended in
+  the floor's world, else its own place under the battle.
 * `--hide-particles` hides the nodes (a hidden node is not processed; a
   visible node that draws nothing would still change Godot's transparent
   sort, 1/255 on weather floors).
@@ -1168,10 +1176,11 @@ legacy simulation's quads, the Flame's pre-run and their flags are gone.
   decide `isDestroyed` (the flare's), `isReady` and `isDead`, so the battle
   waits within about 0.1 s of the legacy waits (measured on the `effects_*`
   cases, plan 6.11). Where its draw drew the quads it makes the same GL
-  state changes (`Particle.place_particle`), asks GLBackend for its node in
-  the frame's 3D chunk (`Graphics.show_node`: kept from frame to frame, in a
-  batch slot among the legacy batches, freed at the end of a frame it was
-  not shown in) and hands it its state (`ParticleSystem.gpu_state`): the
+  state changes (`Particle.place_particle`), asks the battle's scene for its
+  node where the battle's drawing is (`BattleLayers.show_node`, since step
+  C's part 6; the bridge's `Graphics.show_node` before: kept from frame to
+  frame, in a slot among the battle's nodes, freed at the end of a frame of
+  the battle's drawing it was not shown in) and hands it its state (`ParticleSystem.gpu_state`): the
   settings at the first frame (the seed, the pool, the process shader's
   uniforms, the image points), then every frame the game time it ran (every
   frame, not in the 30 Hz steps; its packet's node counts it), its body's
@@ -2227,14 +2236,16 @@ step B, each part a node of `scenes/battle/` shown in the chunk and the batch
 slot its batches had (`Graphics.show_node`, as the effects' GPU particles of
 section 11 and the minimap's `MinimapPart`); the texts among the chunks (part
 4) are UI nodes in the frame's 2D order where each was drawn
-(`Graphics.show_ui`, as the top layer's), and `Battle.tscn` under the camera
-rig comes with step C (plan 9.4).
+(`Graphics.show_ui`, as the top layer's). Since step C's part 6 the battle's
+scene places all of them itself, in the same layers and slots (`BattleLayers`,
+"Part 6" below: the chunks named here are its layers); `Battle.tscn` under the
+camera rig waits for decision 8's change of the order (plan 13).
 
 | Part | Node | Twin | Flag (removed by the closing) |
 |---|---|---|---|
 | The enemy's frame (`BattleEnemy.draw`'s `drawTex`) and slice (`drawSlice`: two quads) | `EnemyView` (`scenes/battle/EnemyView.tscn`, a MeshInstance3D): the quad, or the slice's two, in eye space, in GLBackend's material of the render state where they were drawn | `BattleEnemy._show_frame`, `_show_slice`, `_show_view` | `battle_enemy` |
 | The info panels (`CharacterRow.draw`, the enemy row's `CreatureRow.draw`): each row's gradient (`drawBack`), then per creature its portrait (a party member's), its progress bar (the empty bar, the fill, the overlay), its info texture, its element icon (an enemy's), its boosts' cards | `PanelQuad` (`scenes/battle/PanelQuad.tscn`, a MeshInstance3D) per legacy batch: its quad (or the batch's quads) in eye space, in GLBackend's material of the render state there | `CharacterRow.drawBack`, `EnemyRow.drawBack` (`Graphics.place_gradient`), `Creature3D._show_panel`, `_show_image`, `_show_elements`, `_show_boosts`, `BattleProgressBar.show_bar`, `CreatureRow.show_panel_quad` | `battle_panels` |
-| The deck (`GLDeck.draw`, the party member with the turn): the weapon's mode icon and slots (`GLSlot.draw`: one side, turning), its cards; the hand's slots and the save slot (`AbstractDeck.draw`); the shown cards, the pointer, the saved card, the pile's top card (`GLCard.draw`: the picture and the level's balls, the back while turning or on the pile); the gradient; `GLSlot.initDraw`'s stray quads (a battle's first frame) | `PanelQuad` per legacy batch | `GLSlot.draw`, `initDraw` (`Object2D.show_tex`), `AbstractDeck._show_slots`, `drawHand`, `GLCard._show_card`, `_show_card_draw_list`, the gradient in `GLDeck.draw` (`Graphics.place_gradient`); `Utils3D.show_quad` | `battle_deck` |
+| The deck (`GLDeck.draw`, the party member with the turn): the weapon's mode icon and slots (`GLSlot.draw`: one side, turning), its cards; the hand's slots and the save slot (`AbstractDeck.draw`); the shown cards, the pointer, the saved card, the pile's top card (`GLCard.draw`: the picture and the level's balls, the back while turning or on the pile); the gradient; `GLSlot.initDraw`'s stray quads (a battle's first frame) | `PanelQuad` per legacy batch | `GLSlot.draw`, `initDraw` (`Object2D.show_tex`), `AbstractDeck._show_slots`, `drawHand`, `GLCard._show_card`, `_show_card_draw_list`, the gradient in `GLDeck.draw` (`Graphics.place_gradient`); `BattleLayers.show_quad` | `battle_deck` |
 | The target hand (`GLHand.draw`: `hand1.png`, turned by −90 degrees on a party member) | `PanelQuad` | `GLHand.draw` (`show_tex`) | `battle_deck` |
 | The legend's gradient (`Legend.draw`, every frame) | `PanelQuad` | `Legend.draw` (`place_gradient`) | `battle_legend_back` |
 | The attack's background and the enemy's card (`AttackBackground.draw`, `EnemyCard.draw`: every frame, off the screen while hidden; their `initDraw` quads) | `PanelQuad` per legacy batch | `show_tex` in their `draw` and `initDraw` | `battle_enemy_quads` |
@@ -2242,8 +2253,8 @@ rig comes with step C (plan 9.4).
 | The deck's lines (`GLDeck.draw`, while cards are shown) | `MenuText`, on UI | `GLDeck._show_lines` (`Graphics.place_multi_string`, `place_multi_centered_text`) | `battle_deck_text` |
 | The legend's lines (`Legend.draw`, every frame) | `MenuText`, on UI | `Legend._show_lines` (`place_multi_string`) | `battle_legend_text` |
 | The attack texts (`AttackText.draw`, from `Battle.drawBattle` and, during ANIMATE, `Animation.draw`) | `AttackTexts` (`scenes/ui/AttackTexts.tscn`), on UI | `AttackText._show_texts` (`AttackTextText.place_text`, `AttackText.place_3d_text`) | `battle_attack_text` |
-| The card effects that are not particles (`ParticleSystemPacket.draw` from `Animation.draw`, or from `BattleEnemy.draw` for an enemy's attack frame): Demolish's lit spheres (`SphereParticleSystem`, `SphereParticle.drawParticle`: `gluSphere`), Death's image (`ImageParticleSystem`), Slow's clock and hands (`SlowParticleSystem`) | `PanelQuad` per legacy batch (the spheres' triangles, up to three spheres a batch, built once a frame: `queue_triangles`; one quad each for the image, the clock and each hand) | `SphereParticle.show_particle` (`Graphics.begin_capture_3d`, `end_capture_3d`, `Utils3D.show_triangles`), `Particle.show_particle` (`Graphics.place_centered_current_2d`, `Utils3D.show_quad`) from the three systems' `draw` | `battle_effect_draw` |
-| The party's red screen (`Character3D.draw` while a critical hit hides a party member: a 1024 × 768 white image in red at .5 at z 0, behind the near plane) | `PanelQuad` | `Character3D._show_red_screen` (the closing; `Graphics.skip_image`, `place_quad`, `Utils3D.show_quad`) | — |
+| The card effects that are not particles (`ParticleSystemPacket.draw` from `Animation.draw`, or from `BattleEnemy.draw` for an enemy's attack frame): Demolish's lit spheres (`SphereParticleSystem`, `SphereParticle.drawParticle`: `gluSphere`), Death's image (`ImageParticleSystem`), Slow's clock and hands (`SlowParticleSystem`) | `SphereView` per sphere (`scenes/battle/SphereView.gd`, its mesh built once: step C's part 6); `PanelQuad` per legacy batch for the image, the clock and each hand | `SphereParticle.show_particle` (`BattleLayers.show_sphere`), `Particle.show_particle` (`Graphics.place_centered_current_2d`, `BattleLayers.show_quad`) from the three systems' `draw` | `battle_effect_draw` |
+| The party's red screen (`Character3D.draw` while a critical hit hides a party member: a 1024 × 768 white image in red at .5 at z 0, behind the near plane) | `PanelQuad` | `Character3D._show_red_screen` (the closing; `Graphics.skip_image`, `place_quad`, `BattleLayers.show_quad`) | — |
 
 **The enemy.** One `BattleEnemy` per battle draws the image (the other
 enemies of a group are logic only). Its batch is the first of its chunk in
@@ -2284,10 +2295,11 @@ and keyed `[legacy object's instance id, part]` (`&"back"`, `&"image"`,
 `&"bar"`, `&"bar_fill"`, `&"bar_overlay"`, `&"info"`, `&"element"`,
 `[id, &"boost", i]`): one instance per batch, never one instance with a
 surface per part (the parts overlap, and tied surfaces reorder, as the walls
-did). `Utils3D.show_quad` (part 2's `CreatureRow.show_panel_quad`, shared since part 3) keeps the merge: a quad of the material
-of the last panel quad shown, with nothing added to the chunk since
-(`Graphics.batch_mark`: the frame, the chunk, its batch count), joins that
-node. The twins keep every state change of the drawing in its order: the
+did). `BattleLayers.show_quad` (part 2's `CreatureRow.show_panel_quad`,
+shared since part 3 as `Utils3D.show_quad`, the battle's scene's since step
+C's part 6) keeps the merge: a quad of the material of the last panel quad
+shown, with nothing shown in the layer since (the frame, the layer, its slot
+count; the chunk's batch count before), joins that node. The twins keep every state change of the drawing in its order: the
 rows' slide (`Hideable.translate`), `setSupport`, the tint (`setColor(.75)`,
 which sets `Graphics.color` too) and the creature's alpha, the matrix calls
 (a party member with the turn translated and scaled, the info texture's and
@@ -2349,7 +2361,7 @@ shown: the deck draws no lines then). Batches of several quads: a card's
 balls, the hand's slots, weapon slots of one image, and the backs of two
 cards turning side by side when the second one is gray; nothing merges
 across the parts or with the panels. Each batch is a `PanelQuad` through
-`Utils3D.show_quad` (part 2's merge rule, shared), keyed `[legacy object's
+`BattleLayers.show_quad` (part 2's merge rule, shared), keyed `[legacy object's
 instance id, part]` (a slot's `&"side"`, `&"init_front"`, `&"init_back"`;
 the deck's `&"slot", i`, `&"save"`, `&"pointer"`, `&"back"`; a card's
 `&"picture"`, `&"ball", i`, `&"back"`; the hand's `&"hand"`; the legend's
@@ -2490,19 +2502,23 @@ nothing (its `draw` sets the enemy's colour; unreachable):
 
 Each batch is a `PanelQuad` in its slot: Death's and Slow's quads through
 `Particle.show_particle` (drawParticle's colour, `Graphics.place_centered_current_2d`,
-`Utils3D.show_quad`; keyed `[system's instance id, &"image"]`, `&"clock"`,
-`&"hour"`, `&"minute"`); each sphere through `SphereParticle.show_particle`:
-`gluSphere` runs with its primitives kept (`Graphics.begin_capture_3d`,
-`end_capture_3d`: the same glNormal3f and glVertex3f calls, the material of
-the render state `start` set) and `Utils3D.show_triangles` shows them
-(`PanelQuad.queue_triangles`, keyed `[particle's instance id, &"sphere"]`),
-or appends them to the batch of the spheres before them while it stays
-below 60,000 vertices (`Graphics.batch_mark`, as `show_quad`); the node
-builds its mesh once, from the whole batch, when the frame's processing ends
-(a deferred call, before the frame renders: rebuilding it for each merged
-sphere cost about 6 ms a frame of Demolish 3). The
-nodes take GLBackend's material of the render state where the batch was
-(`material_3d`), so the spheres keep the light state the frame ends with.
+`BattleLayers.show_quad`; keyed `[system's instance id, &"image"]`, `&"clock"`,
+`&"hour"`, `&"minute"`). Each sphere is a `SphereView` since step C's part 6
+(`SphereParticle.show_particle`, `BattleLayers.show_sphere`, keyed
+`[particle's instance id, &"sphere"]`): the mesh of `gluSphere(size, 50,
+50)` built once, at the sphere's first frame (`SphereView.build_mesh`: the
+same arithmetic, so the same vertices and normals; no colours or texture
+coordinates, which the lit, untextured material never reads), and moved by
+its transform, the modelview the legacy put the vertices through (a
+translation: the GPU's sum is the CPU's, so the eye-space vertices are the
+same); each sphere in a slot of its own where the batch of up to three had
+one (only the slots' order counts). Before, `gluSphere` ran every frame
+with its primitives captured (`Graphics.begin_capture_3d`), merged three
+spheres a batch and built at the frame's end (`PanelQuad.queue_triangles`).
+`show_particle` leaves the current normal where `gluSphere`'s last
+`glNormal3f` left it. The nodes take GLBackend's material of the render
+state where the sphere was (`material_3d`), so they keep the light state the
+frame ends with (decision 2 as applied: the look kept).
 The twins keep every state change in its order: `start` and `end` (the
 pushes and pops, the lights, the material, the colour), the binds, the
 matrix calls, Slow's particle moved to the origin and its life raised by .5
@@ -2582,7 +2598,8 @@ frame's order (the 3D parts `EnemyView`, `PanelQuad` and the effects'
 nodes), and the minimap's `MinimapPart`s are the default. Nothing of a
 labyrinth's or a boss area's frame is emitted through the 3D bridge's
 geometry any more; the bridge orders the nodes (`Graphics.show_node`,
-`show_ui`: the chunks, the slots, the layers). What stays legacy, for step C:
+`show_ui`: the chunks, the slots, the layers; since step C's part 6 the
+battle's scene orders the battle's, below). What stays legacy, for step C:
 
 * the state and the logic: `Battle`'s modes, `BattleManager`, `EnemyLogic`,
   the cards and their packets, the hide timers (`TimeHideable`; nodes since
@@ -2604,14 +2621,15 @@ geometry any more; the bridge orders the nodes (`Graphics.show_node`,
 * the legacy `draw` methods as the place the twins run each frame: they make
   the GL state changes the nodes' materials and the later drawing read
   (colours, matrices, binds, the alpha test, blending), and the info texture
-  (`Creature3D.updateTexture`: `GraphicHelp` into an Image), the minimap's
-  geometry (`MapRenderer.draw`, captured) and Demolish's spheres
-  (`gluSphere`, captured: 15,000 vertices each in GDScript, the stall of 9.4)
-  are still built by legacy code;
+  (`Creature3D.updateTexture`: `GraphicHelp` into an Image) and the
+  minimap's geometry (`MapRenderer.draw`, captured) are still built by legacy
+  code; Demolish's spheres were too (`gluSphere`, captured: 15,000 vertices
+  each in GDScript every frame, the stall of 9.4) until step C's part 6;
 * `Graphics`' API whole until phase 5 (`drawWithShadow`, `drawValueWithShadow`,
   `fadeOldSchool`, `fadeOldSchoolColorWhite`, `drawGradient`,
-  `drawMultiString`, `drawCenteredCurrent2D`, drawImage's percent part,
-  `gluSphere`): no battle code calls the drawing ones any more.
+  `drawMultiString`, `drawCenteredCurrent2D`, drawImage's percent part;
+  `gluSphere` is gone since step C's part 6): no battle code calls the
+  drawing ones any more.
 
 ### Step C (2026-12-03): nodes that own their motion
 
@@ -2818,6 +2836,66 @@ no `==` test on a float.
     system's packet draws from `ParticleSystem.rand` before the enemy's
     systems step, as before).
 
+**Part 6: the placement and the camera.**
+
+* `BattleLayers` (`BattleLayers.gd`, a child of the battle's scene): the
+  battle's scene places and orders the nodes its drawing shows, instead of
+  the 3D bridge's chunks and slots, in the same order (decision 8 keeps the
+  order of the battle's texts and 3D for step C). `BattleManager.initDraw`
+  and `draw` open the frame's drawing (`BattleScene.begin_draw`, once a
+  frame) and `draw` closes it (`end_draw`); in between the legacy twins hand
+  their nodes' state as before, through `BattleLayers.show_node` (the
+  enemy's `EnemyView`, the effects' `EffectParticles3D`), `show_quad` (the
+  `PanelQuad`s, with part 2's merge), `show_sphere` (Demolish's
+  `SphereView`s), `show_ui` (the attack name's `ShadowText`s, the
+  `AttackTexts`) and `show_lines` (the deck's and the legend's `MenuText`).
+  The 3D nodes between two texts share a layer, each in the next slot
+  (`sorting_offset`, 1,000 apart: later slots are drawn over earlier ones);
+  a text ends the layer. The frame's first layer, when nothing 2D was drawn
+  before it (a labyrinth's: `Graphics.scene_slot`), is a `Node3D` in the
+  floor's world, in the slots after the floor's own (and the scene chunk's)
+  instances: the floor's camera at the origin, its depth buffer and its
+  linear blending, as the scene chunk had them. Every other layer, and all
+  of a boss area's, is a SubViewport of the scene's own (its camera with the
+  original projection, cleared transparent), composited premultiplied. The
+  composites and the texts are the children of the battle's canvas, in
+  drawing order; the canvas takes one slot of the frame's 2D order where the
+  battle draws its first 2D (`Graphics.show_canvas`, on UI, as a node of
+  `show_ui`), so what the starter draws before and after the battle keeps its
+  place. When the battle's drawing ends in 3D, the starter's 3D after it
+  (the weather's front pass, the minimap) goes on in that layer
+  (`Graphics.continue_scene_chunk`: the scene chunk from the slot after the
+  battle's; `continue_3d_in`: a chunk of the bridge in the battle's
+  SubViewport, `GLBackend.OuterChunk`), as it went on in the bridge's chunk.
+  A 3D node is kept by key from frame to frame (moved along when its layer
+  changes) and freed at the end of a frame of the battle's drawing it was
+  not shown in; a text node is pooled per scene and occurrence and hidden in
+  a frame it was not shown in; no 3D node is shown in a 2D projection (as the
+  bridge's `show_node` gave none). A frame without the battle's drawing
+  shows nothing of it (`RenderingServer.frame_pre_draw`), and everything goes
+  with the scene (the canvas, on the UI layer, is freed with it). The bridge
+  keeps `show_node` for the minimap's parts and `show_ui` for everything
+  else (the battle's top layer included: the result and spoils screens, the
+  flash, the legend's icons).
+* `SphereView` (`SphereView.gd`): one of Demolish's spheres, its mesh built
+  once (decision 2 as applied: the look kept; "The battle's 3D", the
+  effects, above).
+* `CameraShake` (`CameraShake.gd`, `process_priority` −2): the floor
+  camera's shake (`Camera.shakeit` before, a coroutine of 50 ms sleeps).
+  `Battle._init` makes it for the battle's scene (`run_in`, held weakly);
+  an attack frame (`BattleEnemy._attackFrame`) and an effect's end
+  (`ParticleSystem.update`, `destroyCameraShake`) call
+  `CameraShake.shake(ms)`, and `Camera.lookAt` reads `CameraShake.offset()`
+  (0 with no battle). A shake is `int(ms) / 50` steps on the node's timers
+  (50 ms each, one list in start order, as the `Scheduler`'s: "Timers in a
+  node", below): each turns the phase (static, from the game's start, shared
+  by all shakes) and sets the offset along the view (0.05, 0, −0.05); a
+  shake's end sets it to 0, at once below 50 ms. When the scene goes, the
+  offset goes to 0 and the phase takes the steps left (where the legacy
+  steps would have left it for the next shake); the legacy coroutine went
+  on shaking the floor after its battle. The offset across the view was
+  never set (deleted).
+
 **Timers in a node** (the pattern for the effects' waits). What the logic
 waits on keeps the legacy's milliseconds on the game clock (`--seed` runs
 must give the same battle log):
@@ -2853,8 +2931,9 @@ next system or delayed sound is dropped, a coroutine waits for good, and
 each packet and its systems take back their delays, step time and times
 (the legacy timers went on after the battle: a next system made its packet,
 logged its effect and played its card's sound, a coroutine went on drawing;
-no battle case leaves a battle with one pending). No timer or callback of
-these outlives the scene; none of them is in the `Scheduler` any more.
+no battle case leaves a battle with one pending), and so does the camera's
+shake (part 6). No timer or callback of these outlives the scene; none of
+them is in the `Scheduler` any more.
 
 **The battle log** (`--battle-log`, dev only, section 7; `main/BattleLog.gd`):
 one line per logic event on the game clock,

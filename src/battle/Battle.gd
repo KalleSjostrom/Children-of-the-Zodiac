@@ -66,14 +66,16 @@ func _init(boss = null, en = null, freq = null, p_manager = null) -> void:
 	glEnemies.init(boss)
 	# Step C of the battle: the slides (part 1) and the enemy's motion (parts
 	# 3 and 4) run on nodes in the battle's scene (BattleScene), and so do the
-	# parts' hide timers (TimeHideable.run_in) and the effects (part 5: after
-	# the enemy's motion, whose attack frames start effects and sounds).
+	# parts' hide timers (TimeHideable.run_in), the effects (part 5: after
+	# the enemy's motion, whose attack frames start effects and sounds) and
+	# the floor camera's shake (part 6).
 	var nodes: Array[Node] = [glCharacters.startSlide(), glEnemies.startSlide(),
 			legend.startSlide()]
 	nodes.append_array(monster.startNodes())
 	p_manager.battleScene.hold(nodes)
 	TimeHideable.run_in(p_manager.battleScene)
 	effects = BattleEffects.run_in(p_manager.battleScene)
+	CameraShake.run_in(p_manager.battleScene)
 	setCurrentDeck(attacker.get2DDeck())
 
 

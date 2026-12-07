@@ -10,15 +10,16 @@ extends GPUParticles3D
 ## Step B: the legacy ParticleSystem stays in charge. It is built, stepped
 ## and asked for its drawing as before (with a smaller pool, whose particle
 ## counts decide when the battle goes on, ParticleSystem.reduce_for_waits);
-## where its draw would draw, it asks GLBackend for this node in the frame's
-## 3D chunk (Graphics.show_node, a batch slot among the legacy batches) and
-## hands it its state (show_state): its settings at the first frame, then
-## the game time it ran, its body, gravity, emitter and destroy events, and
-## the GL render state. A node its system no longer draws is freed at the
-## end of the frame (GLBackend).
+## where its draw would draw, it asks the battle's scene for this node where
+## the battle's drawing is (BattleLayers.show_node: a slot of the layer, in
+## the legacy batches' order; step C of the battle, part 6) and hands it its
+## state (show_state): its settings at the first frame, then the game time it
+## ran, its body, gravity, emitter and destroy events, and the GL render
+## state. A node its system no longer draws is freed at the end of the
+## battle's drawing (BattleLayers).
 ##
 ## The node is in eye space: the battle draws with the identity modelview
-## and the chunk's camera at the origin.
+## and the layer's camera at the origin.
 
 const PROCESS_SHADER := preload("res://scenes/common/particles/effect_particle.gdshader")
 const DRAW_INCLUDE := "res://scenes/common/particles/effect_draw.gdshaderinc"
@@ -33,7 +34,7 @@ var _render_key := ""
 var _path_time := 0.0
 
 
-## A new node for GLBackend.show_node.
+## A new node for BattleLayers.show_node.
 static func make() -> EffectParticles3D:
 	return EffectParticles3D.new()
 

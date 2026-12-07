@@ -41,10 +41,10 @@ func start(g):
 	gl.glMaterialfv(Graphics.GL_FRONT, Graphics.GL_EMISSION, zero, 0)
 	gl.glMaterialf(Graphics.GL_FRONT, Graphics.GL_SHININESS, 100.0)
 
-## Bridge (phase 4.4's rollout, part 5, step B, docs/ARCHITECTURE.md section
-## 15): each sphere is kept and shown by a PanelQuad in the slot of its batch
-## (SphereParticle.show_particle), lit as the batch was (GLBackend's material
-## and the light state the frame ends with).
+## Bridge (phase 4.4's rollout, part 5, step B; step C of the battle, part
+## 6, docs/ARCHITECTURE.md section 15): each sphere is shown by its SphereView
+## (SphereParticle.show_particle), lit as the legacy batch was (GLBackend's
+## material and the light state the frame ends with).
 func draw(g, t = null, pPos = null):
 	for p in particles:
 		p.show_particle(g, [p.get_instance_id(), &"sphere"])

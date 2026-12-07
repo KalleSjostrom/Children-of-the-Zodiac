@@ -255,7 +255,7 @@ func update(elapsedTime, body = null):
 		if not destroyed:
 			if enemy != null:
 				if destroyCameraShake:
-					Camera.shakeit(1000)
+					CameraShake.shake(1000)
 				if destroyEnemyShake:
 					enemy.shake(1000)
 				if destroyEnemySlice:
@@ -454,12 +454,13 @@ func draw(g, t = null, pPos = null):
 
 
 ## Bridge (the battle effects phase): where draw draws the particles, the
-## GPU system takes their place: its node in the frame's 3D chunk
-## (Graphics.show_node) gets the state; not with --hide-particles.
+## GPU system takes their place: its node where the battle's drawing is
+## (BattleLayers.show_node, step C's part 6) gets the state; not with
+## --hide-particles.
 func show_gpu(g) -> void:
 	if Main.hide_particles:
 		return
-	var node := g.show_node(get_instance_id(), EffectParticles3D.make) as EffectParticles3D
+	var node := BattleLayers.show_node(get_instance_id(), EffectParticles3D.make) as EffectParticles3D
 	if node != null:
 		node.show_state(gpu_state(g))
 

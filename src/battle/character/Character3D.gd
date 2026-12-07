@@ -64,7 +64,7 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 ## quad drawImage draws (GameTexture.drawPart's corners, glVertex2i at z 0
 ## under the 3D projection: behind the near plane, so it never shows) as
 ## Graphics.place_quad gives it, shown by the PanelQuad in its batch's slot
-## (Utils3D.show_quad).
+## (BattleLayers.show_quad).
 func _show_red_screen(g) -> void:
 	g.loadIdentity()
 	g.setImageColor(0.7, 0, 0, 0.5)
@@ -74,7 +74,7 @@ func _show_red_screen(g) -> void:
 	var tc = t.getImageTexCoords()
 	var w: int = t.getWidth()
 	var h: int = t.getHeight()
-	Utils3D.show_quad(g, [get_instance_id(), &"red"], g.place_quad(
+	BattleLayers.show_quad([get_instance_id(), &"red"], g.place_quad(
 			PackedVector3Array([Vector3(0, h, 0), Vector3(w, h, 0), Vector3(w, 0, 0), Vector3(0, 0, 0)]),
 			PackedVector2Array([Vector2(tc.left(), tc.bottom()), Vector2(tc.right(), tc.bottom()),
 				Vector2(tc.right(), tc.top()), Vector2(tc.left(), tc.top())])))
@@ -100,5 +100,5 @@ func drawInfo(g):
 ## drawTex) without the drawing; its quad to the PanelQuad in its slot.
 func _show_image(g) -> void:
 	if texture[0] != null:
-		Utils3D.show_quad(g, [get_instance_id(), &"image"],
+		BattleLayers.show_quad([get_instance_id(), &"image"],
 				Utils3D.place_3d(g, texture[0].getTexture(), coordList[0]))

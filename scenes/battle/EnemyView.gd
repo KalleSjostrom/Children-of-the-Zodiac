@@ -2,10 +2,11 @@ class_name EnemyView
 extends MeshInstance3D
 ## The battle's enemy (phase 4.4's rollout, step B; docs/ARCHITECTURE.md
 ## section 15): its frame as a textured quad, or while an effect slices it the
-## slice's two quads (the top one sliding), drawn in the battle's 3D chunk and
-## batch slot where the legacy drawing put the enemy's batch
-## (Graphics.show_node): the floor scene's world in a labyrinth, a SubViewport
-## in a boss area. The node stays at the chunk camera's origin and its corners
+## slice's two quads (the top one sliding), drawn in the battle's layer and
+## slot where the legacy drawing put the enemy's batch (BattleLayers.show_node,
+## step C's part 6): the floor scene's world in a labyrinth, a SubViewport of
+## the battle's scene in a boss area. The node stays at the layer camera's
+## origin and its corners
 ## are in eye space, as the legacy batch's vertices are, so it draws the same
 ## pixels.
 ##

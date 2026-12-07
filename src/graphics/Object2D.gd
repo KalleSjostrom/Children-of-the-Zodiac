@@ -57,13 +57,13 @@ func createCoordFor(bottomLeft: float, topRight: float, index: int, axle: int) -
 ## coordIndex[, boolean drawFront]): Utils3D.draw3D, or draw3DBackside for
 ## the back) without the drawing: the bind and the quad (the front, or the
 ## back in the backside's order) shown by the PanelQuad of key in its batch's
-## slot (Utils3D.show_quad); nothing when the texture is not loaded.
+## slot (BattleLayers.show_quad); nothing when the texture is not loaded.
 func show_tex(g: Graphics, key: Array, texIndex: int, coordIndex: int, drawFront = null) -> void:
 	if texture[texIndex] != null:
 		if drawFront == null or drawFront:
-			Utils3D.show_quad(g, key, Utils3D.place_3d(g, texture[texIndex].getTexture(), coordList[coordIndex]))
+			BattleLayers.show_quad(key, Utils3D.place_3d(g, texture[texIndex].getTexture(), coordList[coordIndex]))
 		else:
-			Utils3D.show_quad(g, key, Utils3D.place_3d_backside(g, texture[texIndex].getTexture(),
+			BattleLayers.show_quad(key, Utils3D.place_3d_backside(g, texture[texIndex].getTexture(),
 					coordList[coordIndex]))
 
 

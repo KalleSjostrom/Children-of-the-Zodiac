@@ -66,8 +66,8 @@ func draw(g):
 
 ## Bridge (phase 4.4's rollout, part 4): the texts' drawing (each
 ## AttackTextText's draw in the Java) without the drawing (each text's colour at its life and blend function, then its
-## place: AttackTextText.place_text), shown by the frame's next AttackTexts
-## node on the UI layer in the material of the 2D state where they were
+## place: AttackTextText.place_text), shown by the battle's next AttackTexts
+## node (BattleLayers.show_ui) in the material of the 2D state where they were
 ## drawn; texts drawn in another material (a canvas item of their own in the
 ## legacy drawing) go to a node of their own, in order. Nothing is shown when
 ## no text is drawn.
@@ -89,7 +89,7 @@ func _show_texts(g) -> void:
 
 
 static func _show_view(g, texts: Array, mat: Material) -> void:
-	var view = g.show_ui(ATTACK_TEXTS_VIEW, Graphics.UI_LAYER)
+	var view = BattleLayers.show_ui(ATTACK_TEXTS_VIEW)
 	if view != null:
 		view.show_texts(texts, mat)
 

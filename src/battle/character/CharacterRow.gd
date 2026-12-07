@@ -85,7 +85,7 @@ func testHideCharacters():
 ## Java's drawGradient).
 func drawBack(g):
 	var x: float = 1.08
-	Utils3D.show_quad(g, [get_instance_id(), &"back"], g.place_gradient(
+	BattleLayers.show_quad([get_instance_id(), &"back"], g.place_gradient(
 			Vector3f.ZERO, BACK_ALPHA_TOP, BACK_ALPHA_BOTTOM,
 			x, -x, -0.07, 0.3, false, true))
 

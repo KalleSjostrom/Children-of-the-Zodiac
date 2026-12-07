@@ -1585,17 +1585,6 @@ func place_quad(points: PackedVector3Array, uvs: PackedVector2Array,
 		"n": normals}
 
 
-## Bridge (phase 4.4's rollout, part 2): where the next 3D batch would go now,
-## [frame, chunk, batch count], or [] outside a 3D chunk. Two equal marks:
-## nothing was added to the chunk in between, so a primitive of the batch's
-## material would have merged into it (GLBackend's Chunk3D.add_triangles: the
-## panels' gradients, Utils3D.show_quad).
-func batch_mark() -> Array:
-	if backend == null or not _proj3d:
-		return []
-	return backend.batch_mark()
-
-
 ## Bridge (phase 4.4's rollout, part 2, step B): drawGradient (with
 ## beginQuadsFlag: its own quad) without the drawing: the same state changes
 ## (the matrix push, identity and translation with popPush, the texture off
@@ -1677,15 +1666,46 @@ func _capture_triangles(m: Material, v: PackedVector3Array, uv: PackedVector2Arr
 	_captured_3d.append({"mat": m, "v": v, "uv": uv, "c": c, "n": n})
 
 
-## Bridge (the battle effects phase): the node of key that draws itself in
-## the current 3D chunk where the legacy drawing would draw
+## Bridge (the battle effects phase; phase 3's minimap): the node of key that
+## draws itself in the current 3D chunk where the legacy drawing would draw
 ## (GLBackend.show_node; make makes it the first time); null in 2D. The key
-## is an instance id, or an array of one and a part (the battle's panels:
-## several nodes of one legacy object).
+## is an int (the minimap's parts) or an array.
 func show_node(key: Variant, make: Callable) -> GeometryInstance3D:
 	if backend == null or not _proj3d:
 		return null
 	return backend.show_node(key, make)
+
+
+## Bridge (step C of the battle, part 6, docs/ARCHITECTURE.md section 15): the
+## sorting offset a battle's first 3D node takes in the current mode's 3D scene
+## when the next 3D would go there (GLBackend.scene_slot); NAN when it would
+## go into a SubViewport, or without a backend.
+func scene_slot() -> float:
+	if backend == null:
+		return NAN
+	return backend.scene_slot()
+
+
+## Bridge (part 6): the 3D after a battle's drawing that ended in the scene
+## goes on there, from next_offset (GLBackend.continue_scene_chunk).
+func continue_scene_chunk(next_offset: float) -> void:
+	if backend != null:
+		backend.continue_scene_chunk(next_offset)
+
+
+## Bridge (part 6): the 3D after a battle's drawing that ended in a layer of
+## its own (the SubViewport parent) goes on there, from next_offset
+## (GLBackend.continue_3d_in).
+func continue_3d_in(parent: Node, next_offset: float) -> void:
+	if backend != null:
+		backend.continue_3d_in(parent, next_offset)
+
+
+## Bridge (part 6): a battle's canvas takes the next slot of the frame's 2D
+## order on the layer (GLBackend.show_canvas).
+func show_canvas(node: CanvasItem, layer: int) -> void:
+	if backend != null:
+		backend.show_canvas(node, layer)
 
 
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): the node of new
@@ -1901,28 +1921,6 @@ func gluDisk(quad, inner: float, outer: float, slices: int, loops: int) -> void:
 			glVertex3f(p1o.x, p1o.y, 0)
 			glVertex3f(p1i.x, p1i.y, 0)
 	glEnd()
-
-
-func gluSphere(quad, radius: float, slices: int, stacks: int) -> void:
-	glBegin(GL_TRIANGLES)
-	for s in stacks:
-		var t0 := PI * s / stacks
-		var t1 := PI * (s + 1) / stacks
-		for i in slices:
-			var p0 := TAU * i / slices
-			var p1 := TAU * (i + 1) / slices
-			var a := _sph(t0, p0)
-			var b := _sph(t1, p0)
-			var c := _sph(t1, p1)
-			var d := _sph(t0, p1)
-			for q in [a, b, c, a, c, d]:
-				glNormal3f(q.x, q.y, q.z)
-				glVertex3f(q.x * radius, q.y * radius, q.z * radius)
-	glEnd()
-
-
-static func _sph(theta: float, phi: float) -> Vector3:
-	return Vector3(sin(theta) * cos(phi), sin(theta) * sin(phi), cos(theta))
 
 
 ## Shader program calls of the original labyrinth bump mapping experiment are
