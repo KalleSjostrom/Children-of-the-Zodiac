@@ -9,7 +9,7 @@ extends Flip
 ## updatePos calls step at the end of the battle's update, where the legacy
 ## stepped the cards (option C of plan 9.4: after the battle's logic and before
 ## its buttons, a point Main's frame does not have). Only the current deck's
-## cards have nodes (BattleScene.set_deck); a card takes back its state when
+## cards have nodes (BattleScene._set_current_deck); a card takes back its state when
 ## its node goes (ended): a deck keeps its cards' places from battle to battle.
 
 ## step's results besides Flip's: it reached its place (and turns face up).

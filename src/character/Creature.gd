@@ -207,6 +207,18 @@ static func isTeamDead(list):
 	return not foundAliveChar
 
 
+## Whether the attacker misses the target (defenseBoost: the target's evade
+## boost): a Values.rand draw against the attacker's hit minus the target's
+## evade. Java's Battle.calcMiss (here since step C of the battle, part 7,
+## which moved the battle's logic to its scene).
+static func calcMiss(target, attacker, defenseBoost):
+	var hit: float = attacker.getAttribute(HIT) / 100.0
+	var evade: float = (target.getAttribute(EVADE) / 100.0) + defenseBoost
+	var actuallHit: float = hit - evade
+	var hitMiss: float = Values.rand.nextFloat()
+	return hitMiss > actuallHit
+
+
 ## Checks if one of the creatures in the given list is dead.
 static func isOneInTeamDead(list):
 	var foundDeadChar := false

@@ -9,7 +9,7 @@ extends FlatObj
 ##
 ## Step C of the battle, part 3 (docs/ARCHITECTURE.md section 15): a card of
 ## the current deck moves, rises and turns on a MovingCard node that the
-## battle's scene runs (startMove; BattleScene.set_deck); setTarget,
+## battle's scene runs (startMove; BattleScene._set_current_deck); setTarget,
 ## setInSlot, reset, flip and the draw's reads go to it, and update() (the
 ## deck's updatePos, at the end of the battle's update) steps it. When the
 ## node goes, the card keeps its place, line and angle.
@@ -134,7 +134,7 @@ func _show_card(g) -> void:
 			_show_card_draw_list(g, 2, 4)
 
 
-## A new node for the battle's scene to run (BattleScene.set_deck), which
+## A new node for the battle's scene to run (BattleScene._set_current_deck), which
 ## takes over the card's place, line and angle (FlatObj.startFlip).
 func startMove() -> MovingCard:
 	_stopFlip()

@@ -7799,6 +7799,129 @@ it runs now, the starter's update inside `Game.update`), the buttons
 `EffectPacket`'s signals, emitted in its step where the reads are). Phase 5
 (the twins' drawing, the bridge) after step C.
 
+**The facts (part 7, the logic's move; 2026-12-07,
+`docs/phase4_4_stepc7_prompt.md`).** From the code and parts 1 to 6:
+
+* **Who calls the battle.** The starter's update (`Labyrinth.update` while
+  its sub-mode runs, `BossBattleArea.update`) calls `BattleManager.update`
+  inside `Game.update`, after AutoPlay, the input poll and
+  `Scheduler.process`: `Battle.update`, then the buttons of the mode
+  (`gameActions[…]`; Right and Left as keys), then the battle log's mode
+  event. The drawing: the starter's `drawExtra` calls `initDraw` or `draw`,
+  its top layer `drawTopLayer`. From outside the logic: the console
+  (`cast`, `kill`, `skip battle`, `heal`, `drop`, `crit`: the mode, the
+  rows, the deck, the animation, `killMonster`, `checkIfEnemiesAreDead`),
+  AutoPlay's state lines (`battlemode=<int>`, the enemies) and the battle
+  log (the manager's start and end). The battle's parts call back:
+  `BattleEnemy`'s attack frames (the music, the party row's show and hide,
+  a boss's exit to its next place), `EnemyLogic` (a dialog, the music);
+  `Battle.calcMiss` is used by `Card.use` and `EnemyLogic`.
+* **The battle's `Scheduler` calls.** The open wound's two
+  `Scheduler.sleep(1000)` (a coroutine); `after(2500)` before a game over or
+  a boss's PARTY_DEAD words; `after(800)` before a dead boss's words;
+  `gameOver(500)` after its last words; `CharacterRow.testShowCharacters`'
+  `waitUntil(not isMoving)`, which sets the row's target to everyone (only
+  the draw reads it; the legacy one fires when the row stops, even if it
+  was hidden in between). Each went on after its battle. The music's
+  (`GameMode._initMusic`, `switchMusic`) are `GameMode`'s and stay.
+* **The effects' reads.** `BattleAnimation.update` read, right after each
+  packet's step, `isDestroyed` (once: `add()` marked it) for the impact (the
+  damage, the impact event, the enemy's 200 ms hide) and `isReady` (once:
+  `answerdAlready`) for `nextSystem`; after the loop `isDead` of each packet,
+  removed in the list's order (`attackTarget` reads `currentSystem[0]`'s
+  colour, so nothing leaves mid-loop). `BattleEnemy.update` read `isDead`
+  after each step and removed it at once. `ParticleSystem.isReady` is not a
+  plain read: in IS_DELAYED mode the first call starts the ready time (and
+  `isDead` is false until it ends); the enemy's packets were never asked.
+* **What stays a read.** The enemy's hit and the end of its attack
+  (`shouldHit`, `isHitting`): `EnemyMotion`'s pass (−1, before Main's frame)
+  sets them, and the update reads them after the effects' due actions and
+  the enemy's update; a signal would run the damage before those (the draws
+  in another order).
+* **Frame order.** A node added during a frame's processing is first
+  processed in the next (Godot copies a process group's list each frame):
+  the open wound's texts, added where its sleep woke (`processTimers`, the
+  end of Main's frame), rise from the next frame. The modes' values are
+  printed (AutoPlay, the battle log) and stay; WAIT is `J.INT_MAX`.
+
+**Results of step C's part 7** (2026-12-07, `docs/phase4_4_stepc7_prompt.md`;
+its three decisions confirmed in the prompt: the battle's update where it
+runs, inside `Game.update`; the buttons on phase 4.3's wrapper; the effects'
+waits as `EffectPacket` signals):
+
+* **Built:** `BattleScene` is the battle (74 → 939 lines): the legacy
+  `Battle`'s state, modes and update, `BattleManager.update`'s buttons, the
+  battle's own waits (`_after`; `_sleep` on its timers, `process_priority`
+  1; the party row's pending target) and the entry points its parts and the
+  console call. `EffectPacket`'s signals (`impact`, `ready_for_next`,
+  `finished`), `ParticleSystemPacket.startNode`, `Creature.calcMiss`.
+* **Deleted:** `Battle.gd` (705 lines; its class map entry); from
+  `BattleManager` (237 → 140) the modes, the battle's state and the
+  buttons; the packets' `isDestroyed`, `isReady`, `isDead`, `isAdded` and
+  `add()`; `CharacterRow.testShowCharacters` and its `waitUntil`. No battle
+  code calls the `Scheduler` any more.
+* **Changed (legacy):** `BattleAnimation` and `BattleEnemy` wait on their
+  packets' signals and release a finished packet after its step;
+  `BattleEnemy` and `EnemyLogic` call the scene; the console, AutoPlay and
+  the battle log read it. Over `src/`, `scenes/` and `main/` (30 files):
+  1,208 lines added, 1,041 removed.
+* **Port fixes found on the way** (plan 12, "A mode's state in its scene at
+  quit"): Main keeps what the freed scenes held for `ExitCleanup`
+  (`held_by`); `BossBattleArea.finishOff` drops its battle's reference
+  back, so a boss area, its battle and the battle's scene are freed when the
+  area is left (they stayed until the game quit).
+* **What is left of the legacy battle, and why.** `BattleManager`, a thin
+  `GameMode` (the battle's music, its starter's calls, the battle log's
+  start and end, the drawing's entry points): the modes are `GameMode`s
+  until phase 5. The rules (`EnemyLogic`, `HitElement`, `Card.use`, the
+  bosses' scripts), the cards' turn (`BattleAnimation`) and the parts' state
+  (the rows, the deck, the hand, the legend, the screens): decision 3 keeps
+  the rules, and their drawing twins are phase 5's. The enemy's hit and the
+  end of its attack stay reads (`shouldHit`, `isHitting`: set in the
+  enemy's motion's pass, before the update).
+* **What the plan had wrong.** "Prepared after parts 3 and 4" put the
+  update in the scene's `_process` and the input on `Input`; the decisions
+  kept both where they were, and no event moved. It did not know that the
+  first ready check of a system starts its ready time (a wait is checked
+  only while something waits on it), nor that the exit cleanup hid a boss
+  area's leak during play.
+* **Parity.** The baseline (`c7bblog`, the 45 battle cases with the log on
+  e70834aa) equals `c6after`: 2,621 events, all 4,730 shots. The change's
+  45 cases equal the baseline: the same 2,621 events at the same game times
+  with the same draws, all 4,730 shots identical; two boss-area cases that
+  quit mid-battle leaked at exit (fixed above; clean when run again).
+  The final run (`c7after`, every case with `--battle-log`, 446 cases)
+  vs. `c6after`: all 11,656 shots identical, the same 2,621 events at the
+  same game times with the same draws, the script, error and exit leak
+  lines the same in every case (3, 2,421 and 16); the whole logs without
+  the `[battle]` lines differ in one case only by a backtrace
+  (`battle_panels`' 24 known "GLDeck: discard null" warnings, now from
+  `BattleScene._read_buttons`). No event moved in the battle log, so there
+  is nothing to group by kind. `c7after` replaces `c6after`. `tools/check.sh`: 521 scripts, 0 failed.
+* **Normal runs** (`out/_work/c7_normal.sh`, `--verbose`): A7, B7, A7c, B7c
+  (part 6's four): all exit 0 by Escape, no script error, no node leaked; the
+  exit leaks are the console-cast cards' (B7c the same 10 objects as B6c;
+  A7c 7, A6c 131). Without `--seed` the waits keep their lengths (B7: the
+  boss's words 2,514 ms after the party's death, the game over 514 ms after
+  them; B6: 2,514 and 515). In A7 and A7c Celis drew the boss's first turn
+  and killed it (an unseeded run's turn order), so the script's later waits
+  timed out; the first version of B7 and B7c crashed at exit (139), the boss
+  area's leak above.
+* **Surprises:** Godot copies a process group's list each frame: a node
+  added during processing (the open wound's texts) is first processed in the
+  next, which put the scene's sleeps after Main's frame. Freeing a node
+  inside its own signal is not allowed, so a finished packet leaves after
+  its step, as the legacy's did.
+
+**Prepared after part 7.** Step C of the battle is done. Next by the
+plan's order: phase 5 (10), whose first prompt (`docs/phase5_prompt.md`)
+takes its facts, divides it into parts and does the first, the battle's
+drawing (the twins off `g` and the bridge), with three decisions to
+confirm first: the order of phase 5 (proposed: the battle first), the
+starter's drawing after the battle (proposed: kept in the battle's last
+layer through the scene) and the info panels' texture (proposed: kept).
+The other modes' step C (decision 3) is open.
+
 ## 10. Phase 5: remove the emulation
 
 When no mode draws through `g` any more:
@@ -8180,7 +8303,30 @@ When no mode draws through `g` any more:
   the slice), and a `Scheduler.sleep` becomes a node's timer counted first
   in the next frame (the enemy's coroutines at −2, before the slides an
   attack frame shows and hides): the same frames, ARCHITECTURE 15, "Timers
-  in a node".
+  in a node". *Part 7:* the battle's logic stays in `Game.update` (the
+  starter's update), and the battle's own sleeps count after Main's frame
+  (`process_priority` 1), where `processTimers` woke them: a node added
+  during a frame's processing (the open wound's texts) is first processed
+  in the next frame, as Godot copies a process group's list each frame.
+* **A mode's state in its scene at quit** (step C of the battle, part 7).
+  When the game quits, everything under Main has left the tree before
+  `Main._exit_tree` runs, so its check for "the scenes not in the tree"
+  frees the shown scene too, before `ExitCleanup` walks the tree. While a
+  mode's state was its `RefCounted`s (reached through `Game`) that was
+  harmless; once a node holds it (the battle's parts, `BattleScene`), its
+  cycles went unreached and leaked (two boss-area cases that quit
+  mid-battle: Menthu's boss, 405 objects; a cast card, 7). *Fixed:* Main
+  keeps what the freed scenes' nodes held for the cleanup
+  (`ExitCleanup.held_by`). The cleanup had also hidden a leak during play:
+  a boss area and its battle refer to each other (`BattleManager.starter`),
+  so both stayed after the battle with the battle's scene, an orphan node,
+  which the cleanup freed only because a static (`EnemyLogic.battle`) held
+  the legacy `Battle`; with that static on the scene, the orphan's
+  SubViewports outlived the renderer and the game-over normal runs crashed
+  at exit (139). *Fixed* as the labyrinth's cycle (`BossBattleArea.finishOff`
+  drops the reference back). A mode whose state moves into nodes: check
+  that its scene is freed when the mode is left (an orphan's 3D crashes
+  the exit), and the exit leak lines of the cases that quit in it.
 * **Nodes that outlive their battle** (step C of the battle, part 1). A
   node kept by a legacy object (a `RefCounted`) is not freed with it unless
   the object frees it, and in a normal run with the music on the game's
@@ -8232,6 +8378,11 @@ When no mode draws through `g` any more:
    (`docs/phase4_4_stepc_prompt.md`, to change before running it).
    *Decided (2026-12-03, by the user, in that prompt):* step C now, the
    battle first; its part 1 is done (9.4, "Step C of the battle").
+   *Step C of the battle is done (parts 1 to 7, 2026-12-07; 9.4, "Results
+   of step C's part 7"):* its motion, timers, placement and logic are its
+   scene's; the battle's update stays inside `Game.update`, the buttons on
+   phase 4.3's wrapper. The other modes' step C is still open (their motion
+   on nodes); phase 5 next ("Prepared after part 7").
 4. **Resolution:** keep the 1024×768, 4:3 virtual screen (recommended for
    now; menus, battle and dungeons assume it). Scenes make widescreen
    villages possible later.
@@ -8329,7 +8480,11 @@ When no mode draws through `g` any more:
    effects' 30 Hz steps on their packets' nodes where the legacy stepped
    them (option C), the image and slow systems' coroutines, the cards'
    sound delays, the next system and the ready times on the battle's
-   effects node at the legacy's milliseconds.
+   effects node at the legacy's milliseconds. *Applied (part 7):* the
+   battle's own waits (the open wound's sleeps, a game over's and a boss's
+   words' delays) on its scene's timers at the legacy's milliseconds; the
+   effects' waits as `EffectPacket` signals emitted in its step. Step C of
+   the battle is done.
    *The tolerance (decided 2026-12-05, by the user; docs/PHASE_PROMPTS.md):*
    the game must play the same, motion only has to look the same. What the
    logic waits on (a wait a mode reads, a timer that sets a mode, a random
@@ -8390,8 +8545,8 @@ Sizes are relative: S ≈ a focused session, XL ≈ many sessions.
 | 4.1 | World map + airship. *Done through step B (9.1): the scenes, the name plate, legacy vs. scene identical; closed (9.1).* | M | 1 (converter), 3 | — |
 | 4.2 | Title, game over, mini-games, stores, menu. *Done through step B (9.2: the pilot, the menu, the stores and the mini-games, one session each) and closed (9.2, "Closing phase 4.2").* | L | 3 | — |
 | 4.3 | Input, audio, saves, `Game` autoload. *Prepared (9.3). Part 1, the input wrapper, done and closed (9.3, "Results of the input wrapper": the InputMap's actions, the devices fed from them, AutoPlay through `Input.parse_input_event`; `--legacy=input` and the old layouts removed). Part 2, the `Game` autoload, done (9.3, "Results of the Game autoload": the Organizer's state and rules in the autoload `Game`, main.bank's places in `PlaceRegistry`, the 49 calls through it; `Organizer.gd` and `GameModeQueue.gd` deleted). Part 3, audio, done (9.3, "Results of the audio part": the autoload `Music` and `MusicTrack`, the gapless intro to loop, the fades every frame on the original's steps, the Music and SFX buses, the audio log; `OggStreamer.gd` deleted). Part 4, saves, done (9.3, "Results of the saves part": the text kept with a schema, `docs/SAVES.md`, a version line and a round-trip check, `tools/saves/`; `Save.crypt` deleted): phase 4.3 is done; "Prepared after the saves part" recommends step C of the battle next.* | M | any time after 0; the autoload is best after 4.2 | 5; step C (the input wrapper) |
-| 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed). Step C of the battle (decided 2026-12-03: decisions 3, 6 and 8): part 1 done (9.4, "Results of step C's part 1": the facts, the target layout and the order of the parts, the battle log `--battle-log` as the check, `BattleScene`, the slides as `Slide` nodes); part 2 done (9.4, "Results of step C's part 2": the texts' lives as `RisingText` nodes, every shot, log line and battle-log event the same); parts 3 and 4 done (9.4, "Results of step C's parts 3 and 4": the deck's cards, slots and mode icon and the attack name stepped where the legacy stepped them, option C; the enemy's attack frames, shake, rise, colour and slice, the hide timers and the spoils' ticks on the nodes' own timers; every shot and battle-log event the same); "Prepared after parts 3 and 4" divides the rest into three prompts; part 5 done (9.4, "Results of step C's part 5": the effects' packets stepped on `EffectPacket` nodes where the legacy stepped them, option C; their ready times, coroutines, next systems and sound delays on the battle's `BattleEffects` timers; every shot and battle-log event the same); part 6 done (9.4, "Results of step C's part 6": the battle's 3D and texts placed and ordered by the battle's scene, `BattleLayers`, in the bridge's order (decision 8 kept); the camera's shake on `CameraShake`'s timers; Demolish's spheres as `SphereView`s built once (decision 2's look kept); every shot and battle-log event the same); next the logic's move (`docs/phase4_4_stepc7_prompt.md`, its decisions first), the last part.* | XL | 2, 3 | 5; step C of the battle |
-| 5 | Remove the GL emulation; per-delta time | M | all of the above | — |
+| 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed). Step C of the battle (decided 2026-12-03: decisions 3, 6 and 8): part 1 done (9.4, "Results of step C's part 1": the facts, the target layout and the order of the parts, the battle log `--battle-log` as the check, `BattleScene`, the slides as `Slide` nodes); part 2 done (9.4, "Results of step C's part 2": the texts' lives as `RisingText` nodes, every shot, log line and battle-log event the same); parts 3 and 4 done (9.4, "Results of step C's parts 3 and 4": the deck's cards, slots and mode icon and the attack name stepped where the legacy stepped them, option C; the enemy's attack frames, shake, rise, colour and slice, the hide timers and the spoils' ticks on the nodes' own timers; every shot and battle-log event the same); "Prepared after parts 3 and 4" divides the rest into three prompts; part 5 done (9.4, "Results of step C's part 5": the effects' packets stepped on `EffectPacket` nodes where the legacy stepped them, option C; their ready times, coroutines, next systems and sound delays on the battle's `BattleEffects` timers; every shot and battle-log event the same); part 6 done (9.4, "Results of step C's part 6": the battle's 3D and texts placed and ordered by the battle's scene, `BattleLayers`, in the bridge's order (decision 8 kept); the camera's shake on `CameraShake`'s timers; Demolish's spheres as `SphereView`s built once (decision 2's look kept); every shot and battle-log event the same); part 7 done (9.4, "Results of step C's part 7": the battle's logic, buttons and waits in its scene, the effects' waits as `EffectPacket` signals, a boss area's leak fixed; every shot and battle-log event the same): step C of the battle is done; next phase 5 (`docs/phase5_prompt.md`, its decisions first).* | XL | 2, 3 | 5; step C of the battle |
+| 5 | Remove the GL emulation; per-delta time. *Prepared (9.4, "Prepared after part 7"; `docs/phase5_prompt.md`): its facts divide it into parts, the battle's drawing first; about 780 `g.` calls in most modes, so likely larger than M.* | M | all of the above | — |
 
 After phase 2, P comes before phase 3 (2026-10-27): the particle
 simulation makes Home of the Gods (6 FPS with the god systems) and Dellna's

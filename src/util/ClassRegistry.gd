@@ -7,7 +7,6 @@ extends RefCounted
 const JAVA_TO_PATH := {
 	"battle.Animation": "res://src/battle/Animation.gd",
 	"battle.AttackText": "res://src/battle/AttackText.gd",
-	"battle.Battle": "res://src/battle/Battle.gd",
 	"battle.BattleManager": "res://src/battle/BattleManager.gd",
 	"battle.BattleQueue": "res://src/battle/BattleQueue.gd",
 	"battle.BattleStarter": "res://src/battle/BattleStarter.gd",

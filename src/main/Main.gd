@@ -372,17 +372,23 @@ func _exit_tree() -> void:
 	Scheduler.clear()
 	if backend != null:
 		backend.free_all()
-	# The scenes of modes that are not shown (suspended for the menu, or the
-	# previous mode) are not in the tree: free them, and the dungeon
-	# materials, before the renderer shuts down (it reports them otherwise).
+	# The modes' scenes are out of the tree by now (Main's children exit
+	# first, the shown scene too; a suspended or previous mode's was never in
+	# it): free them, and the dungeon materials, before the renderer shuts
+	# down (it reports them otherwise). What their nodes hold is kept for
+	# ExitCleanup (a battle's parts are its scene's, step C's part 7).
 	var modes: Array = [Game.current_mode, Game.previous_mode]
 	modes.append_array(Game.suspended_modes())
+	var held: Array = []
 	for m in modes:
 		if m != null and is_instance_valid(m.scene_root) and not m.scene_root.is_inside_tree():
+			held.append_array(ExitCleanup.held_by(m.scene_root))
 			m.scene_root.free()
 	DungeonMaterials.clear_cache()
 	# The script objects that refer to each other, and the textures they keep
-	# (ExitCleanup; it reaches the modes through the Game node), then the
-	# modes themselves (the Organizer's fields were cleared there).
-	ExitCleanup.release(get_tree().root)
+	# (ExitCleanup; it reaches the modes through the Game node, and what the
+	# freed scenes held), then the modes themselves (the Organizer's fields
+	# were cleared there).
+	ExitCleanup.release(get_tree().root, held)
+	held.clear()
 	Game.release()

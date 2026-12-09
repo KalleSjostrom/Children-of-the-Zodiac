@@ -48,8 +48,8 @@ func _init(enemy = null, enemySize = null) -> void:
 
 ## The node of the screen's steps (the Java thread: sleep(200); while (!done)
 ## { if (pause) sleep(70); else { sleep(700); next(); } }), for the battle's
-## scene to run (BattleScene.hold; Battle makes the screen and starts it at
-## once, as the Java constructor started its thread).
+## scene to run (BattleScene.hold; the scene makes the screen and starts it
+## at once, as the Java constructor started its thread).
 func startSteps() -> SpoilsSteps:
 	steps = SpoilsSteps.new()
 	steps.stepped.connect(next)

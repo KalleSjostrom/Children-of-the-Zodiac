@@ -4,7 +4,7 @@ This project is a file-by-file port of *Children of the Zodiac*. The Java
 reference is `_java_reference/src/` (the last commit of the original that
 compiled; **always port from there**, not from any other copy). Every Java
 class becomes one GDScript file at the same relative path under `src/`
-(`_java_reference/src/battle/Battle.java` → `src/battle/Battle.gd`).
+(`_java_reference/src/battle/BattleManager.java` → `src/battle/BattleManager.gd`).
 
 The goal is a **faithful** port: same logic, same numbers, same names, so the
 game behaves like the original. Do not redesign, simplify or "Godot-ify"

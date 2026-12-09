@@ -12,7 +12,7 @@ extends Node
 ## to draw; the part's draw or update calls step where the legacy stepped the
 ## turn (option C of plan 9.4: a slot in its draw, so it stops while its deck
 ## is not drawn: only the current deck, and not while a boss talks). It exists
-## only while a battle's scene runs it (BattleScene.set_deck: the current
+## only while a battle's scene runs it (BattleScene._set_current_deck: the current
 ## deck's); the part takes back its state when it goes (ended).
 
 ## Emitted when the node goes, while it can still be read: the part takes

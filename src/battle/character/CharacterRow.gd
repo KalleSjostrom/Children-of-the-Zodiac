@@ -69,12 +69,8 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 		g.translate(0, getTrans(Y), 0)
 
 
-## Shows the row and, when it has stopped moving, targets all characters.
-func testShowCharacters():
-	show()
-	Scheduler.waitUntil(func(): return not isMoving(), func(): target = ON_ALL)
-
-
+## An attack frame hides the row (its battle shows it and, once it has
+## stopped, targets all characters: BattleScene.test_show_characters).
 func testHideCharacters():
 	target = -1
 	hide()

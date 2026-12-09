@@ -1,49 +1,33 @@
 class_name BattleManager
 extends GameMode
-## Port of battle.BattleManager: the game mode that manages a battle. It draws
-## the enemy and the rows of characters / enemies and uses a Battle (sub game
-## mode) for the logic. It is driven by a BattleStarter (labyrinth, boss
-## battle area, ...), which receives leaveBattle(), exit(), gameOver(), ...
+## Port of battle.BattleManager: the game mode that runs a battle for its
+## BattleStarter (labyrinth, boss battle area, ...), which receives
+## leaveBattle(), exit(), gameOver(), ...
+##
+## Step C of the battle, part 7 (docs/ARCHITECTURE.md section 15): the
+## battle's logic, its buttons and its drawing are its scene's (BattleScene:
+## the legacy Battle and this mode's update before). This mode makes the
+## battle and its scene, keeps the battle's music (a GameMode's) and passes
+## the scene's calls on to its starter; its starter updates and draws it as
+## before, and it hands both to the scene.
 ##
 ## Port notes: Java switchMusic(music) [500 ms] is switchMusic(music, 500);
 ## Java's private exit() is exit() without arguments (exit(int) of GameMode is
 ## still reached with an int argument).
 
-const IDLING = 0
-const BATTLING = 1
-const ENEMY_TURN = 2
-const GAME_OVER = 3
-const ANIMATE = 4
-const RESULT = 5
-const EXIT = 6
-const TALKING = 7
-const EXIT_TO_NEXT = 8
-const SPOILS = 9
-const WAITING = 10
-const TUTORIAL = 11
-const THREE_ENEMIES = 1
-const TWO_ENEMIES = 0
-var battle = null
-var objects = null
-var enemy = null
-var characters = null
-var enemies = null
 var starter = null
 var fadeBattleMusic: bool = true
-var prevName = ""
-var first: bool = false
-## Dev (the battle log, BattleLog): the battle's mode last logged.
-var _log_mode: int = -1
-## Step C of the battle: the battle's scene (BattleScene), in the tree while
-## the battle runs; its starter puts it there and frees it.
+## The battle and its scene (BattleScene), in the tree while the battle runs;
+## its starter puts it there and frees it.
 var battleScene: BattleScene = null
 
 
-## Initiates the game mode with the given information (Java init(HashMap info)).
+## Initiates the game mode with the given information (Java init(HashMap info)):
+## the battle's music, the battle against a boss or a random group of the
+## place's enemies, and its scene.
 func init(name, lab = null, hinders = null):
 	var info = name
 	initGameMode(info, Values.DETECT_INIT)
-	objects = []
 	var boss: bool = J.parseBoolean(info.get("boss"))
 	var ef = EnemyFactory.getEnemyFactory()
 	var en
@@ -57,27 +41,19 @@ func init(name, lab = null, hinders = null):
 		freq = eg.getFrequency(en)
 
 	battleScene = BattleScene.new()
-	battle = Battle.new(boss, en, freq, self)
-	characters = battle.getCharacterRow()
-	enemies = battle.getEnemyRow()
-	enemy = battle.getEnemy()
+	battleScene.setup(boss, en, freq, self)
 	var chars = Load.getCharacters()
 	for i in range(chars.size()):
 		var c = chars[i]
 		c.resetBattleStats()
-	objects.append(enemy)
-	objects.append(characters)
-	objects.append(enemies)
-	gameActions[GameMode.RIGHT].changeBehavior(Values.DETECT_AS_KEY)
-	gameActions[GameMode.LEFT].changeBehavior(Values.DETECT_AS_KEY)
 
 	logicLoading = false
 	loadingDone()
-	battle.init()
+	battleScene.begin()
 	if BattleLog.enabled:
-		_log_mode = battle.getMode()
 		BattleLog.event("start", "name=%s boss=%d mode=%s %s" % [BattleLog.quoted(info.get("name")),
-			int(boss), BattleLog.mode_name(_log_mode), BattleLog.lives(battle.characters, battle.enemies)])
+			int(boss), BattleLog.mode_name(battleScene.mode),
+			BattleLog.lives(battleScene.characters, battleScene.enemies)])
 
 
 ## The battle's scene goes with the battle if no starter holds it (a boss area
@@ -94,75 +70,9 @@ func setBattleStarter(p_starter):
 	self.starter = p_starter
 
 
-## Updates the battle and handles the input.
+## Updates the battle: its scene's update (the battle's logic and buttons).
 func update(elapsedTime: float):
-	battle.update(elapsedTime)
-
-	match battle.getMode():
-		BATTLING:
-			if gameActions[GameMode.UP].isPressed():
-				BattleLog.event("button", "up")
-				battle.upPressed()
-			elif gameActions[GameMode.RIGHT].isPressed():
-				BattleLog.event("button", "right")
-				battle.rightPressed()
-			elif gameActions[GameMode.DOWN].isPressed():
-				BattleLog.event("button", "down")
-				battle.downPressed()
-			elif gameActions[GameMode.LEFT].isPressed():
-				BattleLog.event("button", "left")
-				battle.leftPressed()
-			elif gameActions[GameMode.TRIANGLE].isPressed():
-				BattleLog.event("button", "triangle")
-				battle.trianglePressed()
-			elif gameActions[GameMode.CIRCLE].isPressed():
-				BattleLog.event("button", "circle")
-				battle.circlePressed()
-			elif gameActions[GameMode.CROSS].isPressed():
-				BattleLog.event("button", "cross")
-				battle.crossPressed()
-			elif gameActions[GameMode.SQUARE].isPressed():
-				BattleLog.event("button", "square")
-				battle.squarePressed()
-			elif gameActions[GameMode.R1].isPressed():
-				BattleLog.event("button", "r1")
-				battle.R1Pressed()
-			elif gameActions[GameMode.L1].isPressed():
-				BattleLog.event("button", "l1")
-				battle.L1Pressed()
-			elif gameActions[GameMode.SELECT].isPressed():
-				BattleLog.event("button", "select")
-				# battle.toggleHelp();
-				battle.switchMode(BattleManager.EXIT)
-				mode = BattleManager.EXIT
-				exit()
-			else:
-				var r2: bool = gameActions[GameMode.R2].isPressedDontReset()
-				var l2: bool = gameActions[GameMode.L2].isPressedDontReset()
-
-				if r2 and l2:
-					battle.flee()
-				elif gameActions[GameMode.R2].isPressed():
-					BattleLog.event("button", "r2")
-					battle.R2Pressed()
-				elif gameActions[GameMode.L2].isPressed():
-					BattleLog.event("button", "l2")
-					battle.L2Pressed()
-		EXIT:
-			exit()
-		EXIT_TO_NEXT:
-			starter.exit(nextPlace, fadeBattleMusic)
-		GAME_OVER:
-			starter.gameOver()
-			battle.setMode(WAITING)
-		_:
-			if gameActions[GameMode.CROSS].isPressed():
-				BattleLog.event("button", "cross")
-				battle.crossPressed()
-	if BattleLog.enabled and battle.getMode() != _log_mode:
-		BattleLog.event("mode", "%s->%s" % [BattleLog.mode_name(_log_mode),
-			BattleLog.mode_name(battle.getMode())])
-		_log_mode = battle.getMode()
+	battleScene.update(elapsedTime)
 	super.update(elapsedTime)
 
 
@@ -173,7 +83,7 @@ func exit(next = null, p_fadeBattleMusic = null):
 		super.exit(next)
 		return
 	if BattleLog.enabled:
-		BattleLog.event("end", BattleLog.lives(battle.characters, battle.enemies))
+		BattleLog.event("end", BattleLog.lives(battleScene.characters, battleScene.enemies))
 	if starter != null:
 		starter.leaveBattle()
 	var list = Load.getCharacters()
@@ -181,30 +91,25 @@ func exit(next = null, p_fadeBattleMusic = null):
 		list[i].resetBattleStats()
 
 
-func getBattleMode():
-	return battle.getMode()
+## A boss's battle leaves for its next place (EXIT_TO_NEXT, every update until
+## the starter fades out).
+func exitToNextPlace():
+	starter.exit(nextPlace, fadeBattleMusic)
 
 
-## Initiates the drawing of all the objects and of the battle (in the
-## frame's drawing of the battle: its scene's layers, BattleScene.begin_draw).
+## The party is dead: the starter's game over.
+func gameOver():
+	starter.gameOver()
+
+
+## Initiates the drawing of the battle (its scene's first frame).
 func initDraw(g):
-	battleScene.begin_draw(g)
-	for i in range(objects.size()):
-		var o = objects[i]
-		o.initDraw(g)
-	battle.initDraw(g)
+	battleScene.init_draw(g)
 
 
-## Draws the battle: step C, part 6, its scene places and orders what the
-## drawing shows (BattleScene.begin_draw to end_draw).
+## Draws the battle: its scene places and orders what the drawing shows.
 func draw(g, alpha = null):
-	battleScene.begin_draw(g)
-	g.loadIdentity()
-	for i in range(objects.size()):
-		objects[i].draw(g)
-
-	battle.drawBattle(g)
-	battleScene.end_draw(g)
+	battleScene.draw(g)
 
 
 ## Java overloads switchMusic(music) [fadeSpeed 500] and switchMusic(music, fadeSpeed):
@@ -227,9 +132,7 @@ func setDialog(dialog):
 
 
 func drawTopLayer(g):
-	for i in range(objects.size()):
-		objects[i].drawTopLayer(g)
-	battle.drawTopLayer(g)
+	battleScene.draw_top_layer(g)
 
 
 func dontFadeBattleMusic():

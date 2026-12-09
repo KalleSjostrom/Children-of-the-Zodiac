@@ -224,8 +224,8 @@ func _hidden_state() -> String:
 	var gm = Game.current_mode
 	if gm is Labyrinth and gm.dialog != null:
 		return " dialog"
-	if gm is BossBattleArea and gm.bm != null and gm.bm.battle != null:
-		return " battlemode=%d" % gm.bm.battle.mode
+	if gm is BossBattleArea and gm.bm != null and is_instance_valid(gm.bm.battleScene):
+		return " battlemode=%d" % gm.bm.battleScene.mode
 	return ""
 
 
@@ -311,8 +311,8 @@ func _state() -> String:
 	# Labyrinth runs battles/riddles as a sub game mode in labDrawable.
 	if "runSubGameMode" in gm and gm.runSubGameMode and "labDrawable" in gm and gm.labDrawable != null:
 		s += " sub=%s" % ClassRegistry.getClassName(gm.labDrawable)
-		var b = gm.labDrawable.get("battle")
-		if b != null and "mode" in b:
+		var b = gm.labDrawable.get("battleScene")
+		if is_instance_valid(b) and "mode" in b:
 			s += " battlemode=%d" % b.mode
 			if "enemies" in b and b.enemies != null:
 				var names := []

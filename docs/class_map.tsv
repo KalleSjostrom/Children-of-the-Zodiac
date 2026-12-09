@@ -3,7 +3,6 @@ MapChecker	MapChecker	res://src/MapChecker.gd
 s	s	res://src/s.gd
 battle.Animation	BattleAnimation	res://src/battle/Animation.gd
 battle.AttackText	AttackText	res://src/battle/AttackText.gd
-battle.Battle	Battle	res://src/battle/Battle.gd
 battle.BattleManager	BattleManager	res://src/battle/BattleManager.gd
 battle.BattleQueue	BattleQueue	res://src/battle/BattleQueue.gd
 battle.BattleStarter	BattleStarter	res://src/battle/BattleStarter.gd

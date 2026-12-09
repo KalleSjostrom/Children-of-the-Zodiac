@@ -9,7 +9,7 @@ extends RefCounted
 ## A hide with no scene to run it (an open wound's after its battle was left)
 ## stays: nothing draws the part then.
 
-## The battle's scene, which runs the hide timers (run_in: Battle._init); a
+## The battle's scene, which runs the hide timers (run_in: BattleScene.setup); a
 ## weak reference, as the scene goes with its battle.
 static var _scene: WeakRef = null
 

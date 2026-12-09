@@ -6,15 +6,15 @@ extends RefCounted
 ## Step C of the battle, part 5 (docs/ARCHITECTURE.md section 15): the time
 ## of its systems (their delays, the steps of the original's 30 a second, the
 ## GPU systems' game time, the ready times) is its EffectPacket node's while a
-## battle runs it: update makes the node (the battle's BattleEffects runs it)
-## and steps it where the legacy stepped; draw reads the delays; release lets
-## go of it when the packet leaves its list. The fields below keep the state
-## while no node runs it.
+## battle runs it: startNode makes the node when the packet joins its list
+## (the battle's BattleEffects runs it), update steps it where the legacy
+## stepped, draw reads the delays, release lets go of it when the packet
+## leaves its list. The fields below keep the state while no node runs it.
+## Part 7: the battle waits on the node's signals (impact, ready_for_next,
+## finished), not on reads of the packet (isDestroyed, isReady, isDead).
 
 var systems = []
 var delays = {}
-var answerdAlready: bool = false
-var added: bool = false
 var useStartStop: bool = false
 # Not in Java: milliseconds not yet simulated (see update).
 var stepTime: float = 0.0
@@ -29,11 +29,9 @@ func _init(p_useStartStop = null) -> void:
 ## Java overloads:
 ##   add(ParticleSystem system, int delay)
 ##   add(int i, ParticleSystem system, int delay)
-##   boolean add()  [marks the packet as added, returns true]
+## (boolean add(), which marked the packet's impact as handled, is the node's
+## impact signal since step C of the battle, part 7.)
 func add(i = null, system = null, delay = null):
-	if i == null:
-		added = true
-		return added
 	if delay == null:
 		# add(system, delay)
 		systems.append(i)
@@ -58,29 +56,30 @@ func draw(g):
 ## but move per second, so the port steps the systems as the original's real
 ## frame rate did (Values.originalFrameStep). Step C of the battle, part 5:
 ## the node takes the step (EffectPacket.step, for the frame's game time:
-## elaspsedTime's in a seeded run), made at the first update; the battle's
-## logic reads the waits right after.
+## elaspsedTime's in a seeded run) and emits the waits' signals.
 func update(elaspsedTime):
-	if node == null:
-		_startNode()
+	assert(node != null, "ParticleSystemPacket: a packet steps on its node (startNode)")
 	if node != null:
 		node.step()
 
 
-## The battle's effects run the packet's node from its state, which it takes
-## back when the node goes.
-func _startNode() -> void:
+## The packet joins a battle's list (BattleAnimation, BattleEnemy): the
+## battle's effects run its node from its state, which it takes back when the
+## node goes; the list's owner connects to the node's waits.
+func startNode() -> EffectPacket:
 	var effects := BattleEffects.running()
 	assert(effects != null, "ParticleSystemPacket: a packet steps in a battle")
 	if effects == null:
-		return
+		return null
 	node = effects.run_packet(systems, delays, stepTime)
 	node.ended.connect(_nodeEnded)
 	for ps in systems:
 		ps.runOn(node)
+	return node
 
 
-## The packet leaves its list (dead, cleared, a new animation): its node goes.
+## The packet leaves its list (dead, cleared, a new animation): its node goes
+## (after its step, not in its signals: the list's owner marks it there).
 func release() -> void:
 	if node != null:
 		node.free()
@@ -93,36 +92,5 @@ func _nodeEnded() -> void:
 	stepTime = node.step_time()
 	node = null
 
-func isDestroyed():
-	var destroyed: bool = true
-	var i: int = 0
-	while i < systems.size() and destroyed:
-		destroyed = systems[i].isDestroyed()
-		i += 1
-	return destroyed
-
-func isDead():
-	var dead: bool = true
-	var i: int = 0
-	while i < systems.size() and dead:
-		dead = systems[i].isDead()
-		i += 1
-	return dead
-
-func isReady():
-	if answerdAlready:
-		return false
-	var ready: bool = true
-	var i: int = 0
-	while i < systems.size() and ready:
-		ready = systems[i].isReady()
-		i += 1
-	if ready:
-		answerdAlready = true
-	return ready
-
 func getColor():
 	return systems[0].getColor()
-
-func isAdded():
-	return added

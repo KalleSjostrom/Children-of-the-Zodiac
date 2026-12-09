@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-12-06, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, parts 3 and 4, every other motion but the effects', part 5, the effects, and part 6, the placement and the camera)
+# Handoff: state of the Godot port (2026-12-07, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, parts 3 and 4, every other motion but the effects', part 5, the effects, part 6, the placement and the camera, and part 7, the logic's move: step C of the battle is done)
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -534,6 +534,43 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
   Only `c42after` is kept in `tools/parity/out`.
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
+
+**Modernization: step C of the battle, part 7: done** (2026-12-07; plan 9.4,
+"The facts (part 7, the logic's move)", "Results of step C's part 7";
+conventions in `docs/ARCHITECTURE.md` section 15, "Step C", part 7;
+`docs/phase4_4_stepc7_prompt.md`). Step C of the battle is done:
+- Decided (in the prompt): the battle's update where it runs (the
+  starter's, inside `Game.update`); the buttons on phase 4.3's wrapper, as
+  `BattleManager.update` read them; the effects' waits as signals.
+- `BattleScene` is the battle: `Battle`'s state, modes and update, the
+  buttons, the battle's own waits on its timers (the open wound's sleeps
+  after Main's frame, `process_priority` 1; a game over's and a boss's
+  words' delays run first in the update). `Battle.gd` is deleted;
+  `BattleManager` is a thin `GameMode` (the music, the starter's calls).
+  `EffectPacket` emits `impact`, `ready_for_next` and `finished` in its
+  step; `BattleAnimation` and `BattleEnemy` connect to them
+  (`ParticleSystemPacket.startNode`). No battle code uses the `Scheduler`.
+- Port fixes: `BossBattleArea.finishOff` drops its battle's reference back
+  (a boss area, its battle and its scene stayed until the game quit; the
+  game-over normal runs crashed at exit once the exit cleanup no longer
+  reached them); Main keeps what the scenes it frees at exit held for
+  `ExitCleanup` (`held_by`).
+- Parity (tolerance 0; 446 cases; the baseline `c7bblog` on e70834aa
+  equals `c6after`): the final run (`c7after`, every case with
+  `--battle-log`) has every one of the 11,656 shots identical to `c6after`,
+  the same 2,621 battle-log events at the same game times with the same
+  draws, the script, error and exit leak lines the same in every case (3,
+  2,421 and 16); the logs without the `[battle]` lines differ only in one
+  warning's backtrace (`battle_panels`). `tools/check.sh`: 521 scripts, 0
+  failed.
+  Kept in `tools/parity/out`: `c7after` (and `a2alog`, `c42after`).
+- Normal runs (`out/_work/c7_normal.sh`): A7, B7, A7c, B7c (part 6's four):
+  exit 0, no script error, no node leaked (`--verbose`); the exit leaks are
+  the console-cast cards'.
+- Prepared (plan 9.4, "Prepared after part 7"): phase 5
+  (`docs/phase5_prompt.md`): its facts and division, then the battle's
+  drawing first, with three decisions to confirm (the order, the starter's
+  drawing after the battle, the info texture).
 
 **Modernization: step C of the battle, part 6: done** (2026-12-06; plan 9.4,
 "The facts (part 6, the placement and the camera)", "Results of step C's
@@ -1274,14 +1311,15 @@ decision 5 decided in plan section 13):
    nodes (2026-12-04), and parts 3 and 4, the deck's cards and slots, the
    attack name, the enemy's motion, the hide timers and the spoils' ticks
    as nodes (2026-12-05), part 5, the effects' steps and timers as
-   nodes (2026-12-05), and part 6, the placement and the camera
-   (2026-12-06). Next (plan 9.4, "Prepared after part 6"): part 7, the
-   logic's move (`docs/phase4_4_stepc7_prompt.md`), once its three
-   decisions are confirmed (where the battle's update runs, the buttons,
-   the effects' waits). The audio tickets of
+   nodes (2026-12-05), part 6, the placement and the camera
+   (2026-12-06), and part 7, the logic's move (2026-12-07): step C of the
+   battle is done. Next (plan 9.4, "Prepared after part 7"): phase 5
+   (`docs/phase5_prompt.md`), once its three decisions are confirmed (the
+   order of phase 5, the starter's drawing after the battle, the info
+   texture). The other modes' step C is open. The audio tickets of
    `TODO.md` and the saves' quirks
    (`tickets/triage.md` S1 to S7, COTZ-045) at any time (checked with the
-   audio log and the round trip); phase 5 after step C. Record goldens
+   audio log and the round trip). Record goldens
    before each change.
 
 1. **Performance:** since P2 the labyrinths with rain or snow run at 60 FPS

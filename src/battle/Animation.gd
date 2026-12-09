@@ -7,7 +7,10 @@ extends RefCounted
 ## cards, then add the next system) is an action on the battle's effects'
 ## timers (BattleEffects.after, run first in the battle's update; step C of
 ## the battle, part 5). Each packet runs on its node while it is in
-## currentSystem (ParticleSystemPacket.update; release when it leaves).
+## currentSystem (ParticleSystemPacket.startNode when it joins, update,
+## release when it leaves), and the animation waits on the node's signals
+## (part 7: impact, ready_for_next, finished), which its step emits where the
+## legacy update read isDestroyed, isReady and isDead.
 
 var currentSystem = []
 var test = {}
@@ -24,6 +27,9 @@ var update_: bool = false
 var animationDone: bool = false
 var tempCurrent: int = -1
 var characters = null
+## The systems whose packets finished in this update's steps; they leave
+## currentSystem after the steps, in its order (the legacy isDead loop).
+var _finished: Array = []
 
 
 ## Java overloads:
@@ -58,6 +64,7 @@ func reset():
 	for s in currentSystem:
 		s.getSystem().release()
 	currentSystem = []
+	_finished.clear()
 	hitElements.clear()
 	test.clear()
 	# attackText.reset()
@@ -91,6 +98,11 @@ func _addSystem(c, currentList) -> void:
 	if BattleLog.enabled:
 		BattleLog.event("effect", "card=%s index=%d" % [BattleLog.cards([c]), tempCurrent])
 	currentSystem.append(s)
+	var node: EffectPacket = s.getSystem().startNode()
+	if node != null:
+		node.impact.connect(_impact.bind(s.index))
+		node.ready_for_next.connect(nextSystem)
+		node.finished.connect(_finish.bind(s))
 	c.playSound()
 
 
@@ -162,39 +174,47 @@ func draw(g):
 	attackText.draw(g)
 
 
-## Updates the current particle systems. Returns true if the animation has
+## Updates the current particle systems: each packet's step, which emits its
+## waits (the impact: _impact; ready for the next card's: nextSystem;
+## finished); then the finished ones leave. Returns true if the animation has
 ## damaged an enemy and is in need of a graphical update.
 func update(elapsedTime):
 	if currentSystem.size() > 0:
 		for s in currentSystem.duplicate():
-			var psp = s.getSystem()
-			psp.update(elapsedTime / 1000.0)
-
-			if psp.isDestroyed() and not psp.isAdded():
-				psp.add()
-				var isEnemy: bool = targets[target] is Enemy
-				# The battle log's (BattleLog): the list is empty once the last enemy dies.
-				var card = list[s.index].getCard() if BattleLog.enabled else null
-
-				var landed: bool = attackTarget(isEnemy, s.index)
-				if BattleLog.enabled:
-					BattleLog.event("impact", "card=%s index=%d landed=%d" % [
-						BattleLog.cards([card]), s.index, int(landed)])
-				if isEnemy and landed:
-					var e = hitElements[hitElements.size() - 1]
-					enemy.setHideTimer(200, e.isCrit())
-			if psp.isReady():
-				nextSystem()
+			s.getSystem().update(elapsedTime / 1000.0)
 	elif animationDone:
 		done = attackText.isDone()
-	var i: int = 0
-	while i < currentSystem.size():
-		if currentSystem[i].getSystem().isDead():
-			currentSystem[i].getSystem().release()
-			J.removeAt(currentSystem, i)
-		else:
-			i += 1
+	if not _finished.is_empty():
+		var i: int = 0
+		while i < currentSystem.size():
+			if _finished.has(currentSystem[i]):
+				currentSystem[i].getSystem().release()
+				J.removeAt(currentSystem, i)
+			else:
+				i += 1
+		_finished.clear()
 	return checkUpdate()
+
+
+## A card's effect finished (its packet dead): it leaves after the steps.
+func _finish(s) -> void:
+	_finished.append(s)
+
+
+## A card's effect hits (its packet destroyed): the damage on the targets, the
+## battle log's impact, the enemy hidden for 200 ms when it landed.
+func _impact(index: int) -> void:
+	var isEnemy: bool = targets[target] is Enemy
+	# The battle log's (BattleLog): the list is empty once the last enemy dies.
+	var card = list[index].getCard() if BattleLog.enabled else null
+
+	var landed: bool = attackTarget(isEnemy, index)
+	if BattleLog.enabled:
+		BattleLog.event("impact", "card=%s index=%d landed=%d" % [
+			BattleLog.cards([card]), index, int(landed)])
+	if isEnemy and landed:
+		var e = hitElements[hitElements.size() - 1]
+		enemy.setHideTimer(200, e.isCrit())
 
 
 ## Damages the targets with the card at the given index. Returns whether it

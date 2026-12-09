@@ -56,6 +56,29 @@ func create_scene() -> Node:
 	return bm.battleScene
 
 
+## Port fix (as Labyrinth's): the battle refers back to its starter
+## (BattleManager.starter), and reference counting cannot free that cycle, so
+## a boss area stayed in memory with its battle and the battle's scene (an
+## orphan node until the game quit). The reference back is dropped when the
+## area is left; not when it is suspended for the menu.
+func finishOff() -> void:
+	super.finishOff()
+	if not isSuspended():
+		_releaseBackReferences()
+
+
+## Also when the debug console jumps away (Game.jump_to skips finishOff).
+func exitWithoutFading(p_mode: int) -> void:
+	super.exitWithoutFading(p_mode)
+	if p_mode == Values.EXIT:
+		_releaseBackReferences()
+
+
+func _releaseBackReferences() -> void:
+	if bm != null:
+		bm.starter = null
+
+
 ## Ends the game: fades out and sets the next place to the game over screen.
 func gameOver():
 	exit("Game Over Screen", true)

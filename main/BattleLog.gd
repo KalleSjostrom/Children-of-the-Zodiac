@@ -19,14 +19,14 @@ extends RefCounted
 ## a text's rise may change speed in step C, decision 6, and the log must still
 ## compare):
 ##   start      the battle: the place, boss, the enemies and the party with life
-##   mode       Battle's mode changed (checked at the end of each update):
-##              from->to; WAIT is a Scheduler.after wait (J.INT_MAX)
-##   button     a button the battle acted on (BattleManager.update)
-##   turn       a party member's turn (Battle.initNewRound): shuffle=1 when its
+##   mode       the battle's mode changed (checked at the end of each update):
+##              from->to; WAIT is a wait of the battle's (BattleScene.WAIT)
+##   button     a button the battle acted on (BattleScene's update)
+##   turn       a party member's turn (BattleScene._init_new_round): shuffle=1 when its
 ##              deck is dealt anew first; the shown cards; every creature's life
-##   enemy-turn an enemy's turn (Battle.switchMode): its attack and target, or
+##   enemy-turn an enemy's turn (BattleScene._switch_mode): its attack and target, or
 ##              talk=1 for a boss's words; every creature's life
-##   cards      the cards played (Battle.finishRound) and the target
+##   cards      the cards played (BattleScene._finish_round) and the target
 ##   effect     a card's effect starts (BattleAnimation._addSystem)
 ##   impact     a card's effect hits (its packet destroyed: the damage, the
 ##              cure or the miss is decided then)
@@ -41,12 +41,12 @@ extends RefCounted
 static var enabled := false
 
 const MODE_NAMES := {
-	BattleManager.IDLING: "IDLING", BattleManager.BATTLING: "BATTLING",
-	BattleManager.ENEMY_TURN: "ENEMY_TURN", BattleManager.GAME_OVER: "GAME_OVER",
-	BattleManager.ANIMATE: "ANIMATE", BattleManager.RESULT: "RESULT",
-	BattleManager.EXIT: "EXIT", BattleManager.TALKING: "TALKING",
-	BattleManager.EXIT_TO_NEXT: "EXIT_TO_NEXT", BattleManager.SPOILS: "SPOILS",
-	BattleManager.WAITING: "WAITING", BattleManager.TUTORIAL: "TUTORIAL",
+	BattleScene.IDLING: "IDLING", BattleScene.BATTLING: "BATTLING",
+	BattleScene.ENEMY_TURN: "ENEMY_TURN", BattleScene.GAME_OVER: "GAME_OVER",
+	BattleScene.ANIMATE: "ANIMATE", BattleScene.RESULT: "RESULT",
+	BattleScene.EXIT: "EXIT", BattleScene.TALKING: "TALKING",
+	BattleScene.EXIT_TO_NEXT: "EXIT_TO_NEXT", BattleScene.SPOILS: "SPOILS",
+	BattleScene.WAITING: "WAITING", BattleScene.TUTORIAL: "TUTORIAL",
 }
 
 
@@ -66,9 +66,9 @@ static func rng() -> String:
 		JRandom.all_draws]
 
 
-## A mode's name (Battle.mode).
+## A mode's name (BattleScene.mode).
 static func mode_name(mode: int) -> String:
-	if mode == J.INT_MAX:
+	if mode == BattleScene.WAIT:
 		return "WAIT"
 	return MODE_NAMES.get(mode, str(mode))
 

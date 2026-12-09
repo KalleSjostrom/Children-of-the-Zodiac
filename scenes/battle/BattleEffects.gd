@@ -2,7 +2,7 @@ class_name BattleEffects
 extends Node
 ## The card and enemy effects of a battle (step C of the battle, part 5;
 ## docs/ARCHITECTURE.md section 15): it runs the effects' packets (an
-## EffectPacket each, its children) and the effects' timers. Battle._init
+## EffectPacket each, its children) and the effects' timers. BattleScene.setup
 ## makes it for its battle's scene (run_in); the legacy code that starts a
 ## timer finds it with running(), and the battle's update runs the due
 ## actions first (run_due).
@@ -26,7 +26,7 @@ extends Node
 ##   a battle card's sound (BattleCard.playBattleSound, whose sound draws
 ##   J.randInt). The legacy Scheduler.after ran them before the frame's update
 ##   (Scheduler.process), when J.currentTimeMillis() (the integer game clock
-##   in a seeded run) had passed their end; Battle.update runs them first
+##   in a seeded run) had passed their end; BattleScene.update runs them first
 ##   (run_due), on the same clock in the same frame: nothing between the two
 ##   draws from the generators they draw from or reads what they start (the
 ##   next system's packet draws from ParticleSystem.rand before the enemy's

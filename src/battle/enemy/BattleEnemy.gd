@@ -46,9 +46,13 @@ var useCritImage: bool = false
 const ENEMY_VIEW := preload("res://scenes/battle/EnemyView.tscn")
 var xsSpeed: float = 0.0
 var life: float = 0.0
+## The battle (its BattleScene, whose logic the attack frames call).
 var battle = null
 var shouldHit_: bool = false
 var preloadedSystem = null
+## The packets whose nodes finished in this update's steps (they leave
+## right after their step, as the legacy isDead read did).
+var _finished: Array = []
 ## The node of the enemy's motion while a battle's scene runs it
 ## (startNodes); null otherwise.
 var motion: EnemyMotion = null
@@ -89,14 +93,29 @@ func initDraw(g: Graphics):
 ## name's background and of the card move themselves (startNodes; step C of
 ## the battle, part 1). The particle systems step on their packets' nodes
 ## (ParticleSystemPacket.update; part 5), here, first in the battle's
-## update; a packet that leaves the list lets go of its node (release).
+## update; a packet whose node finished in its step (part 7: the signal, not
+## the isDead read) leaves the list and lets go of its node (release).
 func update(progress = null):
 	var elapsedTime: float = float(progress) if progress != null else 0.0
 	for psp in particleSystem.duplicate():
 		psp.update(elapsedTime / 1000.0)
-		if psp.isDead():
+		if _finished.has(psp):
+			_finished.erase(psp)
 			psp.release()
 			particleSystem.erase(psp)
+
+
+## A packet joins the list: its node runs (ParticleSystemPacket.startNode),
+## and its end is waited on (finished).
+func _join(psp) -> void:
+	particleSystem.append(psp)
+	var node: EffectPacket = psp.startNode()
+	if node != null:
+		node.finished.connect(_finish.bind(psp))
+
+
+func _finish(psp) -> void:
+	_finished.append(psp)
 
 
 ## New nodes for the battle's scene to run (BattleScene.hold): the slides of
@@ -344,24 +363,25 @@ func _attackFrame(i: int, frames: Array, target, state: Dictionary) -> void:
 		SoundPlayer.playSound(Values.BattleSoundEffects + s + ".wav")
 	if frame.shouldSwitchMusic():
 		var s: String = frame.getMusic()
-		battle.changeMusic(s, frame.getAnimTime())
+		battle.change_music(s, frame.getAnimTime())
 	if frame.characterMode() > 0:
 		match frame.characterMode():
 			1:
-				battle.testShowCharacters()
+				battle.test_show_characters()
 			2:
-				battle.testHideCharacters()
+				battle.test_hide_characters()
 	if frame.shouldClearSystems():
 		for psp in particleSystem:
 			psp.release()
 		particleSystem.clear()
+		_finished.clear()
 	if frame.hasCard() and frame.shouldPreload():
 		preloadedSystem = frame.getCardSystem(self, target)
 	elif frame.hasCard():
 		if preloadedSystem == null:
-			particleSystem.append(frame.getCardSystem(self, target))
+			_join(frame.getCardSystem(self, target))
 		else:
-			particleSystem.append(preloadedSystem)
+			_join(preloadedSystem)
 			preloadedSystem = null
 		frame.getCard().playSound()
 	if frame.shouldRise():
@@ -380,7 +400,7 @@ func _attackFrame(i: int, frames: Array, target, state: Dictionary) -> void:
 
 
 func exit():
-	battle.exitToNext()
+	battle.exit_to_next()
 
 
 func setTempSource(source):

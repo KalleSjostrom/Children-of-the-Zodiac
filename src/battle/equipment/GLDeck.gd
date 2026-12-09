@@ -52,7 +52,7 @@ func update(progress = null):
 
 
 ## New nodes for the battle's scene to run while this is the current deck
-## (BattleScene.set_deck): the slides of the deck and of its weapon slots,
+## (BattleScene._set_current_deck): the slides of the deck and of its weapon slots,
 ## the turns of the weapon's mode icon and slots, and every card's move and
 ## turn (the pile's, the shown ones, the weapon's and the saved card).
 func startNodes() -> Array[Node]:

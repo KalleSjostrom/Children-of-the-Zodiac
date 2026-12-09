@@ -9,7 +9,7 @@ extends Object2D
 ##
 ## Step C of the battle, part 3 (docs/ARCHITECTURE.md section 15): in a battle
 ## the current deck's flat objects turn on a Flip node (a card on a
-## MovingCard) that the battle's scene runs (startFlip; BattleScene.set_deck);
+## MovingCard) that the battle's scene runs (startFlip; BattleScene._set_current_deck);
 ## flip and the reads go to it, and update() steps it where the legacy
 ## stepped the turn. When the node goes, the object keeps its angle.
 
@@ -39,7 +39,7 @@ func _init(size = null) -> void:
 	super(size if size != null else 0)
 
 
-## A new node for the battle's scene to run (BattleScene.set_deck), which
+## A new node for the battle's scene to run (BattleScene._set_current_deck), which
 ## takes over the turn from where it is. A node still in an earlier scene
 ## goes first (its state comes back to this object).
 func startFlip() -> Flip:

@@ -113,14 +113,14 @@ static func _labyrinth() -> Labyrinth:
 
 
 ## The battle being fought in the labyrinth or a story's battle area, or null.
-static func _battle() -> Battle:
+static func _battle() -> BattleScene:
 	var area := _mode() as BossBattleArea
 	if area != null:
-		return null if area.bm == null else area.bm.battle
+		return null if area.bm == null else area.bm.battleScene
 	var lab := _labyrinth()
 	if lab == null or not lab.runSubGameMode or not (lab.labDrawable is BattleManager):
 		return null
-	return lab.labDrawable.battle
+	return lab.labDrawable.battleScene
 
 
 static func _ready_for_jump() -> DebugCommands.Result:
@@ -402,7 +402,7 @@ func _heal(args: PackedStringArray) -> DebugCommands.Result:
 				creature.getAttribute(Creature.MAX_HP)])
 	var battle := _battle()
 	if battle != null:
-		battle.update_ = true
+		battle.update_info = true
 	return DebugCommands.done(", ".join(lines))
 
 
@@ -428,24 +428,24 @@ func _kill(_args: PackedStringArray) -> DebugCommands.Result:
 	var battle := _battle()
 	if battle == null:
 		return DebugCommands.fail("Not in a battle")
-	var mode: int = battle.getMode()
-	if mode != BattleManager.IDLING and mode != BattleManager.BATTLING:
+	var mode: int = battle.mode
+	if mode != BattleScene.IDLING and mode != BattleScene.BATTLING:
 		return DebugCommands.fail("Not now: on a party member's turn or while the bars fill")
 	var killed := PackedStringArray()
 	for enemy in battle.enemies:
 		if enemy.isAlive():
 			enemy.damage(enemy.getAttribute(Creature.HP))
 			killed.append(enemy.getName())
-	battle.glEnemies.checkDead()
-	battle.glEnemies.check()
-	battle.killMonster()
-	if mode == BattleManager.BATTLING:
-		# Battle.finishRound without the attack.
-		battle.currentDeck.finish()
+	battle.enemy_row.checkDead()
+	battle.enemy_row.check()
+	battle.kill_monster()
+	if mode == BattleScene.BATTLING:
+		# The cards are played (Triangle) without the attack.
+		battle.current_deck.finish()
 		battle.legend.hide()
 		battle.hand.hide()
-		battle.glCharacters.setTarget(-1, false)
-	battle.checkIfEnemiesAreDead(mode == BattleManager.BATTLING)
+		battle.party_row.setTarget(-1, false)
+	battle.check_if_enemies_are_dead(mode == BattleScene.BATTLING)
 	return DebugCommands.done("Killed %s" % ", ".join(killed))
 
 
@@ -538,7 +538,7 @@ func _card_names() -> PackedStringArray:
 	return names
 
 
-## Battle.finishRound with the given cards instead of the weapon's: the
+## The cards played (Triangle) with the given cards instead of the weapon's: the
 ## same animation (BattleAnimation: the card effects, the damage, the waits)
 ## on the first living enemy, or on the attacker for support cards.
 ## "cast next" plays the next round of the game argument --casts=<round>/
@@ -548,7 +548,7 @@ func _cast(args: PackedStringArray) -> DebugCommands.Result:
 	var battle := _battle()
 	if battle == null:
 		return DebugCommands.fail("Not in a battle")
-	if battle.getMode() != BattleManager.BATTLING:
+	if battle.mode != BattleScene.BATTLING:
 		return DebugCommands.fail("Not now: on a party member's turn")
 	var specs := " ".join(args)
 	if specs == "next":
@@ -582,13 +582,13 @@ func _cast(args: PackedStringArray) -> DebugCommands.Result:
 	while not support and target < team.size() - 1 and not team[target].isAlive():
 		target += 1
 	battle.hand.setPos(support, target)
-	battle.currentDeck.finish()
-	battle.calcDamage(cards)
+	battle.current_deck.finish()
+	battle.calc_damage(cards)
 	battle.legend.hide()
 	battle.hand.hide()
-	battle.glCharacters.setTarget(-1, false)
-	battle.animate.init(cards, target, team, battle.monster, battle.attacker, battle.glCharacters)
-	battle.mode = BattleManager.ANIMATE
+	battle.party_row.setTarget(-1, false)
+	battle.animation.init(cards, target, team, battle.monster, battle.attacker, battle.party_row)
+	battle.mode = BattleScene.ANIMATE
 	var names := PackedStringArray()
 	for gl_card in cards:
 		names.append("%s %d" % [gl_card.getCard().getName(), gl_card.getCard().getLevel()])
@@ -604,20 +604,20 @@ func _skip(args: PackedStringArray) -> DebugCommands.Result:
 	return DebugCommands.fail("Neither in a battle nor in a cutscene")
 
 
-## Leaves the battle the way fleeing does (Battle.flee).
+## Leaves the battle the way fleeing does (R2 and L2 held: BattleScene._flee).
 func _skip_battle() -> DebugCommands.Result:
 	var battle := _battle()
 	if battle == null:
 		return DebugCommands.fail("Not in a battle")
 	if _mode() is BossBattleArea:
 		return DebugCommands.fail("This battle has no way back (kill wins it)")
-	var mode: int = battle.getMode()
-	if mode in [BattleManager.EXIT, BattleManager.EXIT_TO_NEXT, BattleManager.GAME_OVER]:
+	var mode: int = battle.mode
+	if mode in [BattleScene.EXIT, BattleScene.EXIT_TO_NEXT, BattleScene.GAME_OVER]:
 		return DebugCommands.fail("The battle is ending")
-	if mode == BattleManager.TALKING:
-		battle.manager.setDialog(null)
-	battle.hide()
-	battle.setMode(BattleManager.EXIT)
+	if mode == BattleScene.TALKING:
+		battle.close_dialog()
+	battle.hide_rows()
+	battle.mode = BattleScene.EXIT
 	return DebugCommands.done("Leaving the battle")
 
 

@@ -47,7 +47,7 @@ static func getAttackText():
 
 
 ## Step C of the battle, part 2: the texts added from now on rise in the
-## given battle's scene (Battle._init: each battle's own).
+## given battle's scene (BattleScene.setup: each battle's own).
 func run_in(scene: BattleScene) -> void:
 	_scene = weakref(scene)
 

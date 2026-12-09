@@ -204,7 +204,7 @@ static func checkPreferences2(target, attacker, text, sureHit, fullName, simpleN
 	if preference == 0:
 		retVal = IMMUNE
 	else:
-		if sureHit or not Battle.calcMiss(target, attacker, defenseBoost):
+		if sureHit or not Creature.calcMiss(target, attacker, defenseBoost):
 			retVal = HIT
 		else:
 			retVal = MISS

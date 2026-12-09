@@ -236,8 +236,10 @@ legacy 2D drawn after it is drawn over it (section 12).
   `GameMode._notification(NOTIFICATION_PREDELETE)` frees `scene_root`. A mode
   stays referenced as `Game.previous_mode` until the next mode
   switch, so its scene is freed one switch after the mode was left; at exit
-  `Main._exit_tree` frees the scenes not in the tree, `ExitCleanup` reaches
-  the modes through the `Game` node and `Game.release` drops them.
+  `Main._exit_tree` frees the modes' scenes (all out of the tree by then,
+  the shown one too), `ExitCleanup` reaches the modes through the `Game`
+  node, and what those scenes' nodes held (`ExitCleanup.held_by`), and
+  `Game.release` drops them.
 * **No strong references from a scene to its mode.** The mode holds its
   scene; if the scene (or anything under it, including signal connections
   with bound arguments and lambdas that capture the mode) held the mode, the
@@ -355,12 +357,18 @@ and those of `AttackBackground` and `EnemyCard` (`show_tex`), and part 5's (the 
 particles) `Graphics.place_centered_current_2d`, `Particle.show_particle`,
 `SphereParticle.show_particle` and the twins in `SphereParticleSystem.draw`, `ImageParticleSystem.draw` and
 `SlowParticleSystem.draw`, and the closing's `Character3D._show_red_screen`,
-and step C's `BattleScene.hold`, `set_deck` and `hold_text` with the parts
+and step C's `BattleScene.hold` and `hold_text` with the parts
 that make their nodes (`Hideable.startSlide`, `GLDeck.startSlides`,
 `BattleEnemy.startSlides`, `AttackText.run_in`, `AttackTextText.startLife`
-and `stopLife`), its part 6's `BattleScene.begin_draw`, `end_draw`,
+and `stopLife`), its part 6's `BattleLayers.begin_draw`, `end_draw`,
 `CameraShake.shake`, `offset` and the bridge's `Graphics.scene_slot`,
-`continue_scene_chunk`, `continue_3d_in`, `show_canvas`: section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
+`continue_scene_chunk`, `continue_3d_in`, `show_canvas`, its part 7's
+`BattleScene.setup`, `begin`, `update`, `init_draw`, `draw`,
+`draw_top_layer` (from `BattleManager`), `test_show_characters`,
+`test_hide_characters`, `exit_to_next`, `change_music`, `show_dialog`
+(`BattleEnemy`, `EnemyLogic`), `close_dialog`, `kill_monster`,
+`check_if_enemies_are_dead`, `calc_damage` (the console) and
+`ParticleSystemPacket.startNode` with `EffectPacket`'s signals: section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
 `Main.keys_reach_game` and `AutoPlay._send_action`: section 16; and the Game autoload's
 `Game.current_mode`, `previous_mode` (a villager's story sets it), `next_place`,
 `places.info_for`, `places.update_next_place_for`, `next_suspended_mode`, `delete_suspended`,
@@ -534,9 +542,12 @@ map loaders are gone with the `.map` files). Phase 2 found the same for the
 labyrinth (its graph, player and battle refer back to it: every floor
 visited stayed in memory, and its scene with it); `Labyrinth.finishOff`
 (not when it is only suspended for the menu) and the debug console's jump
-drop those references. Main frees, when the game quits, the scenes of
-modes that are not in the tree (suspended or previous), so the renderer
-reports no leaks.
+drop those references. A boss area had the same cycle with its battle
+(`BattleManager.starter`): the area, its battle and the battle's scene
+stayed after the battle, the scene an orphan node until the game quit
+(found in step C's part 7); `BossBattleArea.finishOff` and the console's
+jump drop it too. Main frees, when the game quits, the modes' scenes (all
+out of the tree by then), so the renderer reports no leaks.
 
 More reference cycles of the port (Java's garbage collector freed them;
 until November 2026 every run reported thousands of leaked objects at
@@ -554,8 +565,10 @@ page's floor list when it is left) and a menu is taken apart when its owner
 is freed (`MenuNode.releaseTree`: the pages, the stores, the title screen).
 When the game quits, `ExitCleanup.release` (from `Main._exit_tree`, after
 the scenes are freed) drops every reference between the script objects
-that the scripts' static variables and the nodes reach, so the rest is
-freed before the renderer shuts down. An exit-time leak report ("ObjectDB
+that the scripts' static variables, the nodes and the freed scenes' nodes
+reach (`held_by`, taken before each is freed: a battle's parts are its
+scene's since step C's part 7), so the rest is freed before the renderer
+shuts down. An exit-time leak report ("ObjectDB
 instances were leaked", "resources still in use", texture RIDs) therefore
 points at a cycle that the game dropped while it ran. The one known: a
 card that the debug console's `cast` makes keeps its precalculated hit
@@ -1396,7 +1409,7 @@ The nodes keep no reference to a mode or to the legacy objects.
   node) and before the mode's.
 * Tutorials: UI, where `Tutorial.drawTopLayer` was called: a labyrinth's top
   layer (after the dialog, a battle's top layer), a battle's
-  (`Battle.drawTopLayer`), a store's menus, the menu's tutorial page.
+  (`BattleScene.draw_top_layer`), a store's menus, the menu's tutorial page.
 * "Paused", "game pad lost": Transition, after the mode's fade; their dim is
   `Graphics.show_fade(0.5)` (a Fade node).
 * Minimap: `Labyrinth.draw` calls `MapRenderer.show_map` (since phase 4.4's
@@ -2252,7 +2265,7 @@ camera rig waits for decision 8's change of the order (plan 13).
 | An enemy's attack name (`Attack.draw`: two `drawWithShadow`, a black copy then the white line) | `ShadowText` ×2, on UI | `Attack._show_with_shadow` (`Graphics.place_with_shadow`) | `battle_attack_name` |
 | The deck's lines (`GLDeck.draw`, while cards are shown) | `MenuText`, on UI | `GLDeck._show_lines` (`Graphics.place_multi_string`, `place_multi_centered_text`) | `battle_deck_text` |
 | The legend's lines (`Legend.draw`, every frame) | `MenuText`, on UI | `Legend._show_lines` (`place_multi_string`) | `battle_legend_text` |
-| The attack texts (`AttackText.draw`, from `Battle.drawBattle` and, during ANIMATE, `Animation.draw`) | `AttackTexts` (`scenes/ui/AttackTexts.tscn`), on UI | `AttackText._show_texts` (`AttackTextText.place_text`, `AttackText.place_3d_text`) | `battle_attack_text` |
+| The attack texts (`AttackText.draw`, from `BattleScene.draw` and, during ANIMATE, `Animation.draw`) | `AttackTexts` (`scenes/ui/AttackTexts.tscn`), on UI | `AttackText._show_texts` (`AttackTextText.place_text`, `AttackText.place_3d_text`) | `battle_attack_text` |
 | The card effects that are not particles (`ParticleSystemPacket.draw` from `Animation.draw`, or from `BattleEnemy.draw` for an enemy's attack frame): Demolish's lit spheres (`SphereParticleSystem`, `SphereParticle.drawParticle`: `gluSphere`), Death's image (`ImageParticleSystem`), Slow's clock and hands (`SlowParticleSystem`) | `SphereView` per sphere (`scenes/battle/SphereView.gd`, its mesh built once: step C's part 6); `PanelQuad` per legacy batch for the image, the clock and each hand | `SphereParticle.show_particle` (`BattleLayers.show_sphere`), `Particle.show_particle` (`Graphics.place_centered_current_2d`, `BattleLayers.show_quad`) from the three systems' `draw` | `battle_effect_draw` |
 | The party's red screen (`Character3D.draw` while a critical hit hides a party member: a 1024 × 768 white image in red at .5 at z 0, behind the near plane) | `PanelQuad` | `Character3D._show_red_screen` (the closing; `Graphics.skip_image`, `place_quad`, `BattleLayers.show_quad`) | — |
 
@@ -2310,7 +2323,7 @@ haste, red with slow, at the alpha; white at the alpha after it: the info
 texture, the element and the boosts are drawn in it), the last texture
 coordinate, `progressBar.update` in the draw, and the info texture's rebuild
 in a creature's first draw (`mustUpdateText`; the rebuilds of
-`Battle.drawBattle` after a hit or the console's heal are not the panels'
+`BattleScene.draw` after a hit or the console's heal are not the panels'
 drawing and stay where they are). The info texture stays the legacy Image
 drawn by `GraphicHelp` (`GameTexture.updateImage` updates its ImageTexture in
 place). `Graphics.place_quad` is a GL_QUADS quad without the drawing (the
@@ -2332,7 +2345,7 @@ same state changes, the image's bind and last texture coordinate through
 `Graphics.skip_image`, the quad `drawImage` draws through `place_quad`,
 keyed `[id, &"red"]`); its case is `battle_crit`.
 
-**The deck and the hand** (part 3). `Battle.drawBattle` draws them with the
+**The deck and the hand** (part 3). `BattleScene.draw` draws them with the
 depth test off (`ignore_depth_test`, COTZ-011) after the panels, in every
 mode but TALKING: the deck of the party member with the turn
 (`currentDeck`; off the screen while hidden): the weapon (its slide; the
@@ -2350,7 +2363,7 @@ draws its picture and its level's balls (one to three quads of one texture),
 in colour, or gray when it fits no free slot (the balls stay in colour);
 while it turns or lies on the pile both sides: the front, then the back; a
 gray card its back first, then its gray front (as the original). The cards
-move and turn in `Battle`'s update (`updatePos`), not in the draw.
+move and turn in the battle's update (`updatePos`), not in the draw.
 
 The deck's batches are contiguous in every frame (5 to 28, of 12 to 43
 quads), after the enemy row's: on a floor in the scene chunk, while the
@@ -2416,7 +2429,7 @@ state of the drawing (the font size, the plain font, the text colour at
   `draw`'s 40), "Offense" for "Support" in support mode;
 * the attack texts: one `AttackTexts` node per `AttackText.draw` that draws a
   text (twice a frame during ANIMATE: `Animation.draw`'s, then
-  `Battle.drawBattle`'s, the same texts), each text at the screen point its
+  `BattleScene.draw`'s, the same texts), each text at the screen point its
   eye-space position projects to and at its projected pixel size (bold 16
   → 30, plain 30 → 56, bold 20 → 37, plain 40 → 74: not theme sizes, and
   the points are not whole pixels, so the node draws with `draw_string` as
@@ -2599,14 +2612,21 @@ nodes), and the minimap's `MinimapPart`s are the default. Nothing of a
 labyrinth's or a boss area's frame is emitted through the 3D bridge's
 geometry any more; the bridge orders the nodes (`Graphics.show_node`,
 `show_ui`: the chunks, the slots, the layers; since step C's part 6 the
-battle's scene orders the battle's, below). What stays legacy, for step C:
+battle's scene orders the battle's, below). What stayed legacy for step C
+(done since its part 7, 2026-12-07: the logic and its waits in
+`BattleScene`, below), and what stays legacy after it:
 
-* the state and the logic: `Battle`'s modes, `BattleManager`, `EnemyLogic`,
-  the cards and their packets, the hide timers (`TimeHideable`; nodes since
-  step C's part 4), the waits on
-  the effects (`isDestroyed`, `isReady`, `isDead`: reads of the nodes since
-  step C's part 5);
-* the input (`gameActions[…]` in `BattleManager.update`; phase 4.3's wrapper);
+* the state and the logic: `Battle`'s modes and update, `BattleManager`'s
+  buttons and the waits on the effects (`isDestroyed`, `isReady`, `isDead`)
+  are `BattleScene`'s and `EffectPacket`'s signals since step C's part 7.
+  Still legacy: the rules (`EnemyLogic`, `HitElement`, `Card.use`, the
+  bosses' scripts), the cards' turn (`BattleAnimation`), the parts' state
+  classes (the rows, the deck, the hand, the legend, the screens), the hide
+  timers' state (`TimeHideable`; their timers nodes since step C's part 4),
+  and `BattleManager` as a thin `GameMode` (the battle's music, its
+  starter's calls) as long as the modes are `GameMode`s;
+* the input (`gameActions[…]`, phase 4.3's wrapper: read by `BattleScene`
+  since step C's part 7, as `BattleManager.update` read it);
 * the timing: the slides (0.1 an update: the rows, the deck, the legend;
   nodes since step C's part 1, below), the cards' moves and turns
   (`updatePos`), the slots' flips (stepped in their
@@ -2635,16 +2655,16 @@ battle's scene orders the battle's, below). What stays legacy, for step C:
 
 Step C turns the battle's parts into nodes that own their state and move
 themselves, one part at a time (plan 9.4, "Step C of the battle": the facts,
-the target layout, the order of the parts and each part's results). The
-logic stays legacy (`Battle`'s modes and the order of its update,
-`BattleManager` and its input, `EnemyLogic`, `HitElement`, `Card.use`, the
-random draws, the music calls) and reads the nodes' state where it waits on
-a motion. The check is the battle log (below): the same events at the same
+the target layout, the order of the parts and each part's results); parts 1
+to 6 left the logic legacy, reading the nodes' state where it waits on a
+motion, and part 7 moved it into the battle's scene (below). The rules stay
+legacy (`EnemyLogic`, `HitElement`, `Card.use`, the random draws, the music
+calls). The check is the battle log (below): the same events at the same
 game times with the same random draws in every battle case, and parity at
 tolerance 0 where the decisions change no picture.
 
 **The battle's scene.** `BattleScene` (`scenes/battle/BattleScene.gd`, a
-`Node` its `BattleManager` makes; `Battle` is a legacy `class_name`) is in
+`Node` its `BattleManager` makes; since part 7 the battle itself) is in
 the tree exactly while the battle is updated: `Labyrinth.enterBattle` puts
 it under the floor's scene and `leaveBattle` frees it; a boss area shows it
 as its own scene (`BossBattleArea.create_scene`, under `World`: AutoPlay's
@@ -2672,8 +2692,8 @@ points are not the same: a motion started or turned before `Game.update` in
 the frame (the developer console, an AutoPlay `console` line: `cast`,
 `kill`, `skip battle`) moves a frame later than the legacy step did (a
 slide that was moving takes one more step its old way first), and a
-`Scheduler.waitUntil` on a node's state (`CharacterRow.testShowCharacters`)
-sees it a frame earlier (a row at rest either way: no picture changes). A step
+`Scheduler.waitUntil` on a node's state (`CharacterRow.testShowCharacters`;
+the scene's own check since part 7) sees it a frame earlier (a row at rest either way: no picture changes). A step
 the legacy battle takes after its logic (`updatePos`) or in its draw (the
 slots' flips, the attack name, the slice) has no such point in `_process`
 (the cards step between the battle's logic and its buttons, where Main's
@@ -2692,7 +2712,7 @@ to it and the parts read it through `getTrans`, `isShown` and `isMoving`;
 when it goes (`Slide.ended`), the part takes back its place, whether it is
 shown and whether it was still moving. The battle's scene runs the
 battle's own slides (`BattleScene.hold`) and the current deck's
-(`Battle.setCurrentDeck`, `BattleScene.set_deck`: only the current deck
+(`BattleScene._set_current_deck`: only the current deck
 moves, as before). The labyrinth's `Hideable`s (the minimap, the mission)
 still step in `update()`, 0.1 an update.
 
@@ -2703,7 +2723,7 @@ status, the shuffle's "Shuffle", the open wound's): it runs out at
 steps at 60 frames a second), and the text rises (1 − life) / 5 and fades
 with it. `AttackText.add` makes the text (its `J.random()` x drawn as
 before) and the text makes its node (`AttackTextText.startLife`), which
-the battle's scene runs (`BattleScene.hold_text`; `Battle._init` tells the
+the battle's scene runs (`BattleScene.hold_text`; `BattleScene.setup` tells the
 singleton its battle's scene, `AttackText.run_in`, held weakly: the
 singleton outlives every scene). The draw reads each text's life from its
 node (`getLife`). In the frame its life runs out the node emits `faded` and
@@ -2751,7 +2771,7 @@ no `==` test on a float.
   2.4 a second when the line is vertical) and its turn; at the end of a
   move it turns face up (`flip(FRONT)`, `ARRIVED`). `GLCard.startMove`;
   `setTarget`, `reset`, `setInSlot`, `getX` and `getYOffset` go to it. The
-  cards step where `Battle.update` calls `currentDeck.updatePos()`
+  cards step where the battle's update calls `current_deck.updatePos()`
   (`FlatObj.update`).
 * `NameSlide` (`NameSlide.gd`): the attack name from off the screen's left
   to the centre at 3,600 px a second, clamped; `Attack.startName`;
@@ -2801,23 +2821,23 @@ no `==` test on a float.
   ran (`age_of`, `stepped_of`, `take_elapsed`: `ParticleSystem.gpu_state`
   reads them for its view) and each system's ready time (`start_ready`,
   `is_ready_done`: an end on `J.currentTimeMillis()`, read where the system
-  asks, as `HideTimer`'s). `ParticleSystemPacket.update` makes it at the
-  packet's first update (`BattleEffects.run_packet`, from the packet's
-  `systems`, `delays` and `stepTime`) and calls `step()` where the legacy
-  packet stepped (option C: `BattleAnimation.update` in ANIMATE,
+  asks, as `HideTimer`'s). `ParticleSystemPacket.startNode` makes it when the
+  packet joins its list (`BattleEffects.run_packet`, from the packet's
+  `systems`, `delays` and `stepTime`; at its first update until part 7) and
+  `ParticleSystemPacket.update` calls `step()` where the legacy packet stepped (option C: `BattleAnimation.update` in ANIMATE,
   `BattleEnemy.update` first in every update): the frame's game time
   (`Main.current_frame_seconds()`), then, once one is due, a step of the
   original's 30 a second (`Values.originalFrameStep`), which the systems
   that started run with their legacy laws (`ParticleSystem.update`) and the
-  others count off their delays. The battle's logic reads `isDestroyed`,
-  `isReady` and `isDead` right after, as before (reads, not signals, until
-  the logic moves); `ParticleSystemPacket.draw` reads the delays from it. The
+  others count off their delays; then its waits' signals (part 7, below:
+  the reads of `isDestroyed`, `isReady` and `isDead` until then);
+  `ParticleSystemPacket.draw` reads the delays from it. The
   packet lets go of it when the packet leaves its list (`release`: dead, an
   attack frame's clear, a new animation's reset), else it goes with the
   battle's scene; the packet and its systems take back their state then
   (`ended`; `ParticleSystem.runOn`, `runEnded`).
 * `BattleEffects` (`BattleEffects.gd`, `process_priority` −2): a battle's
-  effects. `Battle._init` makes it for the battle's scene after the enemy's
+  effects. `BattleScene.setup` makes it for the battle's scene after the enemy's
   nodes (`run_in`); the legacy code that starts a timer finds it with
   `BattleEffects.running()` (held weakly). It is the parent of the
   `EffectPacket`s and owns the effects' timers, which were the `Scheduler`'s:
@@ -2829,7 +2849,7 @@ no `==` test on a float.
     its end: a card's next system (`BattleAnimation.nextSystem`: 400 ms
     after an offense card, 0 after the others) and an offense card's delayed
     sound (`BattleCard.playBattleSound`: its variant is a `J.randInt` draw,
-    so the delay is in the battle log's draws). `Battle.update` runs the due
+    so the delay is in the battle log's draws). `BattleScene.update` runs the due
     ones first (`run_due`), where the frame's `Scheduler.process` ran them
     before `Game.update`, on the same clock: nothing between the two draws
     from the generators they draw from or reads what they start (the next
@@ -2841,9 +2861,10 @@ no `==` test on a float.
 * `BattleLayers` (`BattleLayers.gd`, a child of the battle's scene): the
   battle's scene places and orders the nodes its drawing shows, instead of
   the 3D bridge's chunks and slots, in the same order (decision 8 keeps the
-  order of the battle's texts and 3D for step C). `BattleManager.initDraw`
-  and `draw` open the frame's drawing (`BattleScene.begin_draw`, once a
-  frame) and `draw` closes it (`end_draw`); in between the legacy twins hand
+  order of the battle's texts and 3D for step C). `BattleScene.init_draw`
+  and `draw` (`BattleManager.initDraw` and `draw` before part 7) open the
+  frame's drawing (`BattleLayers.begin_draw`, once a frame) and `draw`
+  closes it (`end_draw`); in between the legacy twins hand
   their nodes' state as before, through `BattleLayers.show_node` (the
   enemy's `EnemyView`, the effects' `EffectParticles3D`), `show_quad` (the
   `PanelQuad`s, with part 2's merge), `show_sphere` (Demolish's
@@ -2882,7 +2903,7 @@ no `==` test on a float.
   effects, above).
 * `CameraShake` (`CameraShake.gd`, `process_priority` −2): the floor
   camera's shake (`Camera.shakeit` before, a coroutine of 50 ms sleeps).
-  `Battle._init` makes it for the battle's scene (`run_in`, held weakly);
+  `BattleScene.setup` makes it for the battle's scene (`run_in`, held weakly);
   an attack frame (`BattleEnemy._attackFrame`) and an effect's end
   (`ParticleSystem.update`, `destroyCameraShake`) call
   `CameraShake.shake(ms)`, and `Camera.lookAt` reads `CameraShake.offset()`
@@ -2895,6 +2916,62 @@ no `==` test on a float.
   steps would have left it for the next shake); the legacy coroutine went
   on shaking the floor after its battle. The offset across the view was
   never set (deleted).
+
+**Part 7: the logic** (plan 9.4, "Results of step C's part 7").
+
+* `BattleScene` is the battle: the legacy `Battle`'s state and modes (the
+  constants keep their values: AutoPlay's `battlemode` and the battle log
+  print them), the idling list and the queue, the rounds, the enemy's turn
+  and hit, the open wound, the deaths, the spoils and the exits, and
+  `BattleManager.update`'s buttons. `BattleManager` makes it (`setup`: the
+  Java constructor's order; `begin`: `Battle.init`, Right and Left as keys)
+  and stays a thin `GameMode`: the battle's music, the dialog and the next
+  place for its starter, `exit`, `exitToNextPlace` and `gameOver` through
+  the starter, the battle log's start and end, the drawing's entry points.
+  The scene holds it weakly (the mode holds the scene, section 4).
+* Where it runs: the starter's update (`Labyrinth.update`,
+  `BossBattleArea.update`) calls `BattleManager.update` inside
+  `Game.update`, which calls `BattleScene.update(ms)` first; the scene has
+  no `_process` for its logic. Its update keeps `Battle.update`'s order,
+  then the buttons, then the battle log's mode event.
+* The buttons: phase 4.3's wrapper (`GameCore.gameActions[…]`), read as
+  `BattleManager.update` read them: in BATTLING the first pressed in its
+  order (Up and Down only used up), R2 and L2 held together flee; Cross in
+  the other modes; EXIT, EXIT_TO_NEXT and GAME_OVER leave through the
+  manager. Section 16 is unchanged.
+* What the battle's parts call: `BattleEnemy`'s attack frames
+  (`change_music`, `test_show_characters`, `test_hide_characters`,
+  `exit_to_next`), `EnemyLogic` (`show_dialog`, `change_music`), the
+  console (`mode`, `kill_monster`, `check_if_enemies_are_dead`,
+  `calc_damage`, `close_dialog`, `hide_rows`, `update_info`). Java's
+  `Battle.calcMiss` is `Creature.calcMiss`.
+* The battle's own waits ("Timers in a node", below), which were the
+  `Scheduler`'s: the open wound's two 1,000 ms sleeps (`_sleep`: counted in
+  the scene's `_process` at `process_priority` 1, after Main's frame, where
+  `processTimers` woke them: the texts the wound adds rise from the next
+  frame, as before, since a node added during a frame's processing is first
+  processed in the next); the 2,500 ms before a game over or a boss's last
+  words, the 800 ms before a dead boss's words and a game over's 500 ms
+  (`_after`: ends on `J.currentTimeMillis()`, run first in the update); the
+  party row's target while an enemy hits everyone (`test_show_characters`:
+  set once the row has stopped, checked first in the update; only the draw
+  reads it).
+* The effects' waits: `EffectPacket`'s signals `impact` (every system
+  destroyed), `ready_for_next` (every system ready) and `finished` (every
+  system dead), emitted at the end of `step()`, in the order the reads were,
+  each once. A wait is evaluated only while something is connected to it (a
+  system's first ready check starts its ready time; the enemy's packets
+  were never asked). `BattleAnimation._addSystem` connects all three
+  (`_impact`: the damage and the impact event; `nextSystem`; the packet
+  marked finished), `BattleEnemy._join` connects `finished`; the owner
+  releases a finished packet after its step, in its list's order (as the
+  legacy `isDead` loop: a node is not freed inside its own signal). The
+  packets' `isDestroyed`, `isReady`, `isDead`, `isAdded` and `add()` are
+  gone (the systems keep theirs).
+* The enemy's hit and the end of its attack stay reads in ENEMY_TURN
+  (`shouldHit`, `isHitting`): the enemy's motion sets them in its pass
+  before the update, and a signal there would act before the update's
+  earlier steps.
 
 **Timers in a node** (the pattern for the effects' waits). What the logic
 waits on keeps the legacy's milliseconds on the game clock (`--seed` runs
@@ -2916,7 +2993,7 @@ must give the same battle log):
   the update: keep the end on the same clock and read it where it is
   needed (in a seeded run the clock does not move between the two); an
   action is run first in the update that would see what it does
-  (`BattleEffects.run_due` at the start of `Battle.update`), in start order;
+  (`BattleEffects.run_due` at the start of `BattleScene.update`), in start order;
 * a `Scheduler.every` ticks before the update, from the frame after it is
   made: a node at −1 counts at the same point.
 
@@ -2932,14 +3009,15 @@ each packet and its systems take back their delays, step time and times
 (the legacy timers went on after the battle: a next system made its packet,
 logged its effect and played its card's sound, a coroutine went on drawing;
 no battle case leaves a battle with one pending), and so does the camera's
-shake (part 6). No timer or callback of these outlives the scene; none of
-them is in the `Scheduler` any more.
+shake (part 6), and the battle's own waits (part 7: a game over, a boss's
+words, the open wound). No timer or callback of these outlives the scene;
+nothing of the battle is in the `Scheduler` any more.
 
 **The battle log** (`--battle-log`, dev only, section 7; `main/BattleLog.gd`):
 one line per logic event on the game clock,
 `[battle] t=<ms> <event> <key>=<value>… rng=<j>/<s>/<v>/<p>/<r>`: the start
 (the place, boss, the party and the enemies with their life), each change of
-`Battle`'s mode, each button the battle acts on, each turn (who, a shuffle,
+the battle's mode (`BattleScene.mode`), each button the battle acts on, each turn (who, a shuffle,
 the cards shown, every life), the enemy's turn (its attack and target, or a
 boss's words) and hit, the cards played and their target, each effect's
 start and impact (landed or missed), every attack text (what, red or green,

@@ -8,6 +8,7 @@ extends RefCounted
 static var target: int = 0
 static var criticalHit: bool = false
 static var lastAttack = null
+## The battle of the last hit (its BattleScene: an effect's dialog and music).
 static var battle = null
 
 
@@ -100,7 +101,7 @@ static func attackTarget(enemy, characters, attackText, p_target, effects):
 	var defElem: int = targetChar.getElement()
 	damage = Card.addElementContribution(attElem, defElem, damage)
 
-	if Battle.calcMiss(targetChar, enemy, 0):
+	if Creature.calcMiss(targetChar, enemy, 0):
 		attackText.addCenter("Miss", pos[0], pos[1], false)
 	else:
 		var addition: String = ""
@@ -172,9 +173,9 @@ static func doit1(effects, enemy, text, p_target, pos):
 		elif name == "cardPref":
 			enemy.addCardPreferences(eae.getValues(), eae.getValuei())
 		elif name == "dialog":
-			battle.setDialog(eae.getDialog())
+			battle.show_dialog(eae.getDialog())
 		elif name == "music":
-			battle.changeMusic(eae.getValues())
+			battle.change_music(eae.getValues())
 		elif name.begins_with("Boost "):
 			name = name.replace("Boost ", "")
 			var boost: float = eae.getValuef()

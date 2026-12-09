@@ -3,7 +3,7 @@ extends Node
 ## The floor camera's shake during a battle (step C of the battle, part 6;
 ## docs/ARCHITECTURE.md section 15): an enemy's attack frame (BattleEnemy:
 ## the frame's time) and an effect's end (ParticleSystem's destroyCameraShake:
-## 1000 ms) shake it. Battle._init makes the node for its battle's scene
+## 1000 ms) shake it. BattleScene.setup makes the node for its battle's scene
 ## (run_in); shake finds it, and the floor's camera reads its offset
 ## (Camera.lookAt).
 ##

@@ -9,22 +9,35 @@ extends Node
 ## ran (its view's time, ParticleSystem.gpu_state). A system with a ready time
 ## (readModeDelayTime) is ready when it has passed.
 ##
-## Its legacy part (ParticleSystemPacket) makes it at its first update
-## (BattleEffects.run_packet) and calls step() where the legacy stepped
-## (BattleAnimation.update, BattleEnemy.update: option C of plan 9.4): the
-## battle's logic reads the waits right after the step (isDestroyed, isReady,
-## isDead: the particles' counts and the ready times), and the particles draw
-## from ParticleSystem.rand between the logic's own draws; the systems keep
-## their laws (ParticleSystem.update). The ready time was a Scheduler.after
-## (J.currentTimeMillis(), the integer game clock in a seeded run, run before
-## the update): its end is read where the system asks (is_ready_done), the
-## same answer on the same frames. The packet lets go of the node when it
-## leaves its list (dead, cleared: ParticleSystemPacket.release), else it goes
-## with the battle's scene; it hands the state back then (ended).
+## Its legacy part (ParticleSystemPacket) makes it when the packet joins its
+## list (startNode: BattleEffects.run_packet) and calls step() where the
+## legacy stepped (BattleAnimation.update, BattleEnemy.update: option C of
+## plan 9.4), and the particles draw from ParticleSystem.rand between the
+## logic's own draws; the systems keep their laws (ParticleSystem.update).
+## The battle's logic waits on its signals (step C's part 7: the legacy reads
+## isDestroyed, isReady and isDead right after the step), which step()
+## emits at its end, every step, in the order the reads were: impact (every
+## system destroyed), ready_for_next (every system ready), finished (every
+## system dead), each once. A wait is checked only while something waits on
+## it: the first ready check of a system with a ready time starts that time
+## (ParticleSystem.isReady), and the enemy's packets were never asked. The
+## ready time was a Scheduler.after (J.currentTimeMillis(), the integer game
+## clock in a seeded run, run before the update): its end is read where the
+## system asks (is_ready_done), the same answer on the same frames. The packet
+## lets go of the node when it leaves its list (dead, cleared:
+## ParticleSystemPacket.release), else it goes with the battle's scene; it
+## hands the state back then (ended).
 
 ## Emitted when the node goes, while it can still be read: the packet and its
 ## systems take back their state.
 signal ended
+## Every system of the packet has been destroyed: the effect hits (its damage,
+## its texts).
+signal impact
+## Every system of the packet is ready for the next card's.
+signal ready_for_next
+## Every system of the packet is dead: it can go.
+signal finished
 
 ## A system's time.
 class _SystemTime extends RefCounted:
@@ -43,6 +56,10 @@ var _systems: Array = []
 var _times: Dictionary = {}
 ## Milliseconds of game time not run in steps yet.
 var _step_time: float = 0.0
+## Whether impact, ready_for_next and finished were emitted.
+var _hit: bool = false
+var _ready: bool = false
+var _finished: bool = false
 
 
 func _init() -> void:
@@ -66,10 +83,17 @@ func setup(systems: Array, delays: Dictionary, step_time: float) -> void:
 		_times[system] = t
 
 
-## A step for the frame's game time (ParticleSystemPacket.update): the GPU
-## systems that started count it; then, once a step of the original's is due,
-## the systems that started run it, and the others count it off their delays.
+## A step for the frame's game time (ParticleSystemPacket.update), then the
+## waits' signals (impact, ready_for_next, finished).
 func step() -> void:
+	_advance()
+	_emit_waits()
+
+
+## The GPU systems that started count the frame's game time; then, once a
+## step of the original's is due, the systems that started run it, and the
+## others count it off their delays.
+func _advance() -> void:
 	var seconds: float = Main.current_frame_seconds()
 	for system in _systems:
 		var t: _SystemTime = _times[system]
@@ -89,6 +113,29 @@ func step() -> void:
 			system.update(step_seconds)
 		else:
 			t.delay = int(t.delay - step_seconds * 1000)
+
+
+## The waits after a step, as the legacy read them (ParticleSystemPacket's
+## isDestroyed, isReady and isDead): each system in order until one is not
+## (a system with a ready time starts it at its first ready check).
+func _emit_waits() -> void:
+	if not _hit and not impact.get_connections().is_empty() and _all_systems(&"isDestroyed"):
+		_hit = true
+		impact.emit()
+	if not _ready and not ready_for_next.get_connections().is_empty() and _all_systems(&"isReady"):
+		_ready = true
+		ready_for_next.emit()
+	if not _finished and not finished.get_connections().is_empty() and _all_systems(&"isDead"):
+		_finished = true
+		finished.emit()
+
+
+## Whether the check is true of every system, asked in order until one is not.
+func _all_systems(check: StringName) -> bool:
+	for system in _systems:
+		if not system.call(check):
+			return false
+	return true
 
 
 ## Milliseconds left before the system starts (drawn once 0 or less).

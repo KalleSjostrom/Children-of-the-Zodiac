@@ -8,8 +8,8 @@ extends Node
 ## of the 3D bridge's chunks and slots before (decision 8 keeps it for step C,
 ## plan 13).
 ##
-## A frame of the battle's drawing (begin_draw before BattleManager.initDraw
-## or draw, end_draw after draw) is a sequence of 3D nodes and texts. The 3D
+## A frame of the battle's drawing (begin_draw at BattleScene.init_draw or
+## draw, end_draw after draw) is a sequence of 3D nodes and texts. The 3D
 ## nodes between two texts share a layer: a 3D world seen by a camera at the
 ## origin with the original projection (gluPerspective(45, 4/3, 1, 75): fov
 ## 45, near 1, far 75, keep height), in which each node takes the next slot
