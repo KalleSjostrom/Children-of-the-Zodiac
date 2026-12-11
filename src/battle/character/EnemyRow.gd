@@ -30,8 +30,8 @@ func getRowPos():
 	return BattleValues.ENEMY_ROW_POSITION
 
 
-func translateCreature(g):
-	g.translate(0, BattleValues.DISTANCE_BETWEEN_ENEMIES, 0)
+func translateCreature(mv: Transform3D) -> Transform3D:
+	return BattleDrawState.moved(mv, 0, BattleValues.DISTANCE_BETWEEN_ENEMIES, 0)
 
 
 ## Removes the dead enemies from this row.
@@ -55,7 +55,7 @@ func checkDead():
 				SoundPlayer.playSound(Values.BattleSoundEffects + "Monster/" + sound + ".wav")
 
 
-func drawBack(g):
+func drawBack(st: BattleDrawState, mv: Transform3D):
 	var yBottom: float = -0.89
 	var yTop: float = 0.16
 	var xRight: float = 0.18
@@ -64,10 +64,9 @@ func drawBack(g):
 	var d: float = creatures3D.size() * dist
 	yBottom = yTop - d
 
-	# Bridge (phase 4.4's rollout, part 2): a PanelQuad in the gradient's
-	# batch slot (Graphics.place_gradient: the Java's drawGradient).
-	BattleLayers.show_quad([get_instance_id(), &"back"], g.place_gradient(
+	# A PanelQuad in the gradient's batch slot (the Java's drawGradient).
+	BattleLayers.show_quad([get_instance_id(), &"back"], st.gradient(mv,
 			Vector3f.ZERO, BACK_ALPHA_TOP, BACK_ALPHA_BOTTOM, xRight,
-			xLeft, yBottom, yTop, false, true))
+			xLeft, yBottom, yTop, false))
 
-	g.setColor(1)
+	st.set_grey(1)

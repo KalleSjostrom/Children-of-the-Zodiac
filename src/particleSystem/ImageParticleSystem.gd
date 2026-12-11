@@ -12,16 +12,16 @@ func _init(p_settings = null, p_enemy = null) -> void:
 func update(elapsedTime, body = null):
 	super.update(elapsedTime)
 
-func start(g):
+func start(st: BattleDrawState):
 	pass
 
-func end(g):
+func end(st: BattleDrawState):
 	pass
 
-## Bridge (phase 4.4's rollout, part 5, step B, docs/ARCHITECTURE.md section
-## 15): the image's quad is a PanelQuad in the slot of its batch
-## (Particle.show_particle); the coroutine still starts in the first draw.
-func draw(g, t = null, pPos = null):
+## The image's quad is a PanelQuad in the slot of its batch
+## (Particle.show_particle, from the identity); the coroutine still starts in
+## the first draw.
+func draw(st, t = null, pPos = null):
 	if not hasInited:
 		loadGLTextures()
 		hasInited = true
@@ -31,8 +31,8 @@ func draw(g, t = null, pPos = null):
 			p.setLife(0.0001)
 		_animate()
 
-	bindTexture(g, currentImage)
-	particles[0].show_particle(g, [get_instance_id(), &"image"])
+	bindTexture(st, currentImage)
+	particles[0].show_particle(st, Transform3D.IDENTITY, [get_instance_id(), &"image"])
 
 ## Java: the anonymous Thread of draw (runs as a coroutine, not awaited). Its
 ## sleeps are the battle's effects' timers (BattleEffects.sleep; step C of the

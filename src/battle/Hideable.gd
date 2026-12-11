@@ -88,6 +88,12 @@ func translate(g: Graphics) -> void:
 	g.translate(getXtrans(), getYtrans(), zDepth)
 
 
+## The transform translate gives (a battle's part: the identity moved to
+## this object's current position).
+func placed() -> Transform3D:
+	return BattleDrawState.at(getXtrans(), getYtrans(), zDepth)
+
+
 ## The labyrinth's parts: a step of the slide (a battle's part moves itself).
 func update() -> void:
 	assert(slide == null, "Hideable: a battle slide moves itself")

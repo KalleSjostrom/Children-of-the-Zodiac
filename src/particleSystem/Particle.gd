@@ -77,25 +77,23 @@ func getFade():
 ## quad leaves (drawCenteredCurrent2D's last corner), for a system the GPU
 ## draws (EffectParticles3D) or that draws nothing (--hide-particles,
 ## Main.hide_particles).
-func place_particle(g):
+func place_particle(st: BattleDrawState):
 	if color != null:
-		g.setColor(color.x, color.y, color.z, life * lifeMultiplier)
+		st.color = Color(color.x, color.y, color.z, life * lifeMultiplier)
 	else:
-		g.setColor(rgb[0], rgb[1], rgb[2], life * lifeMultiplier)
-	g.glTexCoord2f(0, 0)
+		st.color = Color(rgb[0], rgb[1], rgb[2], life * lifeMultiplier)
+	st.uv = Vector2(0, 0)
 
-## Bridge (phase 4.4's rollout, part 5, step B, docs/ARCHITECTURE.md section
-## 15): drawParticle in its own beginQuads/end block (the image and slow
-## systems' draw) without the drawing: the same colour, and the quad
-## (Graphics.place_centered_current_2d) shown by the PanelQuad of key in the
-## slot of its batch (BattleLayers.show_quad).
-func show_particle(g, key: Array) -> void:
+## drawParticle in its own beginQuads/end block (the image and slow systems'
+## draw) at mv: the colour, and the quad (BattleDrawState.centered_quad)
+## shown by the PanelQuad of key in the slot of its batch.
+func show_particle(st: BattleDrawState, mv: Transform3D, key: Array) -> void:
 	var pos = getPosition()
 	if color != null:
-		g.setColor(color.x, color.y, color.z, life * lifeMultiplier)
+		st.color = Color(color.x, color.y, color.z, life * lifeMultiplier)
 	else:
-		g.setColor(rgb[0], rgb[1], rgb[2], life * lifeMultiplier)
-	BattleLayers.show_quad(key, g.place_centered_current_2d(pos, size))
+		st.color = Color(rgb[0], rgb[1], rgb[2], life * lifeMultiplier)
+	BattleLayers.show_quad(key, st.centered_quad(mv, pos, size))
 
 func setLifeMultiplier(lm):
 	lifeMultiplier = lm

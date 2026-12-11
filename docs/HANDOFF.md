@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-12-07, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, parts 3 and 4, every other motion but the effects', part 5, the effects, part 6, the placement and the camera, and part 7, the logic's move: step C of the battle is done)
+# Handoff: state of the Godot port (2026-12-09, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, parts 3 and 4, every other motion but the effects', part 5, the effects, part 6, the placement and the camera, and part 7, the logic's move: step C of the battle is done; phase 5's first part, the battle's drawing without the bridge)
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -534,6 +534,42 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
   Only `c42after` is kept in `tools/parity/out`.
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
+
+**Modernization: phase 5's battle part, the battle's drawing: done**
+(2026-12-09; plan 9.4, "The facts (phase 5's battle part)", "Results of
+phase 5's battle part"; plan 10, "The facts", "The division"; conventions in
+`docs/ARCHITECTURE.md` section 15, "Phase 5's battle part";
+`docs/phase5_prompt.md`):
+- Decided (in the prompt): the battle first, the rest of phase 5 divided by
+  its facts (plan 10: six parts, each a prompt); the starter's drawing after
+  the battle (the weather's front pass, the minimap) through the battle's
+  scene; the info panels' texture (`GraphicHelp` into an Image) kept.
+- The battle draws without `g`: its twins take a `BattleDrawState` (the
+  state from part to part, the transforms as values) and set their nodes;
+  `BattleLayers` places the canvas, the top layer (`show_top`: the result
+  and spoils screens, the flash, the legend's icons, the tutorial) and the
+  starter's 3D after the battle (`show_after`); `LegacyMaterials` holds the
+  render state's materials. Deleted: the bridge's battle entry points
+  (`scene_slot`, `continue_scene_chunk`, `continue_3d_in`, `show_canvas`,
+  `OuterChunk`), eleven more `Graphics` helpers, `Utils3D.place_3d*`.
+- Found: adding a node makes Godot reset its siblings' draw order at the
+  end of the frame's processing; the battle's canvases set their order again
+  in `frame_pre_draw` (plan 12).
+- Parity (tolerance 0; 446 cases; the baseline `p5bblog` on 0bf5c9e2
+  equals `c7after`): the final run (`p5after`, every case with
+  `--battle-log`) has every one of the 11,656 shots identical to `c7after`,
+  the same 2,621 battle-log events at the same game times with the same
+  draws, the script, error and exit leak lines the same in every case (3,
+  2,421 and 16) and the same whole logs. `tools/check.sh`: 523 scripts, 0
+  failed. Kept in `tools/parity/out`: `p5after` (and `a2alog`, `c42after`).
+- Normal runs (`out/_work/p5_normal.sh`, `--verbose`): P5A, P5B, P5Ac,
+  P5Bc: exit 0, no script error, no node leaked; the B runs' error and exit
+  leaks as part 7's (the console-cast cards'); P5Ac had none (the cast
+  `Demolish`'s cycle is freed at exit when the battle still reaches it:
+  the unseeded run's course).
+- Prepared: phase 5's dungeon part (`docs/phase5_dungeons_prompt.md`), with
+  three decisions to confirm (the minimap, the battle's boundary, the
+  floor's 2D).
 
 **Modernization: step C of the battle, part 7: done** (2026-12-07; plan 9.4,
 "The facts (part 7, the logic's move)", "Results of step C's part 7";
@@ -1313,10 +1349,12 @@ decision 5 decided in plan section 13):
    as nodes (2026-12-05), part 5, the effects' steps and timers as
    nodes (2026-12-05), part 6, the placement and the camera
    (2026-12-06), and part 7, the logic's move (2026-12-07): step C of the
-   battle is done. Next (plan 9.4, "Prepared after part 7"): phase 5
-   (`docs/phase5_prompt.md`), once its three decisions are confirmed (the
-   order of phase 5, the starter's drawing after the battle, the info
-   texture). The other modes' step C is open. The audio tickets of
+   battle is done. Phase 5 (decided 2026-12-09: six parts, plan 10, "The
+   division"): part 1, the battle's drawing without `g`, is done
+   (2026-12-09). Next part 2, the dungeons' 3D
+   (`docs/phase5_dungeons_prompt.md`), once its three decisions are
+   confirmed (the minimap, the battle's boundary, the floor's 2D). The
+   other modes' step C is open. The audio tickets of
    `TODO.md` and the saves' quirks
    (`tickets/triage.md` S1 to S7, COTZ-045) at any time (checked with the
    audio log and the round trip). Record goldens

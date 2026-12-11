@@ -165,13 +165,6 @@ var _depth_mask := true
 var _cull_mode := GL_BACK
 var _bound: GameTexture = null
 var _attrib_stack: Array = []
-## Bridge (COTZ-011): while true, 3D drawing ignores the depth test and is
-## drawn over everything drawn before it, in submission order (every 3D batch
-## is in the transparent pass, sorted by submission). The battle interface
-## uses it: it is 3D geometry at z = -2, the plane of the walls of the
-## player's labyrinth node.
-var ignore_depth_test := false
-
 var _fog := {"mode": GL_EXP, "density": 1.0, "start": 0.0, "end": 1.0, "color": Color(0, 0, 0, 0)}
 var _lights: Array = []
 var _mat := {"ambient": Color(0.2, 0.2, 0.2, 1), "diffuse": Color(0.8, 0.8, 0.8, 1),
@@ -665,7 +658,7 @@ func setTextColorAndApply(a, alpha: float = 1.0) -> void:
 	_textAlpha = alpha
 
 
-func setFontSize(size: int, bold = null) -> void:
+static func setFontSize(size: int, bold = null) -> void:
 	if size > 0:
 		if size >= 20 and size <= 50 and size % 2 == 0:
 			_fontSize = size
@@ -756,23 +749,6 @@ func fadeOldSchoolColor(r: float, g: float, b: float, a: float) -> void:
 func fadeOldSchoolColorWhite(r: float, g: float, b: float, a: float) -> void:
 	glColor4f(r, g, b, a)
 	drawImage(whiteFadeImage, 0, 0, 8)
-	glColor4f(1, 1, 1, 1)
-
-
-## Bridge (phase 4.4 step B, docs/ARCHITECTURE.md section 15):
-## fadeOldSchoolColorWhite without the drawing: the same state changes (the
-## colour, the white fade image's bind, the colour set back to white), and
-## the frame's next Fade node on layer shows its quad: the white image tinted
-## by the colour, i.e. the colour (an enemy's red flash: UI, under the
-## battle's result screens and the legend's icons).
-func show_fade_colour_white(r: float, g: float, b: float, a: float, layer: int) -> void:
-	glColor4f(r, g, b, a)
-	var tint := _cur_color
-	var mat := canvas_material()
-	if skip_image(whiteFadeImage) != null:
-		var fade = show_ui(FADE_VIEW, layer)
-		if fade != null:
-			fade.show_colour(tint, mat)
 	glColor4f(1, 1, 1, 1)
 
 
@@ -905,26 +881,6 @@ func drawCenteredCurrent2D(pos, width: float, height = null) -> void:
 	glVertex3f(pos.x - hw, pos.y + hh, pos.z)
 
 
-## Bridge (phase 4.4's rollout, part 5, step B, docs/ARCHITECTURE.md section
-## 15): drawCenteredCurrent2D's quad (inside a beginQuads/end block) without
-## the drawing, as place_quad gives it (the last corner's texture coordinate,
-## (0, 0), stays current), for a node that draws it in its batch's slot (an
-## image or slow system's particle: Particle.show_particle).
-func place_centered_current_2d(pos, width: float, height = null) -> Dictionary:
-	var hw: float
-	var hh: float
-	if height == null:
-		hw = width
-		hh = width
-	else:
-		hw = width * 0.5
-		hh = float(height) * 0.5
-	return place_quad(
-			PackedVector3Array([Vector3(pos.x - hw, pos.y - hh, pos.z), Vector3(pos.x + hw, pos.y - hh, pos.z),
-				Vector3(pos.x + hw, pos.y + hh, pos.z), Vector3(pos.x - hw, pos.y + hh, pos.z)]),
-			PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]))
-
-
 func rotate(angle: float, x: float, y: float, z: float) -> void:
 	glRotatef(angle, x, y, z)
 
@@ -959,7 +915,7 @@ func setAlphaFunc(f: float) -> void:
 ## every fragment passes.
 func alpha_threshold() -> float:
 	var fn := _effAlphaFunc()
-	if GLBackend._alpha_passes_all(fn, _alpha_ref):
+	if LegacyMaterials.alpha_passes_all(fn, _alpha_ref):
 		return -1.0
 	match fn:
 		GL_GREATER:
@@ -1515,7 +1471,7 @@ func render_state_3d() -> Dictionary:
 		"use_tex": tex != null,
 		"additive": _blend_dst == GL_ONE,
 		"opaque": not _caps.get(GL_BLEND, true),
-		"depth_test": _caps.get(GL_DEPTH_TEST, false) and not ignore_depth_test,
+		"depth_test": _caps.get(GL_DEPTH_TEST, false),
 		"depth_write": _depth_mask,
 		"cull": cull,
 		"lit": _caps.get(GL_LIGHTING, false),
@@ -1535,84 +1491,46 @@ func current_tex_coord() -> Vector2:
 	return _cur_uv
 
 
-## Bridge (phase 4.4's rollout, step B, docs/ARCHITECTURE.md section 15): the
-## material the next 3D primitive would be drawn with (GLBackend.material_3d
-## of render_state_3d: its batch's material), for a node that draws it in its
-## place (EnemyView); null without a backend.
-func material_3d() -> Material:
-	if backend == null:
-		return null
-	return _material3D()
+## Bridge (phase 5's battle part, docs/ARCHITECTURE.md section 15): the GL
+## state a scene's own drawing takes over from the legacy drawing before it
+## (a battle's: BattleDrawState.from), and hands back after it
+## (state_from_scene): the modelview and the projection, the colours, the
+## texture coordinate and normal, the bound texture, the caps, blending, the
+## alpha test, the depth write, the cull mode and startText's state.
+func state_for_scene() -> Dictionary:
+	return {"view": _mv, "proj_3d": _proj3d, "color": _cur_color, "grey": color, "uv": _cur_uv,
+		"normal": _cur_normal, "texture": _bound, "texture_on": _caps.get(GL_TEXTURE_2D, true),
+		"blend": _caps.get(GL_BLEND, true), "blend_dst": _blend_dst,
+		"alpha_test": _caps.get(GL_ALPHA_TEST, false), "alpha_func": _alpha_func,
+		"alpha_ref": _alpha_ref, "depth_test": _caps.get(GL_DEPTH_TEST, false),
+		"depth_write": _depth_mask, "cull_face": _caps.get(GL_CULL_FACE, false),
+		"cull_mode": _cull_mode, "lit": _caps.get(GL_LIGHTING, false), "fog": _caps.get(GL_FOG, false),
+		"text_started": textStarted, "text_alpha": _textAlpha, "fade_color": _fadeColor}
 
 
-## Bridge (phase 4.4's rollout): points in eye space as the next 3D
-## primitive's vertices are put there (_emitTriangles: through the modelview).
-func eye_points(points: PackedVector3Array) -> PackedVector3Array:
-	var ev := PackedVector3Array()
-	ev.resize(points.size())
-	for i in points.size():
-		ev[i] = _mv * points[i]
-	return ev
-
-
-## Bridge (phase 4.4's rollout): the current normal in eye space, as the next
-## vertex takes it (_emitTriangles).
-func eye_normal() -> Vector3:
-	return _mv.basis * _cur_normal
-
-
-## Bridge (phase 4.4's rollout, part 2, step B, docs/ARCHITECTURE.md section
-## 15): a GL_QUADS quad of four points (glBegin, a glTexCoord2f and a
-## glVertex3f per point, glEnd) without the drawing, for a node that draws it
-## in its batch's slot (PanelQuad): the last point's texture coordinate (and
-## colour, when colours are given) stays current, as after the drawing.
-## Returns the quad as its batch would hold it: {"mat": the material of the
-## render state (material_3d), "v": the corners in eye space (eye_points),
-## "uv": their texture coordinates, "c": their colours (the current colour
-## where none are given), "n": their normals in eye space (eye_normal)}.
-func place_quad(points: PackedVector3Array, uvs: PackedVector2Array,
-		colors := PackedColorArray()) -> Dictionary:
-	if colors.is_empty():
-		colors.resize(points.size())
-		colors.fill(_cur_color)
-	else:
-		_cur_color = colors[colors.size() - 1]
-	_cur_uv = uvs[uvs.size() - 1]
-	var normals := PackedVector3Array()
-	normals.resize(points.size())
-	normals.fill(eye_normal())
-	return {"mat": material_3d(), "v": eye_points(points), "uv": uvs, "c": colors,
-		"n": normals}
-
-
-## Bridge (phase 4.4's rollout, part 2, step B): drawGradient (with
-## beginQuadsFlag: its own quad) without the drawing: the same state changes
-## (the matrix push, identity and translation with popPush, the texture off
-## and on, the top and bottom colours, the colour set back to white and the
-## pop with popPush) and the quad as place_quad gives it: untextured, the top
-## corners in the top colour, the bottom ones in the bottom colour.
-func place_gradient(c, topAlpha: float, bottomAlpha: float, xRight: float,
-		xLeft: float, yBottom: float, yTop: float, popPush: bool, beginQuadsFlag: bool) -> Dictionary:
-	assert(beginQuadsFlag, "Graphics.place_gradient: a gradient inside another primitive cannot be placed")
-	if popPush:
-		push()
-		loadIdentity()
-		translate(0, 0, BattleValues.STANDARD_Z_DEPTH)
-	setTextureEnabled(false)
-	setColor(c, topAlpha)
-	var top := _cur_color
-	setColor(c, bottomAlpha)
-	var bottom := _cur_color
-	var quad := place_quad(
-			PackedVector3Array([Vector3(xRight, yTop, 0), Vector3(xLeft, yTop, 0),
-				Vector3(xLeft, yBottom, 0), Vector3(xRight, yBottom, 0)]),
-			PackedVector2Array([_cur_uv, _cur_uv, _cur_uv, _cur_uv]),
-			PackedColorArray([top, top, bottom, bottom]))
-	setTextureEnabled(true)
-	if popPush:
-		setColor(1, 1, 1)
-		pop()
-	return quad
+## Bridge (phase 5's battle part): the state a scene's own drawing leaves
+## (state_for_scene's keys but the modelview and the projection), for the
+## legacy drawing after it.
+func state_from_scene(st: Dictionary) -> void:
+	_cur_color = st.color
+	color = st.grey
+	_cur_uv = st.uv
+	_cur_normal = st.normal
+	_bound = st.texture
+	_caps[GL_TEXTURE_2D] = st.texture_on
+	_caps[GL_BLEND] = st.blend
+	_blend_dst = st.blend_dst
+	_caps[GL_ALPHA_TEST] = st.alpha_test
+	_alpha_func = st.alpha_func
+	_alpha_ref = st.alpha_ref
+	_caps[GL_DEPTH_TEST] = st.depth_test
+	_depth_mask = st.depth_write
+	_caps[GL_CULL_FACE] = st.cull_face
+	_cull_mode = st.cull_mode
+	_caps[GL_LIGHTING] = st.lit
+	_caps[GL_FOG] = st.fog
+	textStarted = st.text_started
+	_textAlpha = st.text_alpha
 
 
 ## Bridge (phase 2 step B): this frame's legacy 3D drawing goes into node, a
@@ -1674,38 +1592,6 @@ func show_node(key: Variant, make: Callable) -> GeometryInstance3D:
 	if backend == null or not _proj3d:
 		return null
 	return backend.show_node(key, make)
-
-
-## Bridge (step C of the battle, part 6, docs/ARCHITECTURE.md section 15): the
-## sorting offset a battle's first 3D node takes in the current mode's 3D scene
-## when the next 3D would go there (GLBackend.scene_slot); NAN when it would
-## go into a SubViewport, or without a backend.
-func scene_slot() -> float:
-	if backend == null:
-		return NAN
-	return backend.scene_slot()
-
-
-## Bridge (part 6): the 3D after a battle's drawing that ended in the scene
-## goes on there, from next_offset (GLBackend.continue_scene_chunk).
-func continue_scene_chunk(next_offset: float) -> void:
-	if backend != null:
-		backend.continue_scene_chunk(next_offset)
-
-
-## Bridge (part 6): the 3D after a battle's drawing that ended in a layer of
-## its own (the SubViewport parent) goes on there, from next_offset
-## (GLBackend.continue_3d_in).
-func continue_3d_in(parent: Node, next_offset: float) -> void:
-	if backend != null:
-		backend.continue_3d_in(parent, next_offset)
-
-
-## Bridge (part 6): a battle's canvas takes the next slot of the frame's 2D
-## order on the layer (GLBackend.show_canvas).
-func show_canvas(node: CanvasItem, layer: int) -> void:
-	if backend != null:
-		backend.show_canvas(node, layer)
 
 
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): the node of new
@@ -1852,45 +1738,6 @@ func place_with_shadow(c = null) -> Array[Color]:
 	var shadow := text_color(1.0)
 	setColor(color)
 	setTextColor(c)
-	var line := text_color(1.0)
-	setColor(color)
-	return [shadow, line]
-
-
-## Bridge (phase 4.4's rollout, part 4, step B, docs/ARCHITECTURE.md section
-## 15): drawMultiString(string, x, y) without the drawing: appends the line
-## to lines as a MenuText entry ([text, position (the baseline's start), font
-## size, colour, bold, alignment]: the text colour at startText's alpha, the
-## size and the font set now); nothing for a null or empty string (the legacy
-## drawing draws nothing then).
-func place_multi_string(lines: Array, string, x: int, y: int) -> void:
-	if string == null or str(string) == "":
-		return
-	lines.append([str(string), Vector2i(x, y), _fontSize, text_color(_textAlpha), font_bold(),
-			HORIZONTAL_ALIGNMENT_LEFT])
-
-
-## Bridge (phase 4.4's rollout, part 4): drawMultiCenteredText(string, y[, x])
-## without the drawing: place_multi_string at the start calcAlignCenter gives
-## (half of the line's advance width at the size set now, rounded half up).
-func place_multi_centered_text(lines: Array, string: String, y: int, x = null) -> void:
-	if x == null:
-		x = Values.ORIGINAL_RESOLUTION[Values.X] / 2
-	place_multi_string(lines, string, calcAlignCenter(string, x), y)
-
-
-## Bridge (phase 4.4 step B, docs/ARCHITECTURE.md section 15):
-## drawValueWithShadow without the drawing: the same text colours (the value
-## in c when it is above 0, else in white) and drawString's setColor(color)
-## after each line. Returns [the shadow's colour, the value's].
-func place_value_with_shadow(value: int, c: Color) -> Array[Color]:
-	setTextColor(JColor.black)
-	var shadow := text_color(1.0)
-	setColor(color)
-	if value > 0:
-		setTextColor(c)
-	else:
-		setTextColor(JColor.white)
 	var line := text_color(1.0)
 	setColor(color)
 	return [shadow, line]

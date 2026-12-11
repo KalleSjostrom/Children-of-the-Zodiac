@@ -423,51 +423,48 @@ func kill():
 	for p in particles:
 		p.kill()
 
-## Java: draw(Graphics g). Bridge (the battle effects phase): the GPU system
-## (show_gpu) instead of the particles' quads; the same GL state changes (the
-## blending, the binds, each particle's colour and texture coordinate:
+## Java: draw(Graphics g), in a battle (BattleDrawState st; the effects are
+## drawn from the identity): the GPU system (show_gpu) instead of the
+## particles' quads, with the state the drawing set (the blending, the
+## textures, each particle's colour and texture coordinate:
 ## Particle.place_particle).
-func draw(g, t = null, pPos = null):
+func draw(st, t = null, pPos = null):
 	if not hasInited:
 		loadGLTextures()
 		hasInited = true
 
 	if blendMode != BLEND_MODE_NO_BLEND:
-		g.beginBlend(true)
-		g.setBlendFunc(Graphics.GL_ONE if additiveColoring else Graphics.GL_ONE_MINUS_SRC_ALPHA)
+		st.begin_blend(true)
+		st.set_additive(additiveColoring)
 
-	var gl = g.getGL()
-	tex[textures[0]].bind(gl)
-	show_gpu(g)
+	bindTexture(st, 0)
+	show_gpu(st)
 
 	var piece: int = particles.size() / textures.size()
 	for i in range(textures.size()):
-		tex[textures[i]].bind(gl)
-		g.beginQuads()
+		bindTexture(st, i)
 		for j in range(i * piece, (i + 1) * piece):
-			# No quads: the same GL state (as far as the GPU path's smaller
-			# pool gives it).
-			particles[j].place_particle(g)
-		g.end()
+			# No quads: the same state (as far as the GPU path's smaller pool
+			# gives it).
+			particles[j].place_particle(st)
 	if blendMode != BLEND_MODE_NO_BLEND:
-		g.endBlend()
+		st.end_blend()
 
 
-## Bridge (the battle effects phase): where draw draws the particles, the
-## GPU system takes their place: its node where the battle's drawing is
-## (BattleLayers.show_node, step C's part 6) gets the state; not with
-## --hide-particles.
-func show_gpu(g) -> void:
+## Where draw drew the particles, the GPU system takes their place: its node
+## where the battle's drawing is (BattleLayers.show_node, step C's part 6)
+## gets the state; not with --hide-particles.
+func show_gpu(st: BattleDrawState) -> void:
 	if Main.hide_particles:
 		return
 	var node := BattleLayers.show_node(get_instance_id(), EffectParticles3D.make) as EffectParticles3D
 	if node != null:
-		node.show_state(gpu_state(g))
+		node.show_state(gpu_state(st))
 
 
-## Bridge: the state EffectParticles3D.show_state takes (see there), in Godot
-## types; the settings the first time (gpu_settings).
-func gpu_state(g) -> Dictionary:
+## The state EffectParticles3D.show_state takes (see there), in Godot types;
+## the settings the first time (gpu_settings).
+func gpu_state(st: BattleDrawState) -> Dictionary:
 	var age: float = effect.age_of(self) if effect != null else gpu_age
 	var stepped: float = effect.stepped_of(self) if effect != null else gpu_stepped
 	var ahead: float = clampf(age - stepped, 0.0, 0.1)
@@ -487,7 +484,7 @@ func gpu_state(g) -> Dictionary:
 		"destroy_events": gpu_destroys, "plain_events": gpu_plains, "kill_events": gpu_kills,
 		"flare_pull": emitter is FlareEmitter and emitter.time_ > emitter.limit_,
 		"path_time": emitter.getTimeCounter() if emitter is InterpolatingEmitter else age,
-		"render": g.render_state_3d(), "textures": textures_2d}
+		"render": st.render_state(), "textures": textures_2d}
 	if not gpu_shown:
 		gpu_shown = true
 		state.merge(gpu_settings())
@@ -629,18 +626,19 @@ func _gpu_points() -> Dictionary:
 static func _vec(v) -> Vector3:
 	return Vector3(v.x, v.y, v.z) if v != null else Vector3.ZERO
 
-func start(g):
+func start(st: BattleDrawState):
 	pass
 
-func end(g):
+func end(st: BattleDrawState):
 	pass
 
 ## Gets the color of the system (float[]).
 func getColor():
 	return ParticleValues.getColor(color)
 
-func bindTexture(g, i):
-	tex[textures[i]].bind(g.getGL())
+## The system's i-th texture bound (BattleDrawState st).
+func bindTexture(st: BattleDrawState, i):
+	st.texture = tex[textures[i]]
 
 static func getRandomVector(scalar):
 	return Vector3f.new(

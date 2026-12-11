@@ -42,7 +42,7 @@ var tempSource = null
 var enemy = null
 var slice_: bool = false
 var useCritImage: bool = false
-## Bridge (phase 4.4's rollout): the enemy's node (_show_view).
+## The enemy's node (_show_view).
 const ENEMY_VIEW := preload("res://scenes/battle/EnemyView.tscn")
 var xsSpeed: float = 0.0
 var life: float = 0.0
@@ -78,15 +78,15 @@ static func setColorStatic(c):
 
 
 ## Loads a texture for each animation frame of the enemy.
-func initDraw(g: Graphics):
+func initDraw(st: BattleDrawState):
 	for i in images.size():
 		loadTexture(images[i], i)
 	setSize(0, info.get_(EnemyInfo.SCALE))
 	origWidth = width
 	origHeight = height
 	createCoords()
-	attack_.initDraw(g)
-	card.initDraw(g)
+	attack_.initDraw(st)
+	card.initDraw(st)
 
 
 ## Java: update(float elapsedTime) in milliseconds. The slides of the attack
@@ -173,53 +173,59 @@ func slice():
 		motion.slice()
 
 
-## The red flash while a critical hit hides the enemy. Bridge (phase 4.4 step
-## B, docs/ARCHITECTURE.md section 15): a Fade node on the UI layer
-## (Graphics.show_fade_colour_white: the same state changes as the Java's
-## fadeOldSchoolColorWhite(.8, 0, 0, .5)).
-func drawTopLayer(g: Graphics):
+## The red flash while a critical hit hides the enemy (the Java's
+## fadeOldSchoolColorWhite(.8, 0, 0, .5)): a Fade node of the battle's top
+## layer (BattleLayers.show_top) in that colour, the white image bound; the
+## colour white after it.
+func drawTopLayer(st: BattleDrawState):
 	if useCritImage and not isVisible():
-		g.show_fade_colour_white(0.8, 0, 0, 0.5, Graphics.UI_LAYER)
+		st.color = Color(0.8, 0, 0, 0.5)
+		var tint := st.color
+		var mat := st.canvas_material()
+		if st.skip_image(Graphics.whiteFadeImage) != null:
+			var fade = BattleLayers.show_top(Graphics.FADE_VIEW)
+			if fade != null:
+				fade.show_colour(tint, mat)
+		st.color = Color(1, 1, 1, 1)
 
 
 ## Draws the enemy, its particle systems, the attack name and the card.
-## Bridge (phase 4.4's rollout, step B, docs/ARCHITECTURE.md section 15): the
-## enemy's frame or slice is an EnemyView node in the layer and slot of its
-## batch (_show_frame, _show_slice: the same state changes). Step C,
-## part 4: the offsets, the height, the colour and the slice are its node's
-## (EnemyMotion), and the slice's step stays here (stepSlice).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
+## The enemy's frame or slice is an EnemyView node in the layer and slot of
+## its batch (_show_frame, _show_slice). Step C, part 4: the offsets, the
+## height, the colour and the slice are its node's (EnemyMotion), and the
+## slice's step stays here (stepSlice). The attack name and the card are
+## drawn with the alpha test GREATER .1, which stays GREATER 0 after them.
+func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
 	assert(motion != null, "BattleEnemy: a battle's enemy moves on its node")
 	if motion == null:
 		return
 	if not killed:
-		g.loadIdentity()
-		g.translate(motion.shake_x, motion.shake_y + motion.rise_y, info.get_(EnemyInfo.DEPTH))
-		g.setColor3(motion.colour)
+		var mv := BattleDrawState.at(motion.shake_x, motion.shake_y + motion.rise_y,
+				info.get_(EnemyInfo.DEPTH))
+		var c: Array = motion.colour
+		st.color = Color(c[0], c[1], c[2], 1.0)
 		if isVisible():
 			if motion.isSlicing():
 				motion.stepSlice()
-				_show_slice(g, currentList, 0)
+				_show_slice(st, mv, currentList, 0)
 			else:
-				_show_frame(g, currentList, 0)
+				_show_frame(st, mv, currentList, 0)
 
-		g.loadIdentity()
 		for psp in particleSystem.duplicate():
-			psp.draw(g)
-		g.setColor(1)
-		g.setAlphaTestEnabled(true)
-		g.setAlphaFunc(0.1)
-		attack_.draw(g)
-		g.setAlphaFunc(0)
-		card.draw(g)
-	g.setColor(1)
+			psp.draw(st)
+		st.set_grey(1)
+		st.alpha_test = true
+		st.set_alpha_greater(0.1)
+		attack_.draw(st)
+		st.set_alpha_greater(0)
+		card.draw(st)
+	st.set_grey(1)
 
 
-## Bridge (phase 4.4's rollout, step B): Object2D.drawTex(g, texIndex,
-## coordIndex) without the drawing (Utils3D.draw3D's quad): the texture's bind and the
-## last texture coordinate; the quad, in eye space, to the EnemyView in the
-## enemy's slot.
-func _show_frame(g, texIndex: int, coordIndex: int) -> void:
+## Object2D.drawTex(g, texIndex, coordIndex) (draw3D's quad) at mv: the
+## texture bound and the last texture coordinate; the quad, in eye space, to
+## the EnemyView in the enemy's slot.
+func _show_frame(st: BattleDrawState, mv: Transform3D, texIndex: int, coordIndex: int) -> void:
 	if texture[texIndex] == null:
 		return
 	var tex: GameTexture = texture[texIndex].getTexture()
@@ -228,22 +234,21 @@ func _show_frame(g, texIndex: int, coordIndex: int) -> void:
 	var x: Array = cl[0]
 	var y: Array = cl[1]
 	var z: Array = cl[2]
-	tex.bind(g)
+	st.texture = tex
 	var corners := PackedVector3Array([Vector3(x[0], y[0], z[0]), Vector3(x[1], y[0], z[0]),
 		Vector3(x[1], y[1], z[1]), Vector3(x[0], y[1], z[1])])
 	var uvs := PackedVector2Array([Vector2(tc.left(), tc.bottom()), Vector2(tc.right(), tc.bottom()),
 		Vector2(tc.right(), tc.top()), Vector2(tc.left(), tc.top())])
-	g.glTexCoord2f(tc.left(), tc.top())
-	_show_view(g, g.eye_points(corners), uvs)
+	st.uv = Vector2(tc.left(), tc.top())
+	_show_view(st, mv, _eye(mv, corners), uvs)
 
 
-## Bridge (phase 4.4's rollout, step B): the Java drawSlice without the
-## drawing (removed: closing phase 4.4, plan 9.4): the
-## per-draw values (test1, test2; the slide xs and the alpha life are the
-## node's, stepped before: EnemyMotion.stepSlice), the colour at alpha life,
-## the binds, the matrix push and pop and the last texture coordinate; the two
-## quads, in eye space, to the EnemyView in the enemy's slot.
-func _show_slice(g, texIndex: int, coordIndex: int) -> void:
+## The Java drawSlice at mv: the per-draw values (test1, test2; the slide xs
+## and the alpha life are the node's, stepped before: EnemyMotion.stepSlice),
+## the colour at alpha life, the texture bound and the last texture
+## coordinate; the two quads, in eye space, to the EnemyView in the enemy's
+## slot.
+func _show_slice(st: BattleDrawState, mv: Transform3D, texIndex: int, coordIndex: int) -> void:
 	if self.texture[texIndex] == null:
 		return
 	var tex: GameTexture = self.texture[texIndex].getTexture()
@@ -266,30 +271,38 @@ func _show_slice(g, texIndex: int, coordIndex: int) -> void:
 
 	var testy1: float = y[0] + (y[1] - y[0]) * test1c
 	var testy2: float = y[0] + (y[1] - y[0]) * test2c
-	g.setColor4(motion.colour, motion.slice_life)
-	g.push()
-	tex.bind(g)
-	var corners: PackedVector3Array = g.eye_points(PackedVector3Array([
+	var c: Array = motion.colour
+	st.color = Color(c[0], c[1], c[2], motion.slice_life)
+	st.texture = tex
+	var corners: PackedVector3Array = _eye(mv, PackedVector3Array([
 		Vector3(x[0] + sx, testy1 + ys, z[0]), Vector3(x[1] + sx, testy2 + ys, z[0]),
 		Vector3(x[1] + sx, y[1] + ys, z[1]), Vector3(x[0] + sx, y[1] + ys, z[1])]))
-	g.pop()
-	tex.bind(g)
-	corners.append_array(g.eye_points(PackedVector3Array([
+	corners.append_array(_eye(mv, PackedVector3Array([
 		Vector3(x[0], y[0], z[0]), Vector3(x[1], y[0], z[0]),
 		Vector3(x[1], testy2, z[1]), Vector3(x[0], testy1, z[1])])))
 	var uvs := PackedVector2Array([Vector2(0, test1), Vector2(1, test2), Vector2(1, 0), Vector2(0, 0),
 		Vector2(0, 1), Vector2(1, 1), Vector2(1, test2), Vector2(0, test1)])
-	g.glTexCoord2f(0, test1)
-	_show_view(g, corners, uvs)
+	st.uv = Vector2(0, test1)
+	_show_view(st, mv, corners, uvs)
 
 
 ## The EnemyView where the battle's drawing is, in the slot of the enemy's
-## batch (BattleLayers.show_node), with the quads (eye space) in the current
-## colour, normal and render state.
-func _show_view(g, corners: PackedVector3Array, uvs: PackedVector2Array) -> void:
+## batch (BattleLayers.show_node), with the quads (eye space) in the state's
+## colour, normal (under mv) and material.
+func _show_view(st: BattleDrawState, mv: Transform3D, corners: PackedVector3Array,
+		uvs: PackedVector2Array) -> void:
 	var view: EnemyView = BattleLayers.show_node(get_instance_id(), func() -> GeometryInstance3D: return ENEMY_VIEW.instantiate()) as EnemyView
 	if view != null:
-		view.show_quads(g.material_3d(), corners, uvs, g.getCurrentColor(), g.eye_normal())
+		view.show_quads(st.material(), corners, uvs, st.color, mv.basis * st.normal)
+
+
+## Points under mv in eye space.
+static func _eye(mv: Transform3D, points: PackedVector3Array) -> PackedVector3Array:
+	var ev := PackedVector3Array()
+	ev.resize(points.size())
+	for i in points.size():
+		ev[i] = mv * points[i]
+	return ev
 
 
 func setScale():

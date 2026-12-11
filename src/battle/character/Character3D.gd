@@ -34,47 +34,44 @@ func setImage(type, elem = null):
 
 
 ## Initiates the graphics of the character's deck if needed.
-func initCreature(g):
+func initCreature(st: BattleDrawState):
 	var deck = character.get2DDeck()
 	if deck.getNeedUpdate():
-		deck.initDraw(g)
+		deck.initDraw(st)
 		deck.setNeedUpdate(false)
 
 
 ## Draws the character if it is not hidden (see setHideTimer()), else after a
-## critical hit the red screen (_show_red_screen).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
+## critical hit the red screen (_show_red_screen), after which the row's
+## later members are drawn from the identity.
+func draw_at(st: BattleDrawState, mv: Transform3D) -> Transform3D:
 	if isVisible():
-		g.push()
+		var m := mv
 		if creature.hasTurn():
-			g.translate(-0.03, -0.02, 0)
-			g.scale(SCALE)
-		super.draw(g)
-		g.pop()
+			m = BattleDrawState.scaled(BattleDrawState.moved(m, -0.03, -0.02, 0), SCALE)
+		super.draw_at(st, m)
 	else:
 		if criticalHit:
-			_show_red_screen(g)
+			_show_red_screen(st)
+			return Transform3D.IDENTITY
+	return mv
 
 
-## Bridge (phase 4.4's closing, step B, docs/ARCHITECTURE.md section 15): the
-## red screen (Java: loadIdentity, setImageColor(.7, 0, 0, .5), drawImage(imW,
-## 0, 0)) without the drawing: the same state changes (the identity, which
-## puts the row's later members at z 0 too, the colour, the white image's bind
-## and the texture coordinate its quad leaves: Graphics.skip_image) and the
-## quad drawImage draws (GameTexture.drawPart's corners, glVertex2i at z 0
-## under the 3D projection: behind the near plane, so it never shows) as
-## Graphics.place_quad gives it, shown by the PanelQuad in its batch's slot
-## (BattleLayers.show_quad).
-func _show_red_screen(g) -> void:
-	g.loadIdentity()
-	g.setImageColor(0.7, 0, 0, 0.5)
-	var t: GameTexture = g.skip_image(_getImW())
+## The red screen (Java: loadIdentity, setImageColor(.7, 0, 0, .5),
+## drawImage(imW, 0, 0)): the colour, the white image bound and the texture
+## coordinate its quad leaves (BattleDrawState.skip_image), and the quad
+## drawImage draws (GameTexture.drawPart's corners, glVertex2i at z 0 under
+## the 3D projection: behind the near plane, so it never shows) at the
+## identity, shown by the PanelQuad in its batch's slot.
+func _show_red_screen(st: BattleDrawState) -> void:
+	st.color = Color(0.7, 0, 0, 0.5)
+	var t: GameTexture = st.skip_image(_getImW())
 	if t == null:
 		return
 	var tc = t.getImageTexCoords()
 	var w: int = t.getWidth()
 	var h: int = t.getHeight()
-	BattleLayers.show_quad([get_instance_id(), &"red"], g.place_quad(
+	BattleLayers.show_quad([get_instance_id(), &"red"], st.quad(Transform3D.IDENTITY,
 			PackedVector3Array([Vector3(0, h, 0), Vector3(w, h, 0), Vector3(w, 0, 0), Vector3(0, 0, 0)]),
 			PackedVector2Array([Vector2(tc.left(), tc.bottom()), Vector2(tc.right(), tc.bottom()),
 				Vector2(tc.right(), tc.top()), Vector2(tc.left(), tc.top())])))
@@ -96,9 +93,9 @@ func drawInfo(g):
 	GraphicHelp.drawStringWithBlackFrame(g, life, 5, 139, 30, c, 3, Values.BOLD)
 
 
-## Bridge (phase 4.4's rollout, part 2): the Java drawImage (the portrait,
-## drawTex) without the drawing; its quad to the PanelQuad in its slot.
-func _show_image(g) -> void:
+## The Java drawImage (the portrait, drawTex) at mv: its quad to the
+## PanelQuad in its slot.
+func _show_image(st: BattleDrawState, mv: Transform3D) -> void:
 	if texture[0] != null:
 		BattleLayers.show_quad([get_instance_id(), &"image"],
-				Utils3D.place_3d(g, texture[0].getTexture(), coordList[0]))
+				st.tex_quad(mv, texture[0].getTexture(), coordList[0]))

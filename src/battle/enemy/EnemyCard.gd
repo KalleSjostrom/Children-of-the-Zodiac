@@ -11,7 +11,7 @@ func _init() -> void:
 	instantHide()
 
 
-func initDraw(g: Graphics):
+func initDraw(st: BattleDrawState):
 	setPos(BattleValues.ENEMY_POSITION)
 	var att: String = Values.Cards + "monsterattack.png"
 	var mneutral: String = Values.Cards + "monsterneutral.png"
@@ -31,11 +31,10 @@ func initDraw(g: Graphics):
 	setSize(0, BattleValues.CARD_SCALE * 1.5)
 
 	createCoords(1)
-	# Three stray quads at the modelview of the moment, as the original.
-	# Bridge (phase 4.4's rollout, part 4): PanelQuads in their batches' slots
-	# (Object2D.show_tex).
+	# Three stray quads at the modelview of the moment (the starter's), as
+	# the original: PanelQuads in their batches' slots (Object2D.show_tex).
 	for i in 3:
-		show_tex(g, [get_instance_id(), &"init", i], i, 0, true)
+		show_tex(st, st.view, [get_instance_id(), &"init", i], i, 0, true)
 
 
 ## Java: createCoords(int size).
@@ -48,12 +47,10 @@ func createCoords(saveW = null, saveH = null, handW = null, handH = null):
 
 
 ## Draws the card of the enemy's attack at its slide (every frame: off the
-## screen while it is hidden). Bridge (phase 4.4's rollout, part 4, step B,
-## docs/ARCHITECTURE.md section 15): a PanelQuad in its batch's slot
+## screen while it is hidden): a PanelQuad in its batch's slot
 ## (Object2D.show_tex).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
-	super.translate(g)
-	show_tex(g, [get_instance_id(), &"card"], currentList, 0, true)
+func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
+	show_tex(st, placed(), [get_instance_id(), &"card"], currentList, 0, true)
 
 
 func setImage(type, elem = null):

@@ -40,17 +40,18 @@ func add(i = null, system = null, delay = null):
 		systems.insert(int(i), system)
 		delays[system] = int(delay)
 
-func draw(g):
+## Draws the systems (in a battle, from the identity: BattleDrawState st).
+func draw(st: BattleDrawState):
 	# TODO (original): called when systems.size() == 0...
 	if systems.size() > 0: # Shouldn't be needed.
 		if useStartStop:
-			systems[0].start(g)
+			systems[0].start(st)
 		for ps in systems:
 			var delay: int = node.delay_of(ps) if node != null else delays[ps]
 			if delay <= 0:
-				ps.draw(g)
+				ps.draw(st)
 		if useStartStop:
-			systems[systems.size() - 1].end(g)
+			systems[systems.size() - 1].end(st)
 
 ## elaspsedTime in seconds (delays are in ms). The particles fade per update
 ## but move per second, so the port steps the systems as the original's real

@@ -104,12 +104,29 @@ func gameOver():
 
 ## Initiates the drawing of the battle (its scene's first frame).
 func initDraw(g):
-	battleScene.init_draw(g)
+	var st := BattleDrawState.from(g.state_for_scene())
+	battleScene.init_draw(st, starter is Labyrinth)
+	g.state_from_scene(st.to_dict())
 
 
-## Draws the battle: its scene places and orders what the drawing shows.
+## Draws the battle: its scene places and orders what its parts show, from
+## the GL state the starter's drawing left, and hands back what it leaves
+## (phase 5's battle part: the starter is still a twin).
 func draw(g, alpha = null):
-	battleScene.draw(g)
+	var st := BattleDrawState.from(g.state_for_scene())
+	battleScene.draw(st, starter is Labyrinth)
+	g.state_from_scene(st.to_dict())
+
+
+## Decision 2: the starter's 3D after the battle (the weather's front pass,
+## the minimap) in the battle's last layer (BattleScene.after_slot,
+## show_after).
+func after_slot() -> float:
+	return battleScene.after_slot()
+
+
+func show_after(key: Variant, make: Callable) -> GeometryInstance3D:
+	return battleScene.show_after(key, make)
 
 
 ## Java overloads switchMusic(music) [fadeSpeed 500] and switchMusic(music, fadeSpeed):
@@ -132,7 +149,9 @@ func setDialog(dialog):
 
 
 func drawTopLayer(g):
-	battleScene.draw_top_layer(g)
+	var st := BattleDrawState.from(g.state_for_scene())
+	battleScene.draw_top_layer(st)
+	g.state_from_scene(st.to_dict())
 
 
 func dontFadeBattleMusic():

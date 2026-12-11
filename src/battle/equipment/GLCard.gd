@@ -33,7 +33,7 @@ func _init() -> void:
 
 
 ## Initializes the graphic of the card, like textures and coordinates.
-func initDraw(g: Graphics):
+func initDraw(st):
 	loadTexture(card.getImage(0), 0) # Base image
 	loadTexture(BattleValues.CARD_BACK, 1)
 	loadTexture(card.getGrayImage(0), 2) # Base gray image
@@ -76,62 +76,59 @@ func initDraw(g: Graphics):
 	copyCoords(6, 2, Z)
 
 
-## Bridge (phase 4.4's rollout, part 3, step B, docs/ARCHITECTURE.md section
-## 15): the Java makeCardDrawList without the drawing: the binds and a PanelQuad per
-## batch (the picture; the level's balls, one batch of one to three quads of
-## one texture: BattleLayers.show_quad joins them).
-func _show_card_draw_list(g, base, ball) -> void:
+## The Java makeCardDrawList at mv: a PanelQuad per batch (the picture; the
+## level's balls, one batch of one to three quads of one texture:
+## BattleLayers.show_quad joins them).
+func _show_card_draw_list(st: BattleDrawState, mv: Transform3D, base, ball) -> void:
 	var id := get_instance_id()
+	var pic: GameTexture = texture[base].getTexture()
+	var b: GameTexture = texture[ball].getTexture()
 	match card.getLevel():
 		1:
-			BattleLayers.show_quad([id, &"picture"], Utils3D.place_3d(g, texture[base].getTexture(), coordList[0]))
-			BattleLayers.show_quad([id, &"ball", 0], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[2]))
+			BattleLayers.show_quad([id, &"picture"], st.tex_quad(mv, pic, coordList[0]))
+			BattleLayers.show_quad([id, &"ball", 0], st.tex_quad(mv, b, coordList[2]))
 		2:
-			BattleLayers.show_quad([id, &"picture"], Utils3D.place_3d(g, texture[base].getTexture(), coordList[0]))
-			BattleLayers.show_quad([id, &"ball", 0], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[3]))
-			BattleLayers.show_quad([id, &"ball", 1], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[4]))
+			BattleLayers.show_quad([id, &"picture"], st.tex_quad(mv, pic, coordList[0]))
+			BattleLayers.show_quad([id, &"ball", 0], st.tex_quad(mv, b, coordList[3]))
+			BattleLayers.show_quad([id, &"ball", 1], st.tex_quad(mv, b, coordList[4]))
 		3:
-			BattleLayers.show_quad([id, &"picture"], Utils3D.place_3d(g, texture[base].getTexture(), coordList[0]))
-			BattleLayers.show_quad([id, &"ball", 0], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[2]))
-			BattleLayers.show_quad([id, &"ball", 1], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[5]))
-			BattleLayers.show_quad([id, &"ball", 2], Utils3D.place_3d(g, texture[ball].getTexture(), coordList[6]))
+			BattleLayers.show_quad([id, &"picture"], st.tex_quad(mv, pic, coordList[0]))
+			BattleLayers.show_quad([id, &"ball", 0], st.tex_quad(mv, b, coordList[2]))
+			BattleLayers.show_quad([id, &"ball", 1], st.tex_quad(mv, b, coordList[5]))
+			BattleLayers.show_quad([id, &"ball", 2], st.tex_quad(mv, b, coordList[6]))
 
 
 ## Java overloads: draw(Graphics g) (empty) and draw(Graphics g, float y).
 ## Draws the card at the given y location on the battle plane
-## (0, 0, -2 after the identity matrix has been loaded).
-## Bridge (phase 4.4's rollout, part 3): the sides are PanelQuads in their
-## batches' slots (_show_card).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
+## (0, 0, -2 after the identity matrix has been loaded), turned about y: the
+## sides are PanelQuads in their batches' slots (_show_card).
+func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 	if alpha == null:
 		return
 	var y: float = alpha
-	g.loadIdentity()
-	g.translate(getX(), y + getYOffset(), BattleValues.STANDARD_Z_DEPTH)
-	g.rotate(getRotation(), 0, 1, 0)
-	_show_card(g)
+	_show_card(st, BattleDrawState.turned(BattleDrawState.at(getX(), y + getYOffset(),
+			BattleValues.STANDARD_Z_DEPTH), getRotation(), 0, 1, 0))
 
 
-## Bridge (phase 4.4's rollout, part 3, step B): the card's sides (the Java's
-## makeCardDrawList calls and the back's drawTex) without the drawing, in the
-## drawing's order: both sides while it turns or lies on the
-## pile (the front then the back; a gray card the back then its gray front,
-## as the original), else the front, in colour or gray.
-func _show_card(g) -> void:
+## The card's sides (the Java's makeCardDrawList calls and the back's
+## drawTex) at mv, in the drawing's order: both sides while it turns or lies
+## on the pile (the front then the back; a gray card the back then its gray
+## front, as the original), else the front, in colour or gray.
+func _show_card(st: BattleDrawState, mv: Transform3D) -> void:
 	if is_same(currentSide, BOTH_SIDES):
 		for i in currentSide.size():
 			var side: int = currentSide[i] + (0 if enabled else 1)
 			if side == 0:
-				_show_card_draw_list(g, 0, 3)
+				_show_card_draw_list(st, mv, 0, 3)
 			elif side == 1:
-				show_tex(g, [get_instance_id(), &"back"], 1, 1, false)
+				show_tex(st, mv, [get_instance_id(), &"back"], 1, 1, false)
 			elif side == 2:
-				_show_card_draw_list(g, 2, 4)
+				_show_card_draw_list(st, mv, 2, 4)
 	else:
 		if enabled:
-			_show_card_draw_list(g, 0, 3)
+			_show_card_draw_list(st, mv, 0, 3)
 		else:
-			_show_card_draw_list(g, 2, 4)
+			_show_card_draw_list(st, mv, 2, 4)
 
 
 ## A new node for the battle's scene to run (BattleScene._set_current_deck), which

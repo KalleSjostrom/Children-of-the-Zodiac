@@ -193,13 +193,17 @@ func show_weather(g, scene, front):
 	scene.show_weather(&"front" if front else &"back", q)
 
 
-## Bridge (the dungeon particles phase): the front pass over a battle or
-## riddle on the GPU path. The legacy pass draws into the frame's 3D chunk,
-## after the battle's batches and before the minimap; the scene's pass takes
-## that place among the chunk's batches (Graphics.reserve_scene_slot), not
-## with --hide-particles (which draws nothing there).
+## The front pass over a battle or riddle on the GPU path. The legacy pass
+## drew after the battle's batches and before the minimap; the scene's pass
+## takes that place: over a battle the next slot of the battle's last layer
+## when that is the floor's world (BattleManager.after_slot: decision 2 of
+## phase 5's battle part), over a riddle among the frame's 3D chunk's
+## batches (Graphics.reserve_scene_slot); not with --hide-particles (which
+## draws nothing there).
 func show_weather_over(g, scene):
-	var slot: float = NAN if Main.hide_particles else g.reserve_scene_slot()
+	var slot: float = NAN
+	if not Main.hide_particles:
+		slot = labDrawable.after_slot() if labDrawable is BattleManager else g.reserve_scene_slot()
 	var q: Dictionary = weatherSystem.place_particles(g, player, true)
 	scene.show_weather(&"front", q, slot)
 
@@ -497,8 +501,11 @@ func draw(g, alpha = null):
 	g.getGL().glDepthMask(false)
 	g.getGL().glDisable(Graphics.GL_DEPTH_TEST)
 	# The minimap's batches are MinimapPart nodes (MapRenderer.show_map: the
-	# default since phase 4.4's closing, docs/MODERNIZATION_PLAN.md 8.4).
-	mapRenderer.show_map(g, player.get_(), player.getDirection(), currentNode.getAddress(), lastAddress)
+	# default since phase 4.4's closing, docs/MODERNIZATION_PLAN.md 8.4); over
+	# a battle in the battle's last layer (BattleManager.show_after).
+	var battle = labDrawable if runSubGameMode and labDrawable is BattleManager else null
+	mapRenderer.show_map(g, player.get_(), player.getDirection(), currentNode.getAddress(), lastAddress,
+			battle)
 
 	g.loadIdentity()
 	GameEventListener.set2DNow(g)

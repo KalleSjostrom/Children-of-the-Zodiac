@@ -23,9 +23,10 @@ func setInfo():
 	info[1] = stat[Bestiary.Stats.HP]
 
 
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
+func draw_at(st: BattleDrawState, mv: Transform3D) -> Transform3D:
 	if isVisible():
-		super.draw(g)
+		super.draw_at(st, mv)
+	return mv
 
 
 ## Draws the name and life of the enemy on the info image.
@@ -50,5 +51,5 @@ func drawInfo(g):
 
 
 ## Not used for enemies.
-func initCreature(g):
+func initCreature(st: BattleDrawState):
 	pass

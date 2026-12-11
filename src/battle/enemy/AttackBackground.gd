@@ -14,14 +14,14 @@ func _init() -> void:
 
 
 ## Loads the texture and draws it once (a stray quad at the modelview of the
-## moment, as the original). Bridge (phase 4.4's rollout, part 4): a PanelQuad
-## in its batch's slot (Object2D.show_tex).
-func initDraw(g: Graphics):
+## moment, the starter's, as the original): a PanelQuad in its batch's slot
+## (Object2D.show_tex).
+func initDraw(st: BattleDrawState):
 	var tex: String = Values.BattleImages + "attackBack.png"
 	loadTexture(tex, 0)
 	setSize(0, BattleValues.CARD_SCALE)
 	createCoords(1)
-	show_tex(g, [get_instance_id(), &"init"], 0, 0, true)
+	show_tex(st, st.view, [get_instance_id(), &"init"], 0, 0, true)
 
 
 ## Java: createCoords(int size).
@@ -34,8 +34,6 @@ func createCoords(saveW = null, saveH = null, handW = null, handH = null):
 
 
 ## Draws the background at its slide (every frame: off the screen while it is
-## hidden). Bridge (phase 4.4's rollout, part 4, step B, docs/ARCHITECTURE.md
-## section 15): a PanelQuad in its batch's slot (Object2D.show_tex).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
-	super.translate(g)
-	show_tex(g, [get_instance_id(), &"back"], 0, 0, true)
+## hidden): a PanelQuad in its batch's slot (Object2D.show_tex).
+func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
+	show_tex(st, placed(), [get_instance_id(), &"back"], 0, 0, true)

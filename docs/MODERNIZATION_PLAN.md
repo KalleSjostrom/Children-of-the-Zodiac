@@ -7922,6 +7922,118 @@ starter's drawing after the battle (proposed: kept in the battle's last
 layer through the scene) and the info panels' texture (proposed: kept).
 The other modes' step C (decision 3) is open.
 
+**The facts (phase 5's battle part; 2026-12-09, `docs/phase5_prompt.md`).**
+From the code and a probe (every GL state change of the 45 battle cases'
+battle frames, `out/_p5probe0`):
+
+* **What the twins' `g` calls fed.** 211 `g.` calls in the battle's folders
+  (`src/battle` 158, `src/particleSystem` 41, `scenes/battle` 12); the
+  cards draw nothing in a battle (`AbstractCard.place_at` is the menu's and
+  the stores', the result screen's cards). The modelview (`loadIdentity`,
+  `translate`, `rotate`, the zoom, `push`, `pop`) put a quad's corners and
+  normal into eye space (`eye_points`, `eye_normal`) and placed the spheres
+  and the texts; the colour (`setColor`, `glColor4f`, `setImageColor`) was
+  the vertices' and the texts' (drawString's `setColor(color)` after each);
+  a bind was the material's texture and left the last corner's texture
+  coordinate; the alpha test (the enemy's `GREATER .1` and `0`, the
+  weapon's `.5`, the effects' `LEQUAL 1` and `GEQUAL .01`), the blending
+  (the effects' additive), the depth test and write and the caps the
+  starter left were the material's key (`material_3d`). The texts were
+  `BattleLayers`' (part 6); the top layer (the flash's and the dim's
+  `Fade`, the screens' `LevelBar`, `MenuText` and `CardView`, the legend's
+  `MenuBackground`, the tutorial) was `Graphics.show_ui`'s on UI.
+* **What flows from part to part.** The starter's lighting and fog into
+  the battle's 3D; the depth write an effect's `beginBlend(true)` turns off
+  (`endBlend` leaves it off) into every later quad of the frame; the alpha
+  test from the parts before and from the frame before; the colour
+  (`initDraw`'s stray quads at the starter's modelview take the frame's
+  colour, a particle's last colour, a text's colour reaches the minimap);
+  the texture coordinate and the bound texture reach the starter. The
+  effects are drawn from the identity modelview; Demolish's spheres'
+  `translate` and back from the identity is exact, and the light globals
+  end where they began (`glPopAttrib` restores them, only `Graphics` sets
+  them).
+* **The starter after the battle.** A floor draws the weather's front pass
+  (`reserve_scene_slot`), the minimap (`show_node`), then `show_ui`'s nodes
+  on UI (the mission, a boss's words, the card's info: draw indices from 0);
+  nothing of it is on UI before the battle. A boss area draws no 3D after
+  it. The bridge's `Viewport3D` and the battle's SubViewport layer have the
+  same settings, so the minimap in a new battle layer after a text is the
+  same picture.
+
+**Results of phase 5's battle part** (2026-12-09, `docs/phase5_prompt.md`;
+its three decisions confirmed by running it: the battle first, the
+starter's drawing after the battle through the battle's scene, the info
+texture kept):
+
+* **Built:** `BattleDrawState` (`scenes/battle/`, 466 lines: the state a
+  battle's drawing carries from part to part, the transforms as values, the
+  quads in eye space, the materials, the 2D placing and the texts) and
+  `LegacyMaterials` (`scenes/common/`, 231: the legacy render state's 3D
+  shader and the 2D alpha test's materials, moved out of `GLBackend`).
+  `BattleLayers` 394 → 531 lines: the canvas first on UI, the top layer
+  (`begin_top`, `end_top`, `show_top`), the starter's 3D after the battle
+  (`after_slot`, `show_after`). `Graphics.state_for_scene` and
+  `state_from_scene` (the boundary).
+* **Deleted:** from `Graphics` `scene_slot`, `continue_scene_chunk`,
+  `continue_3d_in`, `show_canvas`, `ignore_depth_test`, `material_3d`,
+  `eye_points`, `eye_normal`, `place_quad`, `place_gradient`,
+  `place_centered_current_2d`, `place_multi_string`,
+  `place_multi_centered_text`, `place_value_with_shadow`,
+  `show_fade_colour_white`; from `GLBackend` its four battle entry points,
+  `OuterChunk`, `Chunk3D.next_slot` and `skip_to`, and the materials; from
+  `Utils3D` the four `place_3d*`. `Graphics` 1,929 → 1,776 lines,
+  `GLBackend` 833 → 551, `Utils3D` 145 → 87.
+* **Changed (legacy):** every twin of the battle takes a `BattleDrawState`
+  where it took `g` (the rows, the creatures, the bars, the deck, the hand,
+  the legend, the enemy, the attack name, the texts, the effects, the
+  screens, the level-up bars); the result screen's cards go through
+  `AbstractCard.place_at` with the battle's state; the tutorial over a
+  battle is `Tutorial.show_top_page`; `Labyrinth` and `MapRenderer` place
+  the weather's front pass and the minimap through the battle when one
+  runs. Over `src/` and `scenes/` (49 files): 1,120 lines added, 1,430
+  removed, besides the two new files. The battle's folders' `g.` calls: 211
+  → 28, none of them a battle's drawing (the boundary 6, a boss area's 3,
+  the Church's `LevelUpBar.place_static` 8, the minimap's
+  `Hideable.translate` 2, the save points 9).
+* **What the battle still takes from the bridge, and why:**
+  `state_for_scene` and `state_from_scene` (the starters are twins: the
+  dungeons' part); `Graphics`' static text and fade states (every mode's
+  texts and fades: the UI part); the fog and light globals the floor's
+  drawing sets (the dungeons' part); `GraphicHelp` and `ImageGraphics` for
+  the info texture (decision 3: not GL). Nothing of a battle goes through
+  `GLBackend`'s chunks, `show_node` or `show_ui`.
+* **What the plan had wrong.** The prompt counted every `show_quad` and
+  most `show_node` as the bridge's: part 6 had made them `BattleLayers`'.
+  The cards draw nothing in a battle (`AbstractCard.place_at` is shared
+  with the menu and the stores). Plan 10's "when no mode draws through
+  `g`" deletes `Object2D` and `Utils3D` whole: the battle's parts still
+  extend `Object2D`/`Hideable` (the slides, the visibility), and `Utils3D`
+  has vector helpers the battle uses.
+* **Parity** (tolerance 0; 446 cases): the baseline `p5bblog` (the 45
+  battle cases with `--battle-log` on 0bf5c9e2) equals `c7after`; the work
+  run on those cases had every battle-log event and every shot but one the
+  same (the spoils' dim over the legend's icons: the draw order, see
+  Surprises; after the fix `battle_spoils` identical). The final run
+  (`p5after`, every case with `--battle-log`) has every one of the 11,656
+  shots identical to `c7after`, the same 2,621 battle-log events at the same
+  game times with the same draws, the same script, error and exit leak lines
+  in every case (3, 2,421 and 16) and the same whole logs. `tools/check.sh`:
+  523 scripts, 0 failed. The normal runs (`out/_work/p5_normal.sh`, part
+  7's four with `--verbose`): exit 0, no script error, no node leaked; the
+  game-over runs' error and exit leaks as part 7's; the cast run on a floor
+  had none (the console-cast `Demolish`'s cycle is freed at exit when the
+  battle still reaches it, which the unseeded run's course decides).
+* **Surprises:** a node added to a parent makes Godot set every sibling's
+  draw index to its place among the children, deferred to the end of the
+  frame's processing: in the first spoils frame the dim's `Fade`, made after
+  the legend's icons, was drawn over them (one shot of `battle_spoils`); the
+  top layer and the canvas now set their frame's order again before the
+  frame is drawn. A GDScript override cannot add a required parameter or
+  change the return type (the creatures' `draw` became `draw_at`); a node
+  of `show_after` not shown in a frame must be hidden before the frame is
+  drawn (a node freed in `frame_pre_draw` is drawn once more).
+
 ## 10. Phase 5: remove the emulation
 
 When no mode draws through `g` any more:
@@ -7939,6 +8051,79 @@ When no mode draws through `g` any more:
 * `update(ms)` becomes `_process(delta)`, and the
   `Values.originalFrameStep` workarounds go away.
 * `PORTING.md` becomes historical.
+
+**The facts** (2026-12-09, `docs/phase5_prompt.md`; after its battle part,
+from the code):
+
+* **What goes through `g`:** 656 `g.` calls in 85 files (842 in 111 before
+  the battle's part). The menu 196 (`DeckPage` 43, the tutorials 33,
+  `MapPage` 22, `StatusPage` 18, `AbstractPage`, `EquipPage` and
+  `StartPage` 15 each, the rest 35), with what it shares (`Deck`,
+  `AbstractCard.place_at` and `LabyrinthMap` 9 each, `SaveSlots` 7); the
+  dungeons 91 (`Labyrinth` 30, `MapRenderer` 19: the minimap, legacy 3D
+  captured; the missions 15, `Node` 11, the inventory 8,
+  `LabyrinthRenderer` 4, `Camera` 3), with the weather 10, the save points
+  9, a boss area's 3 and its weather (`battleBacks`, dead: the appendix) 8;
+  the villages and cutscenes 106 (`Dialog` 58, the dialog family every
+  mode shows; `VillageStoryTimeLine` 18, `Village` and `ScrollableTexts` 10 each,
+  `Text` 6, the rest 4); the stores 51 (`Church` 21); the riddles 34
+  (`CesadurRiddle` 14); the world map and the airship 28; the title and the
+  game over 21; the frame 21 (`GameCore` 16: "Paused" and the pad lost;
+  `Cheater` 3, `GameMode.draw`'s fade, `Game.draw`); `Graphics`' helpers 22
+  (`GraphicHelp` 10 draws into an Image through `ImageGraphics`, not GL:
+  decision 3).
+* **The bridge's entry points they call:** `show_ui` (30 files: every 2D
+  mode's and overlay's nodes, in the frame's 2D order), `show_fade`,
+  `canvas_material`, `skip_image`, `place_image` and the other `place_*`
+  twins, the text state (`startText`, `text_color`, `text_alpha`,
+  `font_bold`, sizes), `show_node` and `begin_capture_3d`/`end_capture_3d`
+  (the minimap), `reserve_scene_slot` (a riddle's weather),
+  `use_scene_3d` (a floor), `render_state_3d` (the weather, the save
+  points, the inventory's objects), `modelview_2d` and `screen_points` (a
+  cutscene's zoom).
+* **What the modes' scenes place themselves:** a village's tiles, sprites
+  and particles (`VillageScene`), a floor's walls, objects, weather and
+  save points (`DungeonScene`), the world map (`WorldMapScene`), all of the
+  battle (`BattleScene`, `BattleLayers`: plan 9.4, "Results of phase 5's
+  battle part"). Every 2D mode's and overlay's nodes (the menu, the stores,
+  the riddles, the title, the dialog family, the fades) are placed by the
+  bridge (`show_ui`'s order on UI and Transition).
+* **The frame** (`Main._process`): the elapsed ms (1000/60 with
+  `--fixed-step`; the game clock with `--seed`), AutoPlay, the input poll,
+  `Scheduler.process`, `Music.tick`, `Game.update` (repeated while a
+  cutscene runs fast), `GLBackend.begin_frame`, `Graphics.beginFrame`,
+  `Game.draw` (`GameCore.preDraw`, the mode behind the loading gate, the
+  overlays), `end_frame`, `_sync_world`, AutoPlay's shots,
+  `Scheduler.processTimers` (with `--seed`). 54 legacy `update`s take ms.
+  `Values.originalFrameStep` has one user left (`EffectPacket`: the
+  effects' 33 ms steps).
+* **What the legacy classes still serve:** `Graphics`, the twins' GL state
+  and immediate drawing (every mode but the battle), the bridge's entry
+  points, and two static states every mode's texts share, the battle's
+  included: the text state (font size and type, text colour, string
+  widths, `calcAlignCenter`) and the fade state (`fadeMode`, the fade
+  images). `GLBackend`, the legacy 2D's canvas items and 3D chunks,
+  `show_ui`'s order, `show_node`, the scene chunk, and the global shader
+  parameters of `LegacyMaterials`' 3D shader (fog, lights). `Utils3D`,
+  `draw3D` (the minimap, the doors) and vector helpers (`EnemyMotion`).
+  `Object2D` and `Hideable`, the base of the battle's parts, `MapRenderer`
+  and `Mission`. `GameTexture`, `bind` (legacy drawing) and
+  `getGodotTexture` (every node).
+
+**The division** (each part a prompt, its facts first; sizes as in 14):
+
+| Part | What | Size | Decisions |
+|---|---|---|---|
+| 1 | The battle's drawing (done: plan 9.4, "Results of phase 5's battle part") | L | 2 and 3 of `docs/phase5_prompt.md` |
+| 2 | The dungeons' 3D on the battle's pattern (a drawing state, the scene places the nodes): `Labyrinth`'s floor, the minimap (legacy 3D captured each frame today), the inventory's objects, the weather's and the save points' state, a boss area (its weather, `battleBacks.*`, is dead code: deleted); the battle then takes its state from the floor's, not from `g` (about 130 calls) | M | the minimap's nodes (the look kept); the battle's boundary; the floor's 2D (the mission, the dialog, a door's tutorial) left to part 3 |
+| 3 | The UI's order without the bridge: a helper that places a mode's UI and Transition nodes in drawing order (as `BattleLayers`' canvas does), the text and fade states out of `Graphics`, the dialog family, the fades and the overlays (`GameCore`, the mission) | M | where the order lives (a helper per mode or one shared); the text state's home |
+| 4 | The 2D twins on part 3's pattern: the menu, the stores, the riddles, the title and the game over, the villages' and the cutscenes' 2D (a cutscene's zoom: `modelview_2d`, `screen_points`), the world map and the airship (about 470 calls) | L (two prompts if one session cannot check it: the menu; the rest) | a cutscene's zoom on the nodes |
+| 5 | The frame: `Game` and `Music` in their own `_process`, `update(ms)` to `_process(delta)`, `originalFrameStep` | M | the processing order (priorities); the parity runs' fixed step and game clock |
+| 6 | The deletion: `Graphics.gd`, `GLBackend.gd`, `Utils3D`, `Object2D`, `GameTexture`'s `bind`; `PORTING.md` historical | S | none |
+
+Parts 2 and 3 need no order between them; 4 after 3; 5 after the last
+twin is gone or beside it (it has no picture-free check of its own: the
+parity runs keep their fixed step); 6 last.
 
 ## 11. Testing and tooling
 
@@ -8336,6 +8521,17 @@ When no mode draws through `g` any more:
   battle's node exists only while the battle's scene runs it and hands its
   state back to its legacy part when it goes; objects that ExitCleanup has
   emptied at exit take nothing back.
+* **A new child resets its siblings' draw order** (phase 5's battle part).
+  When a node is added to a parent, Godot sets every child's draw index to
+  its place among the children, deferred to the end of the frame's
+  processing, after the code that set the frame's order. Pooled nodes made
+  mid-mode in another order than they are drawn are then drawn in the order
+  they were made for one frame (the battle's spoils dim over the legend's
+  icons, one shot). `BattleLayers` sets its order again before the frame is
+  drawn (`frame_pre_draw`). The bridge's `show_ui` has the same reset on
+  the UI and Transition layers, and the parity sets hold its pictures: the
+  UI part of phase 5 (plan 10, part 3) should set the order where it is
+  drawn, and may change such a frame.
 
 ## 13. Open decisions
 
@@ -8363,6 +8559,9 @@ When no mode draws through `g` any more:
    with a Godot light): a look change, with decision 8. *Step C's part 6
    (confirmed in its prompt):* the look kept, each sphere's mesh built once
    (`SphereView`, 9.4) instead of 15,000 vertices a frame in GDScript.
+   *Phase 5's battle part:* the look kept without the bridge: the battle's
+   3D takes `LegacyMaterials`' shader (GLBackend's, moved) keyed by the
+   battle's drawing state, the starter's lighting and fog included (9.4).
 3. **Step C timing:** accept changes in movement and collision feel (and fix
    the speed TODOs) right after step B, or only after every mode is on
    scenes. *Since the closing of phase 4.4 (2026-11-22) every mode is through
@@ -8529,6 +8728,12 @@ When no mode draws through `g` any more:
    between the texts, as the bridge's chunks were; 9.4), and the weather's
    front pass kept under the battle. A `Battle.tscn` under the rig (all of
    its 3D under every text, one camera) stays a look change of its own.
+   *Applied in phase 5's battle part (2026-12-09, confirmed by running its
+   prompt):* the order and the look kept without the bridge; the starter's
+   3D after the battle (the weather's front pass, the minimap) goes on in
+   the battle's last layer through the battle's scene, and the top layer is
+   the scene's canvas last on UI (9.4, "Results of phase 5's battle part").
+   The info texture stays the legacy Image (`GraphicHelp`: not GL).
 
 ## 14. Suggested order and size
 
@@ -8546,7 +8751,7 @@ Sizes are relative: S ≈ a focused session, XL ≈ many sessions.
 | 4.2 | Title, game over, mini-games, stores, menu. *Done through step B (9.2: the pilot, the menu, the stores and the mini-games, one session each) and closed (9.2, "Closing phase 4.2").* | L | 3 | — |
 | 4.3 | Input, audio, saves, `Game` autoload. *Prepared (9.3). Part 1, the input wrapper, done and closed (9.3, "Results of the input wrapper": the InputMap's actions, the devices fed from them, AutoPlay through `Input.parse_input_event`; `--legacy=input` and the old layouts removed). Part 2, the `Game` autoload, done (9.3, "Results of the Game autoload": the Organizer's state and rules in the autoload `Game`, main.bank's places in `PlaceRegistry`, the 49 calls through it; `Organizer.gd` and `GameModeQueue.gd` deleted). Part 3, audio, done (9.3, "Results of the audio part": the autoload `Music` and `MusicTrack`, the gapless intro to loop, the fades every frame on the original's steps, the Music and SFX buses, the audio log; `OggStreamer.gd` deleted). Part 4, saves, done (9.3, "Results of the saves part": the text kept with a schema, `docs/SAVES.md`, a version line and a round-trip check, `tools/saves/`; `Save.crypt` deleted): phase 4.3 is done; "Prepared after the saves part" recommends step C of the battle next.* | M | any time after 0; the autoload is best after 4.2 | 5; step C (the input wrapper) |
 | 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed). Step C of the battle (decided 2026-12-03: decisions 3, 6 and 8): part 1 done (9.4, "Results of step C's part 1": the facts, the target layout and the order of the parts, the battle log `--battle-log` as the check, `BattleScene`, the slides as `Slide` nodes); part 2 done (9.4, "Results of step C's part 2": the texts' lives as `RisingText` nodes, every shot, log line and battle-log event the same); parts 3 and 4 done (9.4, "Results of step C's parts 3 and 4": the deck's cards, slots and mode icon and the attack name stepped where the legacy stepped them, option C; the enemy's attack frames, shake, rise, colour and slice, the hide timers and the spoils' ticks on the nodes' own timers; every shot and battle-log event the same); "Prepared after parts 3 and 4" divides the rest into three prompts; part 5 done (9.4, "Results of step C's part 5": the effects' packets stepped on `EffectPacket` nodes where the legacy stepped them, option C; their ready times, coroutines, next systems and sound delays on the battle's `BattleEffects` timers; every shot and battle-log event the same); part 6 done (9.4, "Results of step C's part 6": the battle's 3D and texts placed and ordered by the battle's scene, `BattleLayers`, in the bridge's order (decision 8 kept); the camera's shake on `CameraShake`'s timers; Demolish's spheres as `SphereView`s built once (decision 2's look kept); every shot and battle-log event the same); part 7 done (9.4, "Results of step C's part 7": the battle's logic, buttons and waits in its scene, the effects' waits as `EffectPacket` signals, a boss area's leak fixed; every shot and battle-log event the same): step C of the battle is done; next phase 5 (`docs/phase5_prompt.md`, its decisions first).* | XL | 2, 3 | 5; step C of the battle |
-| 5 | Remove the GL emulation; per-delta time. *Prepared (9.4, "Prepared after part 7"; `docs/phase5_prompt.md`): its facts divide it into parts, the battle's drawing first; about 780 `g.` calls in most modes, so likely larger than M.* | M | all of the above | — |
+| 5 | Remove the GL emulation; per-delta time. *Prepared (9.4, "Prepared after part 7"; `docs/phase5_prompt.md`). Its facts and division in 10 (decided 2026-12-09: six parts, each a prompt, the battle first: its drawing L, the dungeons' 3D M, the UI's order M, the 2D twins L, the frame M, the deletion S; 656 `g.` calls in 85 files after part 1). Part 1, the battle's drawing, done (9.4, "Results of phase 5's battle part": the battle's twins on `BattleDrawState`, its canvas, top layer and the starter's 3D after it placed by `BattleLayers`, the bridge's battle entry points deleted; every shot and battle-log event the same). Next part 2, the dungeons' 3D (`docs/phase5_dungeons_prompt.md`, its decisions first).* | XL (was M: 10's division) | all of the above | — |
 
 After phase 2, P comes before phase 3 (2026-10-27): the particle
 simulation makes Home of the Gods (6 FPS with the god systems) and Dellna's

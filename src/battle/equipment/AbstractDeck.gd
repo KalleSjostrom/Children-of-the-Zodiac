@@ -78,7 +78,7 @@ func setCoords(w, h, i):
 
 ## Initiates the drawing: loads the textures used and creates the
 ## coordinates of the slots, the save slot and the pointer hand.
-func initDraw(g: Graphics):
+func initDraw(st):
 	var imgs := _getImages()
 	loadTexture(imgs[0], 0)
 	loadTexture(imgs[1], 1)
@@ -94,25 +94,22 @@ func initDraw(g: Graphics):
 	setSize(0, BattleValues.CARD_SCALE)
 
 	createCoords(saveW, saveH, handW, handH)
-	g.setAlphaFunc(0)
+	st.set_alpha_greater(0)
 
 	coordList[1][X][0] = coordList[1][X][0] + nrOfSlots * BattleValues.CARD_DISTANCE_BETWEEN + largeDist
 	coordList[1][X][1] = coordList[1][X][1] + nrOfSlots * BattleValues.CARD_DISTANCE_BETWEEN + largeDist
 
 
-## Draws the slots on the current location.
-## Bridge (phase 4.4's rollout, part 3): PanelQuads in their batches' slots
-## (_show_slots).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
-	translate(g)
-	_show_slots(g)
+## Draws the slots on the current location: PanelQuads in their batches'
+## slots (_show_slots).
+func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
+	_show_slots(st, placed())
 
 
-## Bridge (phase 4.4's rollout, part 3, step B, docs/ARCHITECTURE.md section
-## 15): draw's slots without the drawing (the Java's draw3D calls): the binds and the quads of the
-## hand's slots (transball.png each: one batch, BattleLayers.show_quad joins them)
+## draw's slots (the Java's draw3D calls) at mv: the quads of the hand's
+## slots (transball.png each: one batch, BattleLayers.show_quad joins them)
 ## and of the save slot, each batch a PanelQuad in its slot.
-func _show_slots(g) -> void:
+func _show_slots(st: BattleDrawState, mv: Transform3D) -> void:
 	var cl: Array = J.array2d(3, 2, 0.0)
 	cl[X][0] = coordList[0][X][0]
 	cl[X][1] = coordList[0][X][1]
@@ -121,41 +118,39 @@ func _show_slots(g) -> void:
 	cl[Z][0] = coordList[0][Z][0]
 	cl[Z][1] = coordList[0][Z][1]
 	for i in nrOfSlots:
-		BattleLayers.show_quad([get_instance_id(), &"slot", i], Utils3D.place_3d(g, texture[0].getTexture(), cl))
+		BattleLayers.show_quad([get_instance_id(), &"slot", i], st.tex_quad(mv, texture[0].getTexture(), cl))
 		cl[X][0] += BattleValues.CARD_DISTANCE_BETWEEN
 		cl[X][1] += BattleValues.CARD_DISTANCE_BETWEEN
-	BattleLayers.show_quad([get_instance_id(), &"save"], Utils3D.place_3d(g, texture[1].getTexture(), coordList[1]))
+	BattleLayers.show_quad([get_instance_id(), &"save"], st.tex_quad(mv, texture[1].getTexture(), coordList[1]))
 
 
 ## Draws all the cards in the given deck (Array of GLCard). The selected card
 ## is drawn a units above the rest.
-func drawDeck(g, deck, a = null):
+func drawDeck(st: BattleDrawState, deck, a = null):
 	var add: float = 0.0 if a == null else float(a)
 	for i in deck.size():
 		if i == selectedCard:
-			deck[i].draw(g, getYtrans() + add)
+			deck[i].draw(st, getYtrans() + add)
 			var off: int = maxi(nrOfSlots - deck.size(), 0)
-			drawHand(g, i + off, 0)
+			drawHand(st, i + off, 0)
 		else:
-			deck[i].draw(g, getYtrans())
+			deck[i].draw(st, getYtrans())
 
 
-## Draws the pointer hand at the position xs[index] + offset.
-## Bridge (phase 4.4's rollout, part 3): a PanelQuad in its batch's slot.
-func drawHand(g, index, offset):
+## Draws the pointer hand at the position xs[index] + offset: a PanelQuad in
+## its batch's slot.
+func drawHand(st: BattleDrawState, index, offset):
 	if isShown():
-		g.loadIdentity()
-		g.translate(xs[index] + offset + 0.01, 0, BattleValues.STANDARD_Z_DEPTH)
-		BattleLayers.show_quad([get_instance_id(), &"pointer"],
-				Utils3D.place_3d(g, texture[2].getTexture(), coordList[2]))
+		BattleLayers.show_quad([get_instance_id(), &"pointer"], st.tex_quad(
+				BattleDrawState.at(xs[index] + offset + 0.01, 0, BattleValues.STANDARD_Z_DEPTH),
+				texture[2].getTexture(), coordList[2]))
 
 
-## Draws only the first card of the given deck.
-## (GLDeck overrides this: called without arguments it is GLDeck's private
-## drawTopCard() that takes the top card from the deck.)
-func drawTopCard(g = null, deck = null):
+## Draws only the first card of the given deck (the Java's drawTopCard(g,
+## deck)).
+func show_top_card(st: BattleDrawState, deck) -> void:
 	if deck != null and deck.size() > 0:
-		deck[0].draw(g, getYtrans())
+		deck[0].draw(st, getYtrans())
 
 
 ## Sets the number of slots to the given number.

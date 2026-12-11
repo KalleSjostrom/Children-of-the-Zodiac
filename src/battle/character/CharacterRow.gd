@@ -36,8 +36,8 @@ func getRowPos():
 	return BattleValues.CHARACTER_POSITION
 
 
-func translateCreature(g):
-	g.translate(BattleValues.DISTANCE_BETWEEN_CHARACTERS_X, 0, 0)
+func translateCreature(mv: Transform3D) -> Transform3D:
+	return BattleDrawState.moved(mv, BattleValues.DISTANCE_BETWEEN_CHARACTERS_X, 0, 0)
 
 
 ## Sets the index of the character the enemy is hitting.
@@ -47,26 +47,23 @@ func setTarget(newTarget, supportMode = null):
 
 
 ## Draws the characters; the targeted one(s) are moved up into view.
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
-	g.loadIdentity()
-	g.translate(0, getYtrans(), -2)
+## A member's red screen puts the later ones at the identity (Character3D).
+func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
 	if not boss:
-		drawBack(g)
-	g.setColor(1)
-	translate(g)
+		drawBack(st, BattleDrawState.at(0, getYtrans(), -2))
+	st.set_grey(1)
+	var mv := placed()
 	if target == ON_ALL:
-		g.translate(0, -getTrans(Y), 0)
+		mv = BattleDrawState.moved(mv, 0, -getTrans(Y), 0)
 	for i in creatures3D.size():
 		if i == target:
-			g.translate(0, -getTrans(Y), 0)
+			mv = BattleDrawState.moved(mv, 0, -getTrans(Y), 0)
 		creatures3D[i].setSupport(supportMode and i == target)
-		creatures3D[i].draw(g)
+		mv = creatures3D[i].draw_at(st, mv)
 		if i == target:
-			g.translate(0, getTrans(Y), 0)
-		translateCreature(g)
-		g.setColor(1, 1, 1)
-	if target == ON_ALL:
-		g.translate(0, getTrans(Y), 0)
+			mv = BattleDrawState.moved(mv, 0, getTrans(Y), 0)
+		mv = translateCreature(mv)
+		st.color = Color(1, 1, 1, 1)
 
 
 ## An attack frame hides the row (its battle shows it and, once it has
@@ -76,14 +73,13 @@ func testHideCharacters():
 	hide()
 
 
-## The row's gradient. Bridge (phase 4.4's rollout, part 2): a PanelQuad in
-## its batch's slot (Graphics.place_gradient: the same state changes as the
-## Java's drawGradient).
-func drawBack(g):
+## The row's gradient (the Java's drawGradient) at mv: a PanelQuad in its
+## batch's slot (BattleDrawState.gradient).
+func drawBack(st: BattleDrawState, mv: Transform3D):
 	var x: float = 1.08
-	BattleLayers.show_quad([get_instance_id(), &"back"], g.place_gradient(
+	BattleLayers.show_quad([get_instance_id(), &"back"], st.gradient(mv,
 			Vector3f.ZERO, BACK_ALPHA_TOP, BACK_ALPHA_BOTTOM,
-			x, -x, -0.07, 0.3, false, true))
+			x, -x, -0.07, 0.3, false))
 
 
 func get_(i):

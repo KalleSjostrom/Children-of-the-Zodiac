@@ -52,18 +52,18 @@ func createCoordFor(bottomLeft: float, topRight: float, index: int, axle: int) -
 	coordList[index][axle][1] = topRight
 
 
-## Bridge (phase 4.4's rollout, part 3, step B, docs/ARCHITECTURE.md section
-## 15): drawTex (Java: protected draw(Graphics g, int texIndex, int
-## coordIndex[, boolean drawFront]): Utils3D.draw3D, or draw3DBackside for
-## the back) without the drawing: the bind and the quad (the front, or the
-## back in the backside's order) shown by the PanelQuad of key in its batch's
-## slot (BattleLayers.show_quad); nothing when the texture is not loaded.
-func show_tex(g: Graphics, key: Array, texIndex: int, coordIndex: int, drawFront = null) -> void:
+## drawTex (Java: protected draw(Graphics g, int texIndex, int coordIndex[,
+## boolean drawFront]): draw3D, or draw3DBackside for the back) in a battle:
+## the texture's quad at mv (the front, or the back in the backside's order;
+## BattleDrawState.tex_quad, backside_quad) shown by the PanelQuad of key in
+## its slot (BattleLayers.show_quad); nothing when the texture is not loaded.
+func show_tex(st: BattleDrawState, mv: Transform3D, key: Array, texIndex: int, coordIndex: int,
+		drawFront = null) -> void:
 	if texture[texIndex] != null:
 		if drawFront == null or drawFront:
-			BattleLayers.show_quad(key, Utils3D.place_3d(g, texture[texIndex].getTexture(), coordList[coordIndex]))
+			BattleLayers.show_quad(key, st.tex_quad(mv, texture[texIndex].getTexture(), coordList[coordIndex]))
 		else:
-			BattleLayers.show_quad(key, Utils3D.place_3d_backside(g, texture[texIndex].getTexture(),
+			BattleLayers.show_quad(key, st.backside_quad(mv, texture[texIndex].getTexture(),
 					coordList[coordIndex]))
 
 
@@ -84,13 +84,13 @@ func setSize(index: int, scale: float) -> void:
 	width = texture[index].getWidth() * scale
 
 
-func initDraw(g: Graphics) -> void:
+func initDraw(g) -> void:
 	pass
 
 
-func draw(g: Graphics) -> void:
+func draw(g) -> void:
 	pass
 
 
-func drawTopLayer(g: Graphics) -> void:
+func drawTopLayer(g) -> void:
 	pass

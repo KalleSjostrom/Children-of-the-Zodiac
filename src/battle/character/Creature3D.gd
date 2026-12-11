@@ -66,11 +66,11 @@ func createCoords(saveW = null, saveH = null, handW = null, handH = null):
 
 
 ## Initiates the drawing in 3D space.
-func initDraw(g: Graphics):
-	createTexture(g)
+func initDraw(st: BattleDrawState):
+	createTexture()
 	createCoords()
-	progressBar.initDraw(g)
-	initCreature(g)
+	progressBar.initDraw(st)
+	initCreature(st)
 
 
 func setSupport(support):
@@ -78,74 +78,63 @@ func setSupport(support):
 
 
 ## Draws the creature image, the progress bar, the info texture, the
-## element and the boosts. Bridge (phase 4.4's rollout, part 2): PanelQuad
-## nodes in their batches' slots (_show_panel, the same state changes).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
+## element and the boosts at mv: PanelQuad nodes in their batches' slots
+## (_show_panel). Returns the transform the row's next creature is moved
+## from.
+func draw_at(st: BattleDrawState, mv: Transform3D) -> Transform3D:
 	if creature.isActive() and creature.isAlive():
 		self.alpha = 0.7
 	else:
 		if not support:
-			g.setColor(NOT_IN_TURN_ALPHA)
+			st.set_grey(NOT_IN_TURN_ALPHA)
 			self.alpha = 0.2
 		else:
 			self.alpha = 0.7
-	_show_panel(g)
+	_show_panel(st, mv)
+	return mv
 
 
-## Bridge (phase 4.4's rollout, part 2, step B): the panel's drawing (the
-## Java's from drawImage on) without the drawing: the same state changes in the same
-## order (the binds and texture coordinates, the colours, the matrix calls,
-## the bar's update, the info texture's rebuild) and a PanelQuad per batch,
-## in the batch's slot (BattleLayers.show_quad).
-func _show_panel(g) -> void:
-	_show_image(g)
+## The panel's drawing (the Java's from drawImage on) at mv: the image, the
+## bar's update and quads, the info texture's rebuild when due, the info,
+## the element and the boosts, a PanelQuad per batch in the batch's slot
+## (BattleLayers.show_quad).
+func _show_panel(st: BattleDrawState, mv: Transform3D) -> void:
+	_show_image(st, mv)
 	progressBar.update(creature.getProgress())
-	progressBar.show_bar(g, self.alpha, creature.getSpeedMode(), get_instance_id())
+	progressBar.show_bar(st, mv, self.alpha, creature.getSpeedMode(), get_instance_id())
 
 	if mustUpdateText:
-		updateTexture(g)
+		updateTexture()
 		mustUpdateText = false
-	g.push()
-	g.translate(0.13, -0.15, 0)
-	g.scale(0.45)
-	BattleLayers.show_quad([get_instance_id(), &"info"], Utils3D.place_3d(g, tex, coordList[1]))
-	g.pop()
-	_show_elements(g)
-	_show_boosts(g)
+	BattleLayers.show_quad([get_instance_id(), &"info"],
+			st.tex_quad(BattleDrawState.scaled(BattleDrawState.moved(mv, 0.13, -0.15, 0), 0.45), tex, coordList[1]))
+	_show_elements(st, mv)
+	_show_boosts(st, mv)
 
 
-## Bridge (phase 4.4's rollout, part 2): drawElements (the element icon)
-## without the drawing (the element's bind, the info texture's coordinates:
-## as the original, its bound texture is drawn with them).
-func _show_elements(g) -> void:
+## drawElements (the element icon): the element's texture bound, drawn with
+## the info texture's coordinates (as the original).
+func _show_elements(st: BattleDrawState, mv: Transform3D) -> void:
 	var element: int = creature.getElement()
 	if element != AbstractCard.NO_ELEMENT:
 		var t = ImageHandler.getTexture(
 				Values.MenuImages + "Elements/" + str(element) + ".png").getTexture()
-		t.bind(g.getGL())
-		g.push()
-		g.scale(0.65)
+		st.texture = t
 		BattleLayers.show_quad([get_instance_id(), &"element"],
-				Utils3D.place_3d_coords(g, tex.getImageTexCoords(), coordList[3]))
-		g.pop()
+				st.coords_quad(BattleDrawState.scaled(mv, 0.65), tex.getImageTexCoords(), coordList[3]))
 
 
-## Bridge (phase 4.4's rollout, part 2): drawBoosts (the boosts' cards under
-## the creature) without the drawing.
-func _show_boosts(g) -> void:
-	g.push()
+## drawBoosts (the boosts' cards under the creature) from mv.
+func _show_boosts(st: BattleDrawState, mv: Transform3D) -> void:
 	if creature is Enemy:
-		g.scale(0.9)
-		g.translate(-0.22, -0.05, 0)
+		mv = BattleDrawState.moved(BattleDrawState.scaled(mv, 0.9), -0.22, -0.05, 0)
 	var boosts: Array = creature.getBoosts()
 	for i in boosts.size():
 		if boosts[i] != 0:
 			var nr: int = (i + 1) * (1 if boosts[i] == 1 else 11)
 			var t = ImageHandler.getTexture(Values.Cards + str(nr) + ".png").getTexture()
-			g.translate(DISTANCE_BETWEEN_ICONS, 0, 0)
-			BattleLayers.show_quad([get_instance_id(), &"boost", i],
-					Utils3D.place_3d(g, t, coordList[2]))
-	g.pop()
+			mv = BattleDrawState.moved(mv, DISTANCE_BETWEEN_ICONS, 0, 0)
+			BattleLayers.show_quad([get_instance_id(), &"boost", i], st.tex_quad(mv, t, coordList[2]))
 
 
 ## Hides the creature for hideTime ms; criticalHit draws the red screen.
@@ -163,23 +152,23 @@ func getCreature():
 
 
 ## Creates the texture where the information is drawn.
-func createTexture(g):
+func createTexture():
 	textImage = GraphicHelp.createImage(WIDTH, HEIGHT)
 	textWidth = textImage.get_width() / 300.0
 	textHeight = textImage.get_height() / 300.0
 
 	data = textImage
 	tex = GameTexture.fromImage("Creature3D_" + str(get_instance_id()), textImage)
-	tex.updateImage(g.getGL(), textImage)
+	tex.updateImage(null, textImage)
 
 
 ## Clears the information texture and redraws it with drawInfo().
-func updateTexture(g):
+func updateTexture():
 	textImage.fill(Color(0, 0, 0, 0))
 	var g2d := ImageGraphics.new(textImage)
 	drawInfo(g2d)
 	g2d.dispose()
-	tex.updateImage(g.getGL(), textImage)
+	tex.updateImage(null, textImage)
 
 
 func getAlpha():
@@ -191,7 +180,7 @@ func isAlive():
 
 
 ## Abstract: initiates creature specific graphics.
-func initCreature(g):
+func initCreature(st: BattleDrawState):
 	pass
 
 
@@ -200,7 +189,6 @@ func drawInfo(g):
 	pass
 
 
-## Bridge (phase 4.4's rollout, part 2): the Java drawImage (abstract: the
-## creature image) without the drawing.
-func _show_image(g) -> void:
+## The Java drawImage (abstract: the creature image) at mv.
+func _show_image(st: BattleDrawState, mv: Transform3D) -> void:
 	pass

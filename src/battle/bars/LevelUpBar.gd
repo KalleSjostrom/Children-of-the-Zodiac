@@ -18,23 +18,22 @@ static func _getBar() -> Array:
 	return bar
 
 
-## Bridge (phase 4.4 step B, docs/ARCHITECTURE.md section 15): draw (Java:
-## draw(Graphics g, int x, int y, boolean canLevelUp); removed: closing phase
-## 4.4, plan 9.4) without the drawing: the same colours (red when the character cannot level up,
-## the bar then full) and binds in the same order. Returns the three parts as
-## Graphics.place_image_part places them (the empty bar whole, the blue bar
-## and the overlay up to the percent), for a LevelBar node (a battle's spoils
-## screen).
-func place(g, x, y, canLevelUp) -> Array:
+## The Java draw(Graphics g, int x, int y, boolean canLevelUp) placed (a
+## battle's spoils screen): the same colours (red when the character cannot
+## level up, the bar then full) and binds in the same order on the battle's
+## drawing state. Returns the three parts as BattleDrawState.place_image_part
+## places them (the empty bar whole, the blue bar and the overlay up to the
+## percent), for a LevelBar node.
+func place(st: BattleDrawState, x, y, canLevelUp) -> Array:
 	var b: Array = _getBar()
 	var p: float = percent
 	if not canLevelUp:
-		g.setImageColor(1, 0, 0, 1)
+		st.color = Color(1, 0, 0, 1)
 		p = 1
-	var parts := [g.place_image_part(b[0], x, y, 200, 20, 1.0, 1.0),
-			g.place_image_part(b[1], x, y, 200, 20, 1.0, p),
-			g.place_image_part(b[2], x, y, 200, 20, 1.0, p)]
-	g.setColor(1)
+	var parts := [st.place_image_part(b[0], x, y, 200, 20, 1.0, 1.0),
+			st.place_image_part(b[1], x, y, 200, 20, 1.0, p),
+			st.place_image_part(b[2], x, y, 200, 20, 1.0, p)]
+	st.set_grey(1)
 	return parts
 
 

@@ -166,12 +166,12 @@ func _attacked(c) -> Array:
 
 
 ## Draws the current particle systems and the attack texts.
-func draw(g):
+func draw(st: BattleDrawState):
 	if currentSystem != null:
 		for s in currentSystem:
 			var psp = s.getSystem()
-			psp.draw(g)
-	attackText.draw(g)
+			psp.draw(st)
+	attackText.draw(st)
 
 
 ## Updates the current particle systems: each packet's step, which emits its

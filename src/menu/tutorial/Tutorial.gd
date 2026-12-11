@@ -92,3 +92,31 @@ func show_page(g):
 		view.show_page(dimTint, paper.getGodotTexture() if paper != null else null,
 				Vector2i(x - 35, IMAGE_HEIGHT), paperTint, Dialog._text(title), titleColor,
 				rows.words, rows.icons, mat, bold)
+
+
+## drawTopLayer in a battle (its top layer): show_page's state changes on the
+## battle's drawing state, and the top layer's next Tutorial node shows the
+## page (BattleLayers.show_top).
+func show_top_page(st: BattleDrawState) -> void:
+	if not active or chapter == null:
+		return
+	var mat := st.canvas_material()
+	st.color = Color(1, 1, 1, .5)
+	var dimTint := st.color
+	st.skip_image(Graphics.fadeImage)
+	st.color = Color(1, 1, 1, 1)
+	var x: int = int(IMAGE_X) + AbstractPage.xoffset
+	var paperTint := st.color
+	var paper := st.skip_image(AbstractPage.images[15])
+	Graphics.setFontSize(34)
+	Graphics.setTextColor(0)
+	var l = chapter.getCurrentPage()
+	st.start_text(1.0, 0.0)
+	var titleColor := Graphics.text_color(st.text_alpha)
+	st.finish_text()
+	Graphics.setFontSize(26)
+	var bold := Graphics.font_bold()
+	var rows := Row.place_rows_in(st, l)
+	BattleLayers.show_top(TUTORIAL_VIEW).show_page(dimTint,
+			paper.getGodotTexture() if paper != null else null, Vector2i(x - 35, IMAGE_HEIGHT),
+			paperTint, Dialog._text(title), titleColor, rows.words, rows.icons, mat, bold)

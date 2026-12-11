@@ -43,7 +43,7 @@ func createCoords(saveW = null, saveH = null, handW = null, handH = null):
 
 
 ## Initiates the drawings of the progress bar.
-func initDraw(g: Graphics):
+func initDraw(st: BattleDrawState):
 	loadTexture(Values.BattleBarImages, "emptyBar.png", 0)
 	loadTexture(Values.BattleBarImages, "white.png", 1)
 	loadTexture(Values.BattleBarImages, "overlay.png", 2)
@@ -51,29 +51,25 @@ func initDraw(g: Graphics):
 	createCoords()
 
 
-## Bridge (phase 4.4's rollout, part 2, step B, docs/ARCHITECTURE.md section
-## 15): the Java draw(Graphics g, float alpha, int mode) (mode: BattleValues.HASTE,
-## SLOW or anything else for default; removed: closing phase 4.4, plan 9.4)
-## without the drawing: the same state changes (the
-## binds, the colours, the last texture coordinates) and the bar's three
-## quads (the empty bar, the fill and the overlay to the percent), each to
-## the PanelQuad of key [owner, part] in its batch's slot.
-func show_bar(g, alpha: float, mode: int, owner: int) -> void:
+## The Java draw(Graphics g, float alpha, int mode) (mode: BattleValues.HASTE,
+## SLOW or anything else for default) at mv: the bar's three quads (the
+## empty bar, the fill in the mode's colour and the overlay in white, to the
+## percent), each to the PanelQuad of key [owner, part] in its batch's slot.
+func show_bar(st: BattleDrawState, mv: Transform3D, alpha: float, mode: int, owner: int) -> void:
 	if texture[0] != null:
-		BattleLayers.show_quad([owner, &"bar"],
-				Utils3D.place_3d(g, texture[0].getTexture(), coordList[0]))
+		BattleLayers.show_quad([owner, &"bar"], st.tex_quad(mv, texture[0].getTexture(), coordList[0]))
 	match mode:
 		BattleValues.HASTE:
-			g.setColor(GREEN[0], GREEN[1], GREEN[2], alpha)
+			st.color = Color(GREEN[0], GREEN[1], GREEN[2], alpha)
 		BattleValues.SLOW:
-			g.setColor(RED[0], RED[1], RED[2], alpha)
+			st.color = Color(RED[0], RED[1], RED[2], alpha)
 		_:
-			g.setColor(color[0], color[1], color[2], alpha)
+			st.color = Color(color[0], color[1], color[2], alpha)
 	BattleLayers.show_quad([owner, &"bar_fill"],
-			Utils3D.place_3d_part(g, texture[1].getTexture(), coordList[0], percent, width))
-	g.setColor(1, 1, 1, alpha)
+			st.part_quad(mv, texture[1].getTexture(), coordList[0], percent, width))
+	st.color = Color(1, 1, 1, alpha)
 	BattleLayers.show_quad([owner, &"bar_overlay"],
-			Utils3D.place_3d_part(g, texture[2].getTexture(), coordList[0], percent, width))
+			st.part_quad(mv, texture[2].getTexture(), coordList[0], percent, width))
 
 
 ## Updates the progress bar with the given progress (0 to 100).

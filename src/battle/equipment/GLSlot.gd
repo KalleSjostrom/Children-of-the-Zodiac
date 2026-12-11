@@ -24,9 +24,9 @@ func _init(slot1 = null, slot2 = null, x = null) -> void:
 
 
 ## Loads the textures and creates the position coordinates (and draws both
-## sides once, stray quads at the modelview of the moment, as the original).
-## Bridge (phase 4.4's rollout, part 3): PanelQuads in their batches' slots.
-func initDraw(g: Graphics):
+## sides once, stray quads at the modelview of the moment, the starter's, as
+## the original): PanelQuads in their batches' slots.
+func initDraw(st):
 	loadTextures()
 	createCoordList(2)
 
@@ -38,8 +38,8 @@ func initDraw(g: Graphics):
 	copyCoords(1, 0, Y)
 	createCoordFor(0.001, 0.001, 1, Z)
 
-	show_tex(g, [get_instance_id(), &"init_front"], 0, 0, true)
-	show_tex(g, [get_instance_id(), &"init_back"], 1, 1, false)
+	show_tex(st, st.view, [get_instance_id(), &"init_front"], 0, 0, true)
+	show_tex(st, st.view, [get_instance_id(), &"init_back"], 1, 1, false)
 
 
 ## Loads the textures used: the first slot as first texture and the second
@@ -57,22 +57,20 @@ func loadTextures():
 
 
 ## Java overloads: draw(Graphics g) (empty) and draw(Graphics g, float y).
-## Draws the slot at the given y position. Loads the identity matrix.
-## Bridge (phase 4.4's rollout, part 3): the side drawn is a PanelQuad in its
-## batch's slot (show_tex); the matrix calls stay. Step C, part 3: the turn's
+## Draws the slot at the given y position, turned about y: the side drawn is
+## a PanelQuad in its batch's slot (show_tex). Step C, part 3: the turn's
 ## step on the slot's Flip (update) stays here, where the legacy stepped it.
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
+func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 	if alpha == null:
 		return
 	var y: float = alpha
 	update()
-	g.loadIdentity()
-	g.translate(xPos, y, BattleValues.STANDARD_Z_DEPTH - 0.001)
-	g.rotate(getRotation(), 0, 1, 0)
+	var mv := BattleDrawState.turned(BattleDrawState.at(xPos, y, BattleValues.STANDARD_Z_DEPTH - 0.001),
+			getRotation(), 0, 1, 0)
 	if currentList == 0:
-		show_tex(g, [get_instance_id(), &"side"], 0, 0, true)
+		show_tex(st, mv, [get_instance_id(), &"side"], 0, 0, true)
 	else:
-		show_tex(g, [get_instance_id(), &"side"], 1, 1, false)
+		show_tex(st, mv, [get_instance_id(), &"side"], 1, 1, false)
 
 
 ## Gets the type of slot stored on the given side (GLWeapon.OFFENSE_MODE or

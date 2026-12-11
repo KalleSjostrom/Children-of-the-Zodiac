@@ -10,9 +10,8 @@ extends AbstractDeck
 ##   the battle, part 1). The cards' moves and turns and the slots' flips run
 ##   on nodes too (MovingCard, Flip: part 3), stepped where the legacy
 ##   stepped them (updatePos, GLSlot.draw).
-## * drawTopCard(): without arguments it is the Java private drawTopCard()
-##   (takes the top card from the pile); with (g, deck) it is
-##   AbstractDeck.drawTopCard(g, deck).
+## * drawTopCard(): the Java private drawTopCard() (takes the top card from
+##   the pile); the Java's drawTopCard(g, deck) is AbstractDeck.show_top_card.
 ## * hasRoomFor(t) and hasRoomFor(t, undecided).
 
 const SAVED_CARD = -1
@@ -40,10 +39,10 @@ func _init() -> void:
 	instantHide()
 
 
-func initDraw(g: Graphics):
-	super.initDraw(g)
-	weaponDeck.initDraw(g)
-	initCards(g)
+func initDraw(st):
+	super.initDraw(st)
+	weaponDeck.initDraw(st)
+	initCards(st)
 
 
 ## Java update(Character c) (see the header).
@@ -84,17 +83,16 @@ func setWeaponDeck(deck):
 
 
 ## Draws the weapon, the slots, the cards, the pointer and, while cards are
-## shown, the gradient and the texts. Bridge (phase 4.4's rollout, part 3):
-## the 3D parts are PanelQuads in their batches' slots (the twins of GLSlot,
-## AbstractDeck, GLCard; the gradient through Graphics.place_gradient). Part
-## 4: the texts are a MenuText node on the UI layer in the frame's 2D order
+## shown, the gradient and the texts: the 3D parts are PanelQuads in their
+## batches' slots (GLSlot, AbstractDeck, GLCard; the gradient
+## BattleDrawState.gradient), the texts a MenuText node of the battle's 2D
 ## (_show_lines).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
-	weaponDeck.draw(g)
-	super.draw(g)
-	drawDeck(g, shownCards, BattleValues.CARD_SELECTED_OFFSET)
-	drawSavedCard(g)
-	drawTopCard(g, deckCards)
+func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
+	weaponDeck.draw(st)
+	super.draw(st)
+	drawDeck(st, shownCards, BattleValues.CARD_SELECTED_OFFSET)
+	drawSavedCard(st)
+	show_top_card(st, deckCards)
 	var c = null
 	if shownCards.size() > 0:
 		if selectedCard != -1:
@@ -107,73 +105,71 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 		var yBottom: float = -0.145 + getYtrans()
 		var yTop: float = 0.146 + getYtrans()
 
-		BattleLayers.show_quad([get_instance_id(), &"back"], g.place_gradient(
+		BattleLayers.show_quad([get_instance_id(), &"back"], st.gradient(Transform3D.IDENTITY,
 				Vector3f.ZERO, CreatureRow.BACK_ALPHA_TOP, CreatureRow.BACK_ALPHA_BOTTOM,
-				xRight, xLeft, yBottom, yTop, true, true))
+				xRight, xLeft, yBottom, yTop, true))
 
 		if c != null:
-			_show_lines(g, c)
+			_show_lines(st, c)
 
 
-## Bridge (phase 4.4's rollout, part 4, step B, docs/ARCHITECTURE.md section
-## 15): the deck's lines without the drawing (the Java's drawMultiString and
-## drawMultiCenteredText calls: the card's name at 34, the
-## pile's count at 50 centred, the card's two info lines and "Deck" at 24,
-## each black copy 2 px down and to the right at the text alpha, then white at
-## alpha 1): the same text state changes in the same order (startText,
-## setTextColorAndApply, finishText), the lines shown by the battle's next
-## MenuText in the order they were drawn, in the material of the 2D state
-## here (BattleLayers.show_lines).
-func _show_lines(g, c) -> void:
+## The deck's lines (the Java's drawMultiString and drawMultiCenteredText
+## calls: the card's name at 34, the pile's count at 50 centred, the card's
+## two info lines and "Deck" at 24, each black copy 2 px down and to the right
+## at the text alpha, then white at alpha 1), with the text state's changes in
+## their order (startText, setTextColorAndApply, finishText), shown by the
+## battle's next MenuText in the order they were drawn, in the material of
+## the state here (BattleLayers.show_lines).
+func _show_lines(st: BattleDrawState, c) -> void:
 	var lines: Array = []
 	var x: int = 760
-	g.startText(-1, 0, 34)
+	st.start_text(-1, 0, 34)
 	var y: int = J.round(660 + 200 * (-getYtrans() - 0.65))
 	var y2: int = y + 40
-	g.place_multi_string(lines, c.getName(), x + 2, y + 2)
-	g.setTextColorAndApply(1, 1)
-	g.place_multi_string(lines, c.getName(), x, y)
-	g.finishText()
+	st.place_multi_string(lines, c.getName(), x + 2, y + 2)
+	st.set_text_color_alpha(1, 1)
+	st.place_multi_string(lines, c.getName(), x, y)
+	st.finish_text()
 
-	g.startText(-1, 0, 50)
+	st.start_text(-1, 0, 50)
 	var size: int = deckCards.size()
 	var textx: int = 70
 	if size > 0:
 		if size >= 10 and size <= 19:
 			textx -= 5
-		g.place_multi_centered_text(lines, str(deckCards.size()), y + 62, textx + 2)
-		g.setTextColorAndApply(1, 1)
-		g.place_multi_centered_text(lines, str(deckCards.size()), y + 60, textx)
-	g.finishText()
+		st.place_multi_centered_text(lines, str(deckCards.size()), y + 62, textx + 2)
+		st.set_text_color_alpha(1, 1)
+		st.place_multi_centered_text(lines, str(deckCards.size()), y + 60, textx)
+	st.finish_text()
 	textx = 47
 	var texty: int = y + 10
 
-	g.startText(-1, 0, 24)
+	st.start_text(-1, 0, 24)
 	var info: Array = c.getVeryShortInfo()
-	g.place_multi_string(lines, info[0], x + 2, y2 + 2)
-	g.place_multi_string(lines, info[1], x + 2, y2 + 27)
-	g.place_multi_string(lines, "Deck", textx + 2, texty + 2)
-	g.setTextColorAndApply(1, 1)
-	g.place_multi_string(lines, info[0], x, y2)
-	g.place_multi_string(lines, info[1], x, y2 + 25)
-	g.place_multi_string(lines, "Deck", textx, texty)
-	g.finishText()
+	st.place_multi_string(lines, info[0], x + 2, y2 + 2)
+	st.place_multi_string(lines, info[1], x + 2, y2 + 27)
+	st.place_multi_string(lines, "Deck", textx + 2, texty + 2)
+	st.set_text_color_alpha(1, 1)
+	st.place_multi_string(lines, info[0], x, y2)
+	st.place_multi_string(lines, info[1], x, y2 + 25)
+	st.place_multi_string(lines, "Deck", textx, texty)
+	st.finish_text()
 	if not lines.is_empty():
-		BattleLayers.show_lines(lines, g.canvas_material())
+		BattleLayers.show_lines(lines, st.canvas_material())
 
 
-func initCards(g):
+func initCards(st: BattleDrawState):
 	for i in allCards.size():
-		allCards[i].initDraw(g)
+		allCards[i].initDraw(st)
 
 
-func drawSavedCard(g):
+func drawSavedCard(st: BattleDrawState):
 	if savedCard != null:
 		if selectedCard == -1:
-			savedCard.draw(g, getYtrans() + BattleValues.CARD_SELECTED_OFFSET)
-			drawHand(g, nrOfSlots, 0.05)
+			savedCard.draw(st, getYtrans() + BattleValues.CARD_SELECTED_OFFSET)
+			drawHand(st, nrOfSlots, 0.05)
 		else:
-			savedCard.draw(g, getYtrans())
+			savedCard.draw(st, getYtrans())
 
 
 func getShowCards():
@@ -322,10 +318,7 @@ func shuffleAndDeal():
 	fill()
 
 
-func drawTopCard(g = null, deck = null):
-	if g != null:
-		super.drawTopCard(g, deck)
-		return null
+func drawTopCard():
 	if deckCards.size() == 0:
 		return null
 	return J.removeAt(deckCards, 0)

@@ -40,51 +40,51 @@ func _setValues(p_back, x, y, p_scale, p_alpha) -> void:
 	self.alpha = float(p_alpha)
 
 
-# Bridge (phase 4.4 step B, docs/ARCHITECTURE.md section 15): the result and
-# spoils screens' drawing without the drawing. The twins make the drawing's
-# state changes in the same order and show, where each part was drawn, its
-# UI node (Graphics.show_ui, the UI layer; pooled per scene and occurrence).
+# The result and spoils screens are drawn as nodes of the battle's top layer
+# (BattleLayers.show_top, in the frame's order), their state changes in the
+# same order on the battle's drawing state (BattleDrawState, phase 5's
+# battle part, docs/ARCHITECTURE.md section 15).
 
 ## The nodes of the screens: the background (a LevelBar: the scaled image as
 ## its legacy quad) and the played cards; the lines are MenuText nodes
-## (AbstractPage.show_lines), the dim a Fade node (Graphics.show_fade).
+## (show_lines), the dim a Fade node (BattleDrawState.show_fade).
 const BACK_VIEW := "res://scenes/ui/LevelBar.tscn"
 const CARD_VIEW := "res://scenes/ui/CardView.tscn"
 
 
-## The Java drawBackground without the drawing: the dim (fadeOldSchool's colour and
-## bind: a Fade node on the UI layer, the screen's lines and cards drawn over
-## it), setColor(1), the background's bind; the frame's next LevelBar shows
-## the background at its scale as the legacy quad (Graphics.place_image_part
-## with percent 1: a TextureRect of an image scaled up is 1/255 off on a few
-## pixels, plan 12).
-func show_background(g) -> void:
-	g.show_fade(alpha, Graphics.UI_LAYER)
-	g.setColor(1)
+## The Java drawBackground: the dim (fadeOldSchool's colour and bind: the
+## screen's lines and cards drawn over it), setColor(1), the background's
+## bind; the next LevelBar shows the background at its scale as the legacy
+## quad (place_image_part with percent 1: a TextureRect of an image scaled up
+## is 1/255 off on a few pixels, plan 12).
+func show_background(st: BattleDrawState) -> void:
+	st.show_fade(alpha)
+	st.set_grey(1)
 	var t: GameTexture = ImageHandler.getTexture(background)
 	var placed: Array = [] if t == null \
-			else g.place_image_part(background, bx, by, t.getWidth(), t.getHeight(), scale, 1.0)
-	var view = g.show_ui(BACK_VIEW, Graphics.UI_LAYER)
-	if view != null:
-		view.show_parts([placed], g.canvas_material())
+			else st.place_image_part(background, bx, by, t.getWidth(), t.getHeight(), scale, 1.0)
+	BattleLayers.show_top(BACK_VIEW).show_parts([placed], st.canvas_material())
 
 
-## drawWithShadow(text, x, y[, c]) without the drawing
-## (Graphics.place_with_shadow: its text colours and drawString's
-## setColor(color)): its two lines for AbstractPage.show_lines, the shadow (1
-## px down and to the right) first.
-static func shadow_lines(g, text, x: int, y: int, c = null) -> Array:
-	return _pair(g, str(text), x, y, g.place_with_shadow(c))
+## The next MenuText of the top layer shows lines (AbstractPage.show_lines').
+static func show_lines(st: BattleDrawState, lines: Array) -> void:
+	BattleLayers.show_top(AbstractPage.MENU_TEXT_VIEW).show_lines(lines, st.canvas_material())
 
 
-## drawValueWithShadow(value, x, y, c) without the drawing
-## (Graphics.place_value_with_shadow): its two lines, the shadow first.
-static func value_lines(g, value: int, x: int, y: int, c: Color) -> Array:
-	return _pair(g, str(value), x, y, g.place_value_with_shadow(value, c))
+## drawWithShadow(text, x, y[, c]) placed (its text colours and drawString's
+## setColor(color)): its two lines for show_lines, the shadow (1 px down and
+## to the right) first.
+static func shadow_lines(st: BattleDrawState, text, x: int, y: int, c = null) -> Array:
+	return _pair(str(text), x, y, st.place_with_shadow(c))
 
 
-static func _pair(g, text: String, x: int, y: int, colors: Array[Color]) -> Array:
-	var size: int = g.getFontSize()
+## drawValueWithShadow(value, x, y, c) placed: its two lines, the shadow first.
+static func value_lines(st: BattleDrawState, value: int, x: int, y: int, c: Color) -> Array:
+	return _pair(str(value), x, y, st.place_value_with_shadow(value, c))
+
+
+static func _pair(text: String, x: int, y: int, colors: Array[Color]) -> Array:
+	var size: int = Graphics.getCurrentFontSize()
 	var bold := Graphics.font_bold()
 	return [[text, Vector2i(x + 1, y + 1), size, colors[0], bold, HORIZONTAL_ALIGNMENT_LEFT],
 			[text, Vector2i(x, y), size, colors[1], bold, HORIZONTAL_ALIGNMENT_LEFT]]

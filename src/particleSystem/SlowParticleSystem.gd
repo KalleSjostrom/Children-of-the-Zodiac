@@ -16,18 +16,18 @@ func update(elapsedTime, body = null):
 	hourTheta += 60.0 * elapsedTime
 	minuteTheta += 720.0 * elapsedTime
 
-func start(g):
+func start(st: BattleDrawState):
 	pass
 
-func end(g):
+func end(st: BattleDrawState):
 	pass
 
-## Bridge (phase 4.4's rollout, part 5, step B, docs/ARCHITECTURE.md section
-## 15): the clock's quad and each hand's (Java: the particle drawn in a
-## beginQuads/end block of its own) are a PanelQuad in the slot of their batch
+## The clock's quad and each hand's (Java: the particle drawn in a
+## beginQuads/end block of its own, from the identity moved to the source,
+## the hands turned) are a PanelQuad in the slot of their batch
 ## (Particle.show_particle); the coroutine still starts in the first draw, and
 ## the particle's position and life are set as before.
-func draw(g, t = null, pPos = null):
+func draw(st, t = null, pPos = null):
 	if not hasInited:
 		loadGLTextures()
 		hasInited = true
@@ -36,30 +36,22 @@ func draw(g, t = null, pPos = null):
 		for p in particles:
 			p.setLife(0.0001)
 		_animate()
-	g.push()
-	g.translate(settings.getVector(AnimSettings.SOURCE))
+	var source = settings.getVector(AnimSettings.SOURCE)
+	var at_source := BattleDrawState.at(source.x, source.y, source.z)
 	var p = particles[0]
 	p.setPosition(Vector3f.new())
-	bindTexture(g, 0)
+	bindTexture(st, 0)
 	var l: float = p.getLife()
-	p.show_particle(g, [get_instance_id(), &"clock"])
+	p.show_particle(st, at_source, [get_instance_id(), &"clock"])
 	p.setLife(l + 0.5)
-	g.pop()
 
-	g.push()
-	g.translate(settings.getVector(AnimSettings.SOURCE))
+	# For FPS = 60, angle+=2 for FPS = 30
+	bindTexture(st, 1)
+	p.show_particle(st, BattleDrawState.turned(at_source, hourTheta, 0, 0, 1), [get_instance_id(), &"hour"])
 
-	g.rotate(hourTheta, 0, 0, 1) # For FPS = 60, angle+=2 for FPS = 30
-	bindTexture(g, 1)
-	p.show_particle(g, [get_instance_id(), &"hour"])
-	g.pop()
-
-	g.push()
-	g.translate(settings.getVector(AnimSettings.SOURCE))
-	g.rotate(minuteTheta, 0, 0, 1)
-	bindTexture(g, 2)
-	p.show_particle(g, [get_instance_id(), &"minute"])
-	g.pop()
+	bindTexture(st, 2)
+	p.show_particle(st, BattleDrawState.turned(at_source, minuteTheta, 0, 0, 1),
+			[get_instance_id(), &"minute"])
 
 	p.setLife(l)
 

@@ -33,23 +33,25 @@ func init(boss):
 		creatures3D.append(creature)
 
 
-func initDraw(g: Graphics):
+func initDraw(st: BattleDrawState):
 	for i in creatures3D.size():
-		creatures3D[i].initDraw(g)
+		creatures3D[i].initDraw(st)
 
 
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
-	translate(g)
-	drawBack(g)
+## Draws the row's gradient and its creatures, each moved from the one
+## before (translateCreature).
+func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
+	var mv := placed()
+	drawBack(st, mv)
 	for i in creatures3D.size():
-		creatures3D[i].draw(g)
-		translateCreature(g)
-		g.setColor(1)
+		mv = creatures3D[i].draw_at(st, mv)
+		mv = translateCreature(mv)
+		st.set_grey(1)
 
 
-func updateTexture(g):
+func updateTexture():
 	for i in creatures3D.size():
-		creatures3D[i].updateTexture(g)
+		creatures3D[i].updateTexture()
 
 
 ## Removes every 3D creature that is not alive.
@@ -70,8 +72,8 @@ func size():
 	return creatures3D.size()
 
 
-## Abstract.
-func drawBack(g):
+## Abstract: the row's gradient at mv.
+func drawBack(st: BattleDrawState, mv: Transform3D):
 	pass
 
 
@@ -95,6 +97,6 @@ func getRowPos():
 	return [0.0, 0.0]
 
 
-## Abstract: translates between the drawing of two creatures.
-func translateCreature(g):
-	pass
+## Abstract: mv moved between the drawing of two creatures.
+func translateCreature(mv: Transform3D) -> Transform3D:
+	return mv

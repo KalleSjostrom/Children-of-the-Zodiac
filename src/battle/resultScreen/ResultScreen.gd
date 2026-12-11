@@ -46,42 +46,39 @@ func calcResult(hitElements):
 			attack[index][h.getType()] += 0 if att == -2 else att
 
 
-## Draws the result screen on the given graphics. Bridge (phase 4.4 step B,
-## docs/ARCHITECTURE.md section 15): the drawing's state changes in the same
-## order (the background's, the font size 26, each line's text colours and
-## setColor(color), the cards' binds) and its nodes in the frame's order: the
-## background (show_background), a MenuText with every line over its shadow,
-## a CardView per played card (AbstractCard.place_at at the Java drawCard's
-## 0.7).
-func drawResult(g):
-	show_background(g)
+## Draws the result screen (the battle's top layer): the drawing's state
+## changes in the same order (the background's, the font size 26, each line's
+## text colours and setColor(color), the cards' binds) and its nodes in the
+## frame's order: the background (show_background), a MenuText with every
+## line over its shadow, a CardView per played card (AbstractCard.place_at
+## at the Java drawCard's 0.7).
+func drawResult(st: BattleDrawState):
+	show_background(st)
 
 	var x: Array = X_POS
 	var y: Array = Y_POS
 
-	g.setFontSize(26)
+	Graphics.setFontSize(26)
 	var lines := []
-	lines += shadow_lines(g, "Result", x[0], y[0])
-	lines += shadow_lines(g, "Attack", x[0], y[1])
-	lines += shadow_lines(g, "Magic", x[0], y[2])
-	lines += shadow_lines(g, "Support", x[0], y[3])
-	lines += shadow_lines(g, "Total", x[0], y[4])
+	lines += shadow_lines(st, "Result", x[0], y[0])
+	lines += shadow_lines(st, "Attack", x[0], y[1])
+	lines += shadow_lines(st, "Magic", x[0], y[2])
+	lines += shadow_lines(st, "Support", x[0], y[3])
+	lines += shadow_lines(st, "Total", x[0], y[4])
 
 	for i in range(team.size()):
 		var c = team[i]
-		lines += shadow_lines(g, c.getName(), x[i + 1], y[0])
+		lines += shadow_lines(st, c.getName(), x[i + 1], y[0])
 		var color: Color
 		for j in range(3):
 			color = JColor.red if j < 2 else JColor.green
-			lines += value_lines(g, attack[i][j], x[1 + i], y[j + 1], color)
+			lines += value_lines(st, attack[i][j], x[1 + i], y[j + 1], color)
 		var total: int = attack[i][0] + attack[i][1] - attack[i][2]
 		color = JColor.red if total > 0 else JColor.green
-		lines += value_lines(g, absi(total), x[i + 1], y[4], color)
-	AbstractPage.show_lines(g, lines)
+		lines += value_lines(st, absi(total), x[i + 1], y[4], color)
+	show_lines(st, lines)
 	for i in range(cards.size()):
 		var c = cards[i]
 		if c != null:
-			var images: Array = c.place_at(g, 175 + (i * 80), 385, 0.7)
-			var view = g.show_ui(CARD_VIEW, Graphics.UI_LAYER)
-			if view != null:
-				view.show_card(images, [], g.canvas_material())
+			var images: Array = c.place_at(st, 175 + (i * 80), 385, 0.7)
+			BattleLayers.show_top(CARD_VIEW).show_card(images, [], st.canvas_material())

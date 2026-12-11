@@ -74,23 +74,21 @@ func createCoords(saveW = null, saveH = null, handW = null, handH = null):
 
 
 ## Loads the texture and sets the size.
-func initDraw(g: Graphics):
+func initDraw(st):
 	texture[0] = ImageHandler.getTexture(Values.MenuImages + "hand1.png")
 
 	setSize(0, BattleValues.HAND_SCALE)
 	createCoords()
 
 
-## Draws the hand at the marked creature (turned for a party member).
-## Bridge (phase 4.4's rollout, part 3): a PanelQuad in its batch's slot
-## (show_tex).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
+## Draws the hand at the marked creature (turned for a party member): a
+## PanelQuad in its batch's slot (show_tex).
+func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 	if showing and not done:
-		g.loadIdentity()
-		g.translate(pos[currentPos][0], pos[currentPos][1], -2)
+		var mv := BattleDrawState.at(pos[currentPos][0], pos[currentPos][1], -2)
 		if not isEnemySelected():
-			g.rotate(-90, 0, 0, 1)
-		show_tex(g, [get_instance_id(), &"hand"], 0, 0)
+			mv = BattleDrawState.turned(mv, -90, 0, 0, 1)
+		show_tex(st, mv, [get_instance_id(), &"hand"], 0, 0)
 
 
 ## Moves the hand to the next creature (wrapping within the selected team).

@@ -45,6 +45,43 @@ func place_words(g) -> Array:
 		offset += Graphics.getStringWidth(s) + 7
 	return words
 
+## place_rows on a battle's drawing state (Tutorial.show_top_page).
+static func place_rows_in(st: BattleDrawState, rows) -> Dictionary:
+	var words := []
+	var icons := []
+	st.start_text()
+	for r in rows:
+		words.append_array(r.place_words_in(st))
+	st.finish_text()
+	for r in rows:
+		if r.icon != null:
+			var placed: Array = r.icon.place_icon_in(st, r.x, r.y)
+			if not placed.is_empty():
+				icons.append(placed)
+	return {"words": words, "icons": icons}
+
+
+## place_words on a battle's drawing state (a battle's tutorial).
+func place_words_in(st: BattleDrawState) -> Array:
+	var words := []
+	var offset: int = 0
+	for i in range(row.size()):
+		var s: String = row[i]
+		if colorMap != null:
+			var c = colorMap.get(i)
+			if c != null:
+				st.set_text_color_alpha(0, 1)
+				words.append([s, Vector2i(x + offset + 1, y + 1), Graphics.text_color(st.text_alpha)])
+				st.set_text_color_alpha(c)
+			else:
+				st.set_text_color_alpha(0, 1)
+		else:
+			st.set_text_color_alpha(0, 1)
+		words.append([s, Vector2i(x + offset, y), Graphics.text_color(st.text_alpha)])
+		offset += Graphics.getStringWidth(s) + 7
+	return words
+
+
 ## Bridge (phase 3 step B): drawRows (the rows' words between startText and
 ## finishText, then their icons; the legacy draw, drawIcon and drawRows are
 ## removed: closing phase 4.2, plan 9.2) without the drawing (place_words,

@@ -35,13 +35,13 @@ func update(elapsedTime, body = null):
 			color_.x = c / 3 + 0.6
 			color_.z = c / 3 + 0.6
 
-func start(g):
+func start(st: BattleDrawState):
 	pass
 
-func end(g):
+func end(st: BattleDrawState):
 	pass
 
-func draw(g, t = null, pPos = null):
+func draw(st, t = null, pPos = null):
 	if not destroyed:
 		if getEnemy() != null:
 			var e = getEnemy()

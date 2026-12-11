@@ -10,7 +10,7 @@ extends RefCounted
 ## (startName; BattleEnemy.startNodes); setAttackName, show, hide and the
 ## draw's reads go to it, and the draw steps it where the legacy stepped pos.
 
-## Bridge (phase 4.4's rollout, part 4): the node of a line over its shadow.
+## The node of a line over its shadow.
 const SHADOW_TEXT := "res://scenes/ui/ShadowText.tscn"
 const Y_POS = 735
 var pos: int = 0
@@ -58,8 +58,8 @@ func _nameEnded() -> void:
 	name_slide = null
 
 
-func initDraw(g):
-	ab.initDraw(g)
+func initDraw(st: BattleDrawState):
+	ab.initDraw(st)
 
 
 func show():
@@ -81,32 +81,30 @@ func hide():
 
 
 ## Draws the background and, while it shows, the name sliding in (its node's
-## step, NameSlide.step: 60 px a draw at 60 draws a second). Bridge (phase
-## 4.4's rollout, part 4, step B, docs/ARCHITECTURE.md section 15): each
-## drawWithShadow is a ShadowText node on the UI layer in the frame's 2D order
-## (_show_with_shadow: the same state changes).
-func draw(g):
-	ab.draw(g)
+## step, NameSlide.step: 60 px a draw at 60 draws a second). Each
+## drawWithShadow is a ShadowText node in the battle's 2D
+## (_show_with_shadow).
+func draw(st: BattleDrawState):
+	ab.draw(st)
 	assert(name_slide != null, "Attack: a battle's attack name slides on its node")
 	if name_slide != null and name_slide.shown:
-		g.loadIdentity()
-		g.setFontSize(46)
+		Graphics.setFontSize(46)
 		name_slide.step()
 		var x: int = int(name_slide.pos)
 		var shadowX: int = dest + absi(x - dest)
-		_show_with_shadow(g, shadowX + 3, Y_POS + 3, JColor.BLACK)
-		_show_with_shadow(g, x, Y_POS)
+		_show_with_shadow(st, shadowX + 3, Y_POS + 3, JColor.BLACK)
+		_show_with_shadow(st, x, Y_POS)
 
 
-## Bridge (phase 4.4's rollout, part 4): Graphics.drawWithShadow(name, x, y,
-## c) without the drawing (Graphics.place_with_shadow: the text colours and drawString's
-## setColor(color) after each line), shown by the battle's next ShadowText
-## (BattleLayers.show_ui) at the size and in the font set now, in the material of the
-## 2D state here (the alpha test BattleEnemy.draw sets: GREATER .1). Nothing
-## is shown for an empty name (the legacy drawing draws nothing then).
-func _show_with_shadow(g, x: int, y: int, c = null) -> void:
-	var mat: Material = g.canvas_material()
-	var colours: Array[Color] = g.place_with_shadow(c)
+## drawWithShadow(name, x, y, c) (BattleDrawState.place_with_shadow: the
+## text colours and drawString's grey colour after each line), shown by the
+## battle's next ShadowText (BattleLayers.show_ui) at the size and in the
+## font set now, in the material of the state here (the alpha test
+## BattleEnemy.draw sets: GREATER .1). Nothing is shown for an empty name
+## (the legacy drawing draws nothing then).
+func _show_with_shadow(st: BattleDrawState, x: int, y: int, c = null) -> void:
+	var mat: Material = st.canvas_material()
+	var colours: Array[Color] = st.place_with_shadow(c)
 	var text := str(name)
 	if text == "":
 		return

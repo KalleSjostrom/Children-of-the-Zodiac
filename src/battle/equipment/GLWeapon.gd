@@ -56,26 +56,27 @@ func startFlips() -> Array[Node]:
 	return nodes
 
 
-func initDraw(g: Graphics):
-	icon.initDraw(g)
+func initDraw(st):
+	icon.initDraw(st)
 	for i in slots.size():
-		slots[i].initDraw(g)
+		slots[i].initDraw(st)
 
 
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
-	super.translate(g)
-	icon.draw(g, getYtrans())
+## The icon, the slots and the cards (with the alpha test GREATER .5, which
+## stays GREATER 0 after them).
+func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
+	icon.draw(st, getYtrans())
 	for i in slots.size():
-		slots[i].draw(g, getYtrans())
-	g.setAlphaFunc(0.5)
-	drawDeck(g, cards)
-	g.setAlphaFunc(0)
+		slots[i].draw(st, getYtrans())
+	st.set_alpha_greater(0.5)
+	drawDeck(st, cards)
+	st.set_alpha_greater(0)
 
 
 ## Draws all the cards in the given deck.
-func drawDeck(g, deck, a = null):
+func drawDeck(st: BattleDrawState, deck, a = null):
 	for i in deck.size():
-		deck[i].draw(g, getYtrans())
+		deck[i].draw(st, getYtrans())
 
 
 ## Computes how many free slots there are of each type (Slot types as index).

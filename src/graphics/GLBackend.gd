@@ -19,12 +19,6 @@ extends RefCounted
 ## depth buffer and the blending with the scene, as it shared one chunk with
 ## the legacy walls.
 ##
-## Bridge (step C of the battle, part 6, docs/ARCHITECTURE.md section 15): a
-## battle's scene places its own layers (BattleLayers): its first takes the
-## scene chunk's next slots (scene_slot), its 2D takes one slot of the frame's
-## 2D order (show_canvas), and the frame's 3D after it goes on in the layer
-## the battle's drawing ended in (continue_scene_chunk, continue_3d_in).
-##
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): a node of new
 ## code on a layer above LegacyLayer (a dialog box on UI, the fade on
 ## Transition) takes a slot in the frame's 2D order where the legacy drawing
@@ -55,10 +49,6 @@ var _cur_vp: Chunk3D = null
 var scene_3d: Node3D = null
 var _scene_chunk: SceneChunk = null
 var _scene_chunk_used := false
-## Bridge: the chunk of a battle's layer the frame's 3D goes on in
-## (continue_3d_in), and whether it is used this frame.
-var _outer_chunk: OuterChunk = null
-var _outer_chunk_used := false
 
 var _chunk_nodes := {} # show_node key -> [node, frame it was shown in]
 var _frame := 0
@@ -77,10 +67,6 @@ var _ui_count := {} # "<scene path>@<layer>" -> how many of its nodes were shown
 var _ui_shown := {} # node -> true, the nodes shown since the drawing started
 var _ui_warned := false
 
-var _canvas_materials := {} # key -> Material (or null)
-var _shader_cache := {} # render mode key -> Shader
-var _material_cache := {} # material key -> ShaderMaterial
-var _canvas_alpha_shaders := {} # blend -> Shader
 var _premult_material: CanvasItemMaterial
 
 var vp_pixel_size := Vector2i(1024, 768)
@@ -162,9 +148,6 @@ func _start_drawing() -> void:
 	if _scene_chunk != null:
 		_scene_chunk.begin_frame()
 	_scene_chunk_used = false
-	if _outer_chunk != null:
-		_outer_chunk.begin_frame()
-	_outer_chunk_used = false
 	scene_3d = null
 	_cur_kind = 0
 	_cur_ci = RID()
@@ -186,11 +169,6 @@ func end_frame() -> void:
 			_scene_chunk.end_frame()
 		else:
 			_scene_chunk.set_active(false)
-	if _outer_chunk != null:
-		if _outer_chunk_used:
-			_outer_chunk.end_frame()
-		else:
-			_outer_chunk.set_active(false)
 	for i in range(_vp_used, _vp_pool.size()):
 		_vp_pool[i].set_active(false)
 	for i in range(_ci_used, _ci_pool.size()):
@@ -244,12 +222,12 @@ func _acquire_ci(material: Material) -> RID:
 ## Returns the canvas item to draw 2D primitives with the given blend and
 ## alpha test state on (starting a new chunk if the state changed).
 func ci_2d(additive: bool, alpha_func: int, alpha_ref: float) -> RID:
-	var key := _canvas_key(additive, alpha_func, alpha_ref)
+	var key := LegacyMaterials.canvas_key(additive, alpha_func, alpha_ref)
 	if _cur_kind == 1 and key == _cur_2d_key:
 		return _cur_ci
 	_cur_kind = 1
 	_cur_2d_key = key
-	_cur_ci = _acquire_ci(_canvas_material(key, additive, alpha_func, alpha_ref))
+	_cur_ci = _acquire_ci(LegacyMaterials.canvas_material(additive, alpha_func, alpha_ref))
 	_cur_ci_xform = Transform2D.IDENTITY
 	return _cur_ci
 
@@ -264,8 +242,7 @@ func set_ci_transform(ci: RID, xform: Transform2D) -> void:
 ## alpha test is drawn with (ci_2d's), for a node of new code that draws in
 ## its place (null: the canvas default, alpha blending).
 func canvas_material(additive: bool, alpha_func: int, alpha_ref: float) -> Material:
-	var key := _canvas_key(additive, alpha_func, alpha_ref)
-	return _canvas_material(key, additive, alpha_func, alpha_ref)
+	return LegacyMaterials.canvas_material(additive, alpha_func, alpha_ref)
 
 
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): the node of new
@@ -294,20 +271,6 @@ func show_ui(path: String, layer: int) -> CanvasItem:
 	return node
 
 
-## Bridge (step C of the battle, part 6, docs/ARCHITECTURE.md section 15): a
-## node of new code that orders its own 2D (a battle's canvas, BattleLayers)
-## takes the next slot of the frame's 2D order on the given layer of new code,
-## as a node of show_ui does (moved to the layer the first time); its owner
-## hides it in a frame it does not show it.
-func show_canvas(node: CanvasItem, layer: int) -> void:
-	var parent: CanvasLayer = _level_layers[layer]
-	if node.get_parent() != parent:
-		if node.get_parent() != null:
-			node.get_parent().remove_child(node)
-		parent.add_child(node)
-	_place_ui(node, layer)
-
-
 ## Puts a node of new code next in the frame's 2D order: the legacy 2D drawn
 ## after it goes to its layer's canvas, after it.
 func _place_ui(node: CanvasItem, layer: int) -> void:
@@ -328,71 +291,6 @@ func _hide_ui_nodes() -> void:
 		for node: CanvasItem in _ui_pool[key]:
 			if not _ui_shown.has(node):
 				node.visible = false
-
-
-static func _alpha_passes_all(alpha_func: int, alpha_ref: float) -> bool:
-	match alpha_func:
-		Graphics.GL_ALWAYS, -1:
-			return true
-		Graphics.GL_LEQUAL:
-			return alpha_ref >= 1.0
-		Graphics.GL_LESS:
-			return alpha_ref > 1.0
-		Graphics.GL_GREATER:
-			return alpha_ref < 0.0
-		Graphics.GL_GEQUAL:
-			return alpha_ref <= 0.0
-	return false
-
-
-func _canvas_key(additive: bool, alpha_func: int, alpha_ref: float) -> String:
-	if _alpha_passes_all(alpha_func, alpha_ref):
-		return "add" if additive else "mix"
-	return "%s|%d|%.4f" % ["add" if additive else "mix", alpha_func, alpha_ref]
-
-
-func _canvas_material(key: String, additive: bool, alpha_func: int, alpha_ref: float) -> Material:
-	if _canvas_materials.has(key):
-		return _canvas_materials[key]
-	var mat: Material = null
-	if key == "mix":
-		mat = null
-	elif key == "add":
-		var m := CanvasItemMaterial.new()
-		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		mat = m
-	else:
-		var sm := ShaderMaterial.new()
-		sm.shader = _canvas_alpha_shader(additive)
-		sm.set_shader_parameter("alpha_func", alpha_func)
-		sm.set_shader_parameter("alpha_ref", alpha_ref)
-		mat = sm
-	_canvas_materials[key] = mat
-	return mat
-
-
-func _canvas_alpha_shader(additive: bool) -> Shader:
-	if _canvas_alpha_shaders.has(additive):
-		return _canvas_alpha_shaders[additive]
-	var s := Shader.new()
-	s.code = """shader_type canvas_item;
-render_mode %s;
-uniform int alpha_func = 0;
-uniform float alpha_ref = 0.0;
-void fragment() {
-	float a = COLOR.a;
-	bool pass_test = true;
-	if (alpha_func == 0x0204) { pass_test = a > alpha_ref; }
-	else if (alpha_func == 0x0206) { pass_test = a >= alpha_ref; }
-	else if (alpha_func == 0x0201) { pass_test = a < alpha_ref; }
-	else if (alpha_func == 0x0203) { pass_test = a <= alpha_ref; }
-	else if (alpha_func == 0x0202) { pass_test = a == alpha_ref; }
-	else if (alpha_func == 0x0200) { pass_test = false; }
-	if (!pass_test) { discard; }
-}
-""" % ("blend_add" if additive else "blend_mix")
-	_canvas_alpha_shaders[additive] = s
-	return s
 
 
 # ---------------------------------------------------------------------------
@@ -467,44 +365,6 @@ func show_node(key: Variant, make: Callable) -> GeometryInstance3D:
 	return node
 
 
-## Bridge (step C of the battle, part 6): the sorting offset the next 3D node
-## would get in the current mode's 3D scene: the scene chunk is open, or the
-## next 3D would open it (nothing 2D drawn yet). NAN when the next 3D would go
-## into a SubViewport chunk. A SubViewport chunk of the bridge's own is never
-## open here (a battle's drawing starts after the floor's 3D or 2D).
-func scene_slot() -> float:
-	if _cur_kind == 2:
-		assert(_cur_vp == _scene_chunk, "GLBackend.scene_slot: a SubViewport chunk is open")
-		return _cur_vp.next_slot() if _cur_vp == _scene_chunk else NAN
-	if _order == 0 and not _scene_chunk_used and is_instance_valid(scene_3d):
-		return SceneChunk.BASE
-	return NAN
-
-
-## Bridge (part 6): a battle's drawing ended in its first layer, in the scene
-## (scene_slot): the scene chunk is the current 3D chunk, its next slot at
-## next_offset (after the battle's nodes).
-func continue_scene_chunk(next_offset: float) -> void:
-	var chunk := vp_3d()
-	assert(chunk == _scene_chunk, "GLBackend.continue_scene_chunk: the scene chunk is not the battle's")
-	chunk.skip_to(next_offset)
-
-
-## Bridge (part 6): a battle's drawing ended in a layer of its own (a
-## SubViewport, parent): the current 3D chunk is that layer, its next slot at
-## next_offset, until the next 2D.
-func continue_3d_in(parent: Node, next_offset: float) -> void:
-	if _outer_chunk == null:
-		_outer_chunk = OuterChunk.new()
-	_outer_chunk.attach(parent)
-	_outer_chunk.begin_frame()
-	_outer_chunk.base_offset = next_offset
-	_outer_chunk_used = true
-	_cur_kind = 2
-	_cur_vp = _outer_chunk
-	_cur_2d_key = ""
-
-
 ## Frees the nodes of show_node that were not shown this frame.
 func _free_chunk_nodes() -> void:
 	for key: Variant in _chunk_nodes.keys():
@@ -521,134 +381,9 @@ func break_3d() -> void:
 		_cur_kind = 0
 
 
+## The material of a render state (LegacyMaterials.material_3d).
 func material_3d(st: Dictionary) -> ShaderMaterial:
-	var key := "%d|%d|%d|%d|%d|%d|%d|%d|%d|%.4f|%d" % [
-		st.tex_id, int(st.additive), int(st.depth_test), int(st.depth_write), st.cull,
-		int(st.lit), int(st.fog), int(st.opaque), st.alpha_func, st.alpha_ref, int(st.use_tex)]
-	var m: ShaderMaterial = _material_cache.get(key)
-	if m != null:
-		return m
-	m = ShaderMaterial.new()
-	m.shader = _shader_3d(st.additive, st.depth_test, st.depth_write, st.cull)
-	if st.use_tex and st.texture != null:
-		m.set_shader_parameter("tex", st.texture)
-	m.set_shader_parameter("use_tex", st.use_tex and st.texture != null)
-	m.set_shader_parameter("lit", st.lit)
-	m.set_shader_parameter("fog", st.fog)
-	m.set_shader_parameter("opaque", st.opaque)
-	m.set_shader_parameter("alpha_func", st.alpha_func)
-	m.set_shader_parameter("alpha_ref", st.alpha_ref)
-	_material_cache[key] = m
-	return m
-
-
-func _shader_3d(additive: bool, depth_test: bool, depth_write: bool, cull: int) -> Shader:
-	var key := "%d%d%d%d" % [int(additive), int(depth_test), int(depth_write), cull]
-	if _shader_cache.has(key):
-		return _shader_cache[key]
-	var modes := ["unshaded", "blend_add" if additive else "blend_mix",
-		"depth_draw_always" if depth_write else "depth_draw_never"]
-	# GL front faces are counter clockwise, Godot's are clockwise, so GL's
-	# "cull back faces" is Godot's cull_front.
-	modes.append(["cull_disabled", "cull_front", "cull_back"][cull])
-	if not depth_test:
-		modes.append("depth_test_disabled")
-	var s := Shader.new()
-	s.code = SHADER_3D_TEMPLATE.replace("$MODES", ", ".join(modes))
-	_shader_cache[key] = s
-	return s
-
-
-const SHADER_3D_TEMPLATE := """shader_type spatial;
-render_mode $MODES;
-
-uniform sampler2D tex : filter_linear, repeat_disable;
-uniform bool use_tex = true;
-uniform bool lit = false;
-uniform bool fog = false;
-uniform bool opaque = false;
-uniform int alpha_func = 0;
-uniform float alpha_ref = 0.0;
-
-global uniform vec4 gl_fog_color;
-global uniform vec4 gl_fog_params;
-global uniform vec4 gl_light_model_ambient;
-global uniform vec4 gl_mat_ambient;
-global uniform vec4 gl_mat_diffuse;
-global uniform vec4 gl_mat_emission;
-global uniform vec4 gl_light0_pos;
-global uniform vec4 gl_light0_amb;
-global uniform vec4 gl_light0_dif;
-global uniform vec4 gl_light0_att;
-global uniform vec4 gl_light1_pos;
-global uniform vec4 gl_light1_amb;
-global uniform vec4 gl_light1_dif;
-global uniform vec4 gl_light1_att;
-
-varying vec4 v_color;
-varying vec3 v_eye;
-
-vec3 light_term(vec4 lpos, vec4 amb, vec4 dif, vec4 att, vec3 ep, vec3 en) {
-	vec3 l;
-	float a = 1.0;
-	if (lpos.w != 0.0) {
-		vec3 d = lpos.xyz / lpos.w - ep;
-		float dist = length(d);
-		l = dist > 0.00001 ? d / dist : vec3(0.0, 0.0, 1.0);
-		a = 1.0 / max(att.x + att.y * dist + att.z * dist * dist, 0.00001);
-	} else {
-		float len = length(lpos.xyz);
-		l = len > 0.00001 ? lpos.xyz / len : vec3(0.0);
-	}
-	float ndl = max(dot(en, l), 0.0);
-	return a * (amb.rgb * gl_mat_ambient.rgb + ndl * dif.rgb * gl_mat_diffuse.rgb);
-}
-
-vec3 to_linear(vec3 c) {
-	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
-}
-
-void vertex() {
-	vec3 ep = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_eye = ep;
-	v_color = COLOR;
-	if (lit) {
-		vec3 en = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		vec3 c = gl_mat_emission.rgb + gl_light_model_ambient.rgb * gl_mat_ambient.rgb;
-		if (gl_light0_att.w > 0.5) { c += light_term(gl_light0_pos, gl_light0_amb, gl_light0_dif, gl_light0_att, ep, en); }
-		if (gl_light1_att.w > 0.5) { c += light_term(gl_light1_pos, gl_light1_amb, gl_light1_dif, gl_light1_att, ep, en); }
-		// OpenGL 2 without GL_COLOR_MATERIAL (the original never enables it):
-		// a lit vertex takes the material's colours and its diffuse alpha, not
-		// the current colour (glColor).
-		v_color = vec4(clamp(c, 0.0, 1.0), gl_mat_diffuse.a);
-	}
-}
-
-void fragment() {
-	vec4 c = v_color;
-	if (use_tex) {
-		c *= texture(tex, UV);
-	}
-	bool pass_test = true;
-	if (alpha_func == 0x0204) { pass_test = c.a > alpha_ref; }
-	else if (alpha_func == 0x0206) { pass_test = c.a >= alpha_ref; }
-	else if (alpha_func == 0x0201) { pass_test = c.a < alpha_ref; }
-	else if (alpha_func == 0x0203) { pass_test = c.a <= alpha_ref; }
-	else if (alpha_func == 0x0202) { pass_test = c.a == alpha_ref; }
-	else if (alpha_func == 0x0200) { pass_test = false; }
-	if (!pass_test || c.a <= 0.0) { discard; }
-	if (fog) {
-		float z = length(v_eye);
-		float f;
-		if (gl_fog_params.x < 0.5) { f = exp(-gl_fog_params.y * z); }
-		else if (gl_fog_params.x < 1.5) { f = exp(-pow(gl_fog_params.y * z, 2.0)); }
-		else { f = (gl_fog_params.w - z) / max(gl_fog_params.w - gl_fog_params.z, 0.00001); }
-		c.rgb = mix(gl_fog_color.rgb, c.rgb, clamp(f, 0.0, 1.0));
-	}
-	ALBEDO = to_linear(clamp(c.rgb, 0.0, 1.0));
-	ALPHA = opaque ? 1.0 : c.a;
-}
-"""
+	return LegacyMaterials.material_3d(st)
 
 
 ## One 3D chunk: a pool of mesh instances, one per batch, under parent.
@@ -694,15 +429,6 @@ class Chunk3D extends RefCounted:
 	func reserve_slot() -> float:
 		batches.append({"slot": true})
 		return base_offset + float(batches.size() - 1) * 1000.0
-
-	## The sorting offset the next batch would get.
-	func next_slot() -> float:
-		return base_offset + float(batches.size()) * 1000.0
-
-	## Reserves the slots before offset (a battle's nodes took them).
-	func skip_to(offset: float) -> void:
-		while next_slot() < offset:
-			batches.append({"slot": true})
 
 	func _instance(i: int) -> MeshInstance3D:
 		while instances.size() <= i:
@@ -762,8 +488,7 @@ class SceneChunk extends Chunk3D:
 	func _init() -> void:
 		base_offset = BASE
 
-	## Moves the chunk to another node (a scene's, or a battle layer's
-	## SubViewport: GLBackend.continue_3d_in; the pool of the old one is
+	## Moves the chunk to another node (a scene's; the pool of the old one is
 	## dropped: freed with its scene, or now).
 	func attach(node: Node) -> void:
 		if node == parent:
@@ -780,13 +505,6 @@ class SceneChunk extends Chunk3D:
 			parent = null
 			return
 		super.set_active(active)
-
-
-## A 3D chunk in a battle's layer (continue_3d_in: a SubViewport of the
-## battle's scene, with its camera), from the slot after the battle's nodes.
-class OuterChunk extends SceneChunk:
-	func _init() -> void:
-		base_offset = 0.0
 
 
 ## A 3D chunk of its own: a SubViewport with a camera matching the original

@@ -13,22 +13,20 @@ func createParticle(c = null, p_settings = null):
 		return super.createParticle()
 	return Particle.new(c, p_settings, self)
 
-func start(g):
+func start(st: BattleDrawState):
 	pass
 
-func end(g):
+func end(st: BattleDrawState):
 	pass
 
-func draw(g, t = null, pPos = null):
+func draw(st, t = null, pPos = null):
 	if not hasInited:
 		loadGLTextures()
 		hasInited = true
 
-	bindTexture(g, 0)
-	show_gpu(g)
-	g.beginQuads()
+	bindTexture(st, 0)
+	show_gpu(st)
 	for p in particles:
 		# The GPU system draws them (ParticleSystem.draw): no quads, the same
-		# GL state (as far as the GPU path's smaller pool gives it).
-		p.place_particle(g)
-	g.end()
+		# state (as far as the GPU path's smaller pool gives it).
+		p.place_particle(st)

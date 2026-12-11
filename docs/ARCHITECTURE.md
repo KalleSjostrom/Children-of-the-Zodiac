@@ -186,8 +186,9 @@ Main (Node, src/main/Main.gd)
 │                                   the tutorials, the world map's and the airship's name plate
 │                                   (section 12); the title's, the game over's and the menu
 │                                   pages' nodes, the menu lists, the stores' and the riddles'
-│                                   nodes (section 14); a battle's top layer and the texts
-│                                   among its 3D chunks (section 15)
+│                                   nodes (section 14); a battle's canvas (first: its layers'
+│                                   composites and texts) and its top layer's (last), placed
+│                                   by the battle's scene, not the bridge (section 15)
 ├── Transition (CanvasLayer 3)      the fade, the cutscene texts and the image over the
 │                                   actors, "Paused", "game pad lost" and its menu (sections 12, 14)
 ├── Audio (Node, created by Main)   the sound effect players (SoundPlayer, SFX bus)
@@ -264,6 +265,11 @@ legacy 2D drawn after it is drawn over it (section 12).
   of a SubViewport chunk (`GLBackend.scene_3d`, section 10): it shares the
   depth buffer and the blending with the scene, as it shared one chunk with
   the legacy walls.
+* **A battle draws without the bridge** (phase 5's battle part, section 15):
+  its twins take a `BattleDrawState` from the starter's `g`
+  (`Graphics.state_for_scene`) and hand it back; its scene places its 3D
+  layers, its canvas and its top layer itself, and the starter's 3D after
+  it through the battle (`BattleManager.after_slot`, `show_after`).
 * The Organizer was unchanged in phase 0: the loading gate, exit-after-fade,
   the suspended stack and the previous/current pair work as before. The
   bridge only adds and removes nodes. Since phase 4.3 they are the Game
@@ -307,7 +313,8 @@ not rename legacy members to suit new code.
 `MapLoader.dungeon_scene_for`, `Graphics.use_scene_3d`, `Main.hide_particles`,
 `Graphics.reserve_scene_slot`, `Graphics.show_node`, `Graphics.show_ui`,
 `Graphics.show_fade` (section 12), the battle's layers (`BattleLayers.show_node`,
-`show_quad`, `show_sphere`, `show_ui`, `show_lines`: section 15), the snake_case
+`show_quad`, `show_sphere`, `show_ui`, `show_lines`, `show_top`; the twins' state, a
+`BattleDrawState`: section 15), the snake_case
 methods of the scenes it owns (`VillageScene.load_into`, `show_*`;
 `DungeonScene.load_into`, `show_floor`, `show_view`, `show_object` …) and the
 difficulty (`Difficulty.scale_experience`, `scale_enemy_damage`,
@@ -342,33 +349,39 @@ of section 12, `Graphics.modelview_2d`, `screen_points`, `begin_capture_3d`,
 `Building.show_standard`, `AbstractStore.show_box` and the stores' twins; the riddles'
 `RiddleGame.multi_line`, `multi_centered_line`, `RiddleLoaderImage.place`, `Tile.place`,
 `CesadurRiddleText.place` and `Letter.place`: section 14; phase 4.4's pilot's
-`Graphics.show_fade_colour_white`, `place_value_with_shadow`, `ResultScreenBase.show_background`,
-`shadow_lines`, `value_lines`, `LevelUpBar.place` and the screens', the legend's and the
-enemy's twins: section 15; its rollout's `Graphics.material_3d`, `eye_points`, `eye_normal`
-and `BattleEnemy._show_frame`, `_show_slice`, and part 2's (the info panels) `Graphics.place_quad`,
-`place_gradient`, `show_node`'s array keys, `Utils3D.place_3d`, `place_3d_coords`,
-`place_3d_part`, `BattleProgressBar.show_bar` and the twins
-`Creature3D._show_panel`, `_show_image`, `_show_elements`, `_show_boosts`, and part 3's (the deck and the hand)
-`place_3d_backside`,
-`Object2D.show_tex` and the twins `GLCard._show_card`, `_show_card_draw_list`, `AbstractDeck._show_slots`, and part 4's (the texts among the 3D chunks)
-`Graphics.place_multi_string`, `place_multi_centered_text`, `AttackText.place_3d_text`, `AttackTextText.place_text`
-and the twins `Attack._show_with_shadow`, `GLDeck._show_lines`, `Legend._show_lines`, `AttackText._show_texts`
-and those of `AttackBackground` and `EnemyCard` (`show_tex`), and part 5's (the card effects that are not
-particles) `Graphics.place_centered_current_2d`, `Particle.show_particle`,
-`SphereParticle.show_particle` and the twins in `SphereParticleSystem.draw`, `ImageParticleSystem.draw` and
+`ResultScreenBase.show_background`, `shadow_lines`, `value_lines`, `LevelUpBar.place`
+and the screens', the legend's and the enemy's twins: section 15; its rollout's
+`BattleEnemy._show_frame`, `_show_slice`, `BattleProgressBar.show_bar`, the twins
+`Creature3D._show_panel`, `_show_image`, `_show_elements`, `_show_boosts`,
+`Object2D.show_tex`, `GLCard._show_card`, `_show_card_draw_list`, `AbstractDeck._show_slots`,
+`AttackText.place_3d_text`, `AttackTextText.place_text`, `Attack._show_with_shadow`,
+`GLDeck._show_lines`, `Legend._show_lines`, `AttackText._show_texts`, those of
+`AttackBackground` and `EnemyCard`, `Particle.show_particle`, `SphereParticle.show_particle`
+and the twins in `SphereParticleSystem.draw`, `ImageParticleSystem.draw` and
 `SlowParticleSystem.draw`, and the closing's `Character3D._show_red_screen`,
 and step C's `BattleScene.hold` and `hold_text` with the parts
 that make their nodes (`Hideable.startSlide`, `GLDeck.startSlides`,
 `BattleEnemy.startSlides`, `AttackText.run_in`, `AttackTextText.startLife`
 and `stopLife`), its part 6's `BattleLayers.begin_draw`, `end_draw`,
-`CameraShake.shake`, `offset` and the bridge's `Graphics.scene_slot`,
-`continue_scene_chunk`, `continue_3d_in`, `show_canvas`, its part 7's
+`CameraShake.shake`, `offset`, its part 7's
 `BattleScene.setup`, `begin`, `update`, `init_draw`, `draw`,
 `draw_top_layer` (from `BattleManager`), `test_show_characters`,
 `test_hide_characters`, `exit_to_next`, `change_music`, `show_dialog`
 (`BattleEnemy`, `EnemyLogic`), `close_dialog`, `kill_monster`,
 `check_if_enemies_are_dead`, `calc_damage` (the console) and
-`ParticleSystemPacket.startNode` with `EffectPacket`'s signals: section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
+`ParticleSystemPacket.startNode` with `EffectPacket`'s signals, and phase 5's battle
+part's `Graphics.state_for_scene`, `state_from_scene` (`BattleManager`),
+`BattleManager.after_slot`, `show_after` (`Labyrinth.show_weather_over`,
+`MapRenderer.show_map`), `BattleLayers.begin_top`, `end_top`, `show_top`, `after_slot`,
+`show_after`, `Hideable.placed`, `Creature3D.draw_at`, `Tutorial.show_top_page`,
+`Row.place_rows_in`, `place_words_in` and `Icon.place_icon_in`: the battle's twins take a
+`BattleDrawState` where they took `g` (the `Graphics` and `Utils3D` entry points only
+they called are deleted: `show_fade_colour_white`, `place_value_with_shadow`,
+`material_3d`, `eye_points`, `eye_normal`, `place_quad`, `place_gradient`,
+`place_multi_string`, `place_multi_centered_text`, `place_centered_current_2d`,
+`scene_slot`, `continue_scene_chunk`, `continue_3d_in`, `show_canvas`,
+`ignore_depth_test`, `Utils3D.place_3d`, `place_3d_coords`, `place_3d_backside`,
+`place_3d_part`): section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
 `Main.keys_reach_game` and `AutoPlay._send_action`: section 16; and the Game autoload's
 `Game.current_mode`, `previous_mode` (a villager's story sets it), `next_place`,
 `places.info_for`, `places.update_next_place_for`, `next_suspended_mode`, `delete_suspended`,
@@ -2166,7 +2179,10 @@ attack's background and the enemy's card, the card effects that are not
 particles; the closing: the party's red screen, never visible). Its 2D top
 layer (`BattleManager.drawTopLayer`, the pilot) is converted through step B: an enemy's red
 flash, the result screen, the spoils screen with its level-up bars and the
-legend's button icons. The legacy objects keep the state, the input and the
+legend's button icons. Since phase 5's battle part (the end of this
+section) no part of a battle calls `Graphics`: where this section names a
+`Graphics` call of a twin, the twin now makes it on its `BattleDrawState`,
+and its nodes are the battle's scene's (`BattleLayers`). The legacy objects keep the state, the input and the
 timing: the battle's modes, the spoils screen's steps (a `Scheduler` tick
 every 700 ms, CROSS skips ahead) and its bars' counting (per update), the
 legend's slide (`Hideable.update`, per update), the enemy's hide timer (200
@@ -2187,7 +2203,7 @@ card info, the top layer, the fade. The top layer, all on UI:
 
 | Part (in the frame's order) | Node | Twin (where the drawing was) |
 |---|---|---|
-| An enemy's red flash while a critical hit hides it (`BattleEnemy.drawTopLayer`) | Fade (`show_colour`: `(.8, 0, 0, .5)`) | `Graphics.show_fade_colour_white(.8, 0, 0, .5, UI_LAYER)` |
+| An enemy's red flash while a critical hit hides it (`BattleEnemy.drawTopLayer`) | Fade (`show_colour`: `(.8, 0, 0, .5)`) | `BattleEnemy.drawTopLayer` (`Graphics.show_fade_colour_white(.8, 0, 0, .5, UI_LAYER)` until phase 5) |
 | The result screen (RESULT mode, `ResultScreen.drawResult`) | Fade (the dim, `show_fade(.5, UI_LAYER)`), LevelBar (`resultBack.png` at 1.1 as its legacy quad), MenuText (the labels, the names and the values, each over its shadow, size 26), a CardView per played card (at 0.7) | `ResultScreen.drawResult` (the twin `_show_result` until the closing took its place: `ResultScreenBase.show_background`, `shadow_lines`, `value_lines`, `AbstractCard.place_at`) |
 | The spoils screen (SPOILS mode, `SpoilsScreen.drawSpoils`) | Fade, LevelBar (the background), then per character shown alive: MenuText (the lines up to its experience line), LevelBar (its bar: `emptyBar.png` whole, `blueBar.png` and `overlay.png` to its percent; red and full at the class's last level), and so on; a MenuText with the rest (its name, the dead in red, "You found …") | `SpoilsScreen._show_spoil`, `_show_bar` (`LevelUpBar.place`) |
 | The legend's six button icons (`Legend.drawTopLayer`, every frame: off the screen at x −190 while it is hidden, sliding by 20 px an update) | MenuBackground (no back, the icons as pieces at 1:1) | `Legend._show_icons` (`Graphics.place_image`, `AbstractPage.show_pieces`) |
@@ -2873,31 +2889,28 @@ no `==` test on a float.
   The 3D nodes between two texts share a layer, each in the next slot
   (`sorting_offset`, 1,000 apart: later slots are drawn over earlier ones);
   a text ends the layer. The frame's first layer, when nothing 2D was drawn
-  before it (a labyrinth's: `Graphics.scene_slot`), is a `Node3D` in the
+  before it (a labyrinth's), is a `Node3D` in the
   floor's world, in the slots after the floor's own (and the scene chunk's)
   instances: the floor's camera at the origin, its depth buffer and its
   linear blending, as the scene chunk had them. Every other layer, and all
   of a boss area's, is a SubViewport of the scene's own (its camera with the
   original projection, cleared transparent), composited premultiplied. The
   composites and the texts are the children of the battle's canvas, in
-  drawing order; the canvas takes one slot of the frame's 2D order where the
-  battle draws its first 2D (`Graphics.show_canvas`, on UI, as a node of
-  `show_ui`), so what the starter draws before and after the battle keeps its
-  place. When the battle's drawing ends in 3D, the starter's 3D after it
-  (the weather's front pass, the minimap) goes on in that layer
-  (`Graphics.continue_scene_chunk`: the scene chunk from the slot after the
-  battle's; `continue_3d_in`: a chunk of the bridge in the battle's
-  SubViewport, `GLBackend.OuterChunk`), as it went on in the bridge's chunk.
+  drawing order, first on UI, so what the starter draws before and after the
+  battle keeps its place. When the battle's drawing ends in 3D, the
+  starter's 3D after it (the weather's front pass, the minimap) goes on in
+  that layer, as it went on in the bridge's chunk (since phase 5's battle
+  part through the battle's scene, `after_slot` and `show_after`; part 6
+  used the bridge's `scene_slot`, `continue_scene_chunk`, `continue_3d_in`
+  and `show_canvas`: below).
   A 3D node is kept by key from frame to frame (moved along when its layer
   changes) and freed at the end of a frame of the battle's drawing it was
   not shown in; a text node is pooled per scene and occurrence and hidden in
   a frame it was not shown in; no 3D node is shown in a 2D projection (as the
   bridge's `show_node` gave none). A frame without the battle's drawing
   shows nothing of it (`RenderingServer.frame_pre_draw`), and everything goes
-  with the scene (the canvas, on the UI layer, is freed with it). The bridge
-  keeps `show_node` for the minimap's parts and `show_ui` for everything
-  else (the battle's top layer included: the result and spoils screens, the
-  flash, the legend's icons).
+  with the scene (the canvas, on the UI layer, is freed with it). The top
+  layer is the scene's too since phase 5's battle part (below).
 * `SphereView` (`SphereView.gd`): one of Demolish's spheres, its mesh built
   once (decision 2 as applied: the look kept; "The battle's 3D", the
   effects, above).
@@ -3029,6 +3042,86 @@ and every `JRandom` so far (`J.draws`, `J.seeds`, the two generators'
 change in step C and the log still compares. `tools/parity/battle_log_compare.py <set a> <set b>`
 matches two sets' lines case by case (event and details in order; the times
 within `--tolerance=<ms>`, default 0; the draws unless `--ignore-rng`).
+
+### Phase 5's battle part (2026-12-09): the drawing without `g`
+
+The battle's twins no longer call `Graphics`: each part sets its nodes'
+state from its own values and the battle's drawing state, and the battle's
+scene places every node, its top layer's too (plan 9.4, "Results of phase
+5's battle part"; decision 8's order and look kept, every picture the same).
+
+**The drawing state.** `BattleDrawState` (`scenes/battle/BattleDrawState.gd`,
+`RefCounted`) is what one part leaves for the next, as the GL state was: the
+colour (and the grey of `setColor(float)`), the texture coordinate and
+normal, the bound texture, texturing, blending (additive or not), the alpha
+test, the depth test and write (an effect's blending turns the write off for
+the rest of the frame), face culling, the starter's lighting and fog, the
+text state's alpha and whether a text started, the fade colour, and the
+battle's own `ignore_depth` (COTZ-011). `BattleManager.initDraw`, `draw` and
+`drawTopLayer` take it from the starter's `g` (`Graphics.state_for_scene`,
+with the modelview the frame starts from and the projection), hand it to the
+scene (`BattleScene.init_draw`, `draw`, `draw_top_layer`) and give back what
+it leaves (`state_from_scene`): the starter is still a twin, and its weather,
+minimap, mission and dialog start from the battle's colour, alpha test and
+text state, as before.
+
+**The twins.** A part's `initDraw(st)`, `draw(st)` and `drawTopLayer(st)` do
+what their `g` calls did, in the same order, with the same arithmetic:
+
+| `g` before | Now |
+|---|---|
+| `loadIdentity`, `translate`, `rotate`, `scale`, `push`, `pop` | `Transform3D` values: `BattleDrawState.at`, `moved`, `turned`, `scaled` (glTranslatef's, glRotatef's and the zoom's products, bit for bit); a part's place `Hideable.placed()`; a creature's `Creature3D.draw_at(st, mv)` returns the transform the next one starts from |
+| `setColor`, `glColor4f`, `setImageColor` | `st.color`, `set_grey` |
+| `bind`, `bindTexture`, `skip_image` | `st.texture`, `skip_image` |
+| `setAlphaFunc`, `beginBlend`, `endBlend`, `setBlendFunc`, `glPushAttrib`, `glPopAttrib` | `set_alpha_greater`, `begin_blend`, `end_blend`, `set_additive`, `saved_attrib`, `restore_attrib` |
+| `material_3d`, `eye_points`, `eye_normal`, `place_quad`, `place_gradient`, `place_centered_current_2d`, `Utils3D.place_3d*` | `material`, `quad`, `tex_quad`, `coords_quad`, `backside_quad`, `part_quad`, `centered_quad`, `gradient`; `render_state` (the effects' `EffectParticles3D`) |
+| `place_image`, `place_image_part`, `canvas_material` | the same names on the state |
+| `startText`, `finishText`, `setTextColorAndApply`, `place_multi_string`, `place_multi_centered_text`, `place_with_shadow`, `place_value_with_shadow` | `start_text`, `finish_text`, `set_text_color_alpha` and the same names on the state; the size, the text colour and the font are `Graphics`' statics (`setFontSize`, `setTextColor`, `text_color`, `font_bold`) |
+| `show_fade`, `show_fade_colour_white`, `show_ui` (the top layer) | `show_fade`; `BattleLayers.show_top` |
+| `ignore_depth_test` | `st.ignore_depth` |
+
+The materials and shaders the nodes take are `LegacyMaterials`'
+(`scenes/common/LegacyMaterials.gd`, moved out of `GLBackend`: the 3D
+shader of the legacy render state, the canvas materials of the 2D alpha
+test, one cache each). The tutorial over a battle is `Tutorial.show_top_page`
+(`Row.place_rows_in`, `place_words_in`, `Icon.place_icon_in`); the floor's
+and the menu's tutorials keep `show_page`.
+
+**Where the nodes go** (`BattleLayers`, part 6 without the bridge). The
+battle's canvas (its SubViewport layers' composites and its texts) is the
+first child of UI (draw index −1): nothing of the starter's is drawn on UI
+before the battle, and its mission, dialog and card info (`show_ui`'s nodes,
+indices from 0) come after it. The top layer (`draw_top_layer`, after the
+starter's 2D: `begin_top`, `end_top`) is a canvas of its own, last on UI
+(`TOP_INDEX`); `BattleLayers.show_top` gives its nodes in drawing order,
+pooled per scene and occurrence: the flash's and the screens' `Fade`, the
+screens' `LevelBar`s, `MenuText`s and `CardView`s, the legend's
+`MenuBackground`, the tutorial. Decision 2: the starter's 3D after the battle
+goes on through the battle's scene, `BattleManager.after_slot` (the
+weather's front pass: the next slot of the floor's world when the battle's
+drawing ended there, else none, as the bridge's chunk gave none) and
+`show_after` (the minimap's parts: `MapRenderer.show_map`'s `battle`): the
+layer the battle's drawing ended in, or a new one after a text. A node of
+`show_after` not shown in a frame is hidden and freed before it is drawn
+(`RenderingServer.frame_pre_draw`). A node added to a parent makes Godot set
+every sibling's draw index to its place among the children, at the end of
+the frame's processing: `BattleLayers` sets the frame's draw indices of its
+canvases and their items again before the frame is drawn (the same hook).
+New code that orders nodes by `canvas_item_set_draw_index` must do the
+same (the bridge's `show_ui` does not: plan 12).
+
+**What the battle still takes from the bridge, and why.**
+`Graphics.state_for_scene` and `state_from_scene` (the starters are twins:
+phase 5's dungeon part, plan 10); `Graphics`' static text and fade states
+(every mode's texts and fades share them: phase 5's UI part);
+the global shader parameters `GLBackend` registers and `Graphics` sets (the
+floor's fog and lights, set by the starter's drawing); `GraphicHelp` and
+`ImageGraphics` for the info texture (decision 3: an Image, not GL). Nothing
+of a battle goes through `GLBackend`'s chunks, `show_node` or `show_ui`.
+
+**Limits.** A floor's own top layer (`Labyrinth.topLayer`: a door's
+tutorial) drawn in a battle's frame would be under the battle's top canvas;
+no frame has both (the player cannot reach a door in a battle).
 
 ## 16. Input (phase 4.3)
 

@@ -23,7 +23,7 @@ var smallText = null
 var smallerText = null
 var smallestText = null
 static var attackText = null
-## Bridge (phase 4.4's rollout, part 4): the node of the texts.
+## The node of the texts.
 const ATTACK_TEXTS_VIEW := "res://scenes/ui/AttackTexts.tscn"
 const HALF_DISTANCE = 1.39
 const HEIGHT_DISTANCE_BETWEEN_TEXT = 0.1
@@ -52,43 +52,38 @@ func run_in(scene: BattleScene) -> void:
 	_scene = weakref(scene)
 
 
-## Draws the stored texts. Loads identity and translates 2 units into the screen.
-## Bridge (phase 4.4's rollout, part 4, step B, docs/ARCHITECTURE.md section
-## 15): the texts are an AttackTexts node on the UI layer in the frame's 2D
-## order (_show_texts: the same state changes).
-func draw(g):
-	g.loadIdentity()
-	g.translate(0, 0, BattleValues.STANDARD_Z_DEPTH)
-	g.scale(0.8)
-	_show_texts(g)
-	g.loadIdentity()
+## Draws the stored texts. Loads identity and translates 2 units into the
+## screen: an AttackTexts node of the battle's 2D (_show_texts: the same
+## state changes).
+func draw(st: BattleDrawState):
+	_show_texts(st, BattleDrawState.scaled(BattleDrawState.at(0, 0, BattleValues.STANDARD_Z_DEPTH), 0.8))
 
 
-## Bridge (phase 4.4's rollout, part 4): the texts' drawing (each
-## AttackTextText's draw in the Java) without the drawing (each text's colour at its life and blend function, then its
-## place: AttackTextText.place_text), shown by the battle's next AttackTexts
-## node (BattleLayers.show_ui) in the material of the 2D state where they were
-## drawn; texts drawn in another material (a canvas item of their own in the
-## legacy drawing) go to a node of their own, in order. Nothing is shown when
-## no text is drawn.
-func _show_texts(g) -> void:
+## The texts' drawing at mv (each AttackTextText's draw in the Java: its
+## colour at its life and alpha blending, then its place:
+## AttackTextText.place_text), shown by the battle's next AttackTexts node
+## (BattleLayers.show_ui) in the material of the state where they were drawn;
+## texts drawn in another material (a canvas item of their own in the legacy
+## drawing) go to a node of their own, in order. Nothing is shown when no
+## text is drawn.
+func _show_texts(st: BattleDrawState, mv: Transform3D) -> void:
 	var texts: Array = []
 	var mat: Material = null
 	for i in range(textToDraw.size()):
-		var t: Array = textToDraw[i].place_text(g)
+		var t: Array = textToDraw[i].place_text(st, mv)
 		if t.is_empty():
 			continue
-		var m: Material = g.canvas_material()
+		var m: Material = st.canvas_material()
 		if not texts.is_empty() and m != mat:
-			_show_view(g, texts, mat)
+			_show_view(texts, mat)
 			texts = []
 		mat = m
 		texts.append(t)
 	if not texts.is_empty():
-		_show_view(g, texts, mat)
+		_show_view(texts, mat)
 
 
-static func _show_view(g, texts: Array, mat: Material) -> void:
+static func _show_view(texts: Array, mat: Material) -> void:
 	var view = BattleLayers.show_ui(ATTACK_TEXTS_VIEW)
 	if view != null:
 		view.show_texts(texts, mat)
@@ -199,24 +194,21 @@ static func _getFont(rend) -> Font:
 	return Graphics._fonts[Values.BOLD if rend[1] else Values.PLAIN]
 
 
-## Bridge (phase 4.4's rollout, part 4, step B, docs/ARCHITECTURE.md section
-## 15): where the Java's TextRenderer.draw3D drew the text (the port's
-## draw3DText, removed: closing phase 4.4), without the drawing: [text, the
-## baseline's start on the screen (the projection of (x, y, z) through the
-## modelview: not whole pixels), the font size in pixels (the renderer's size
-## times scaleFactor, the modelview's scale and the projection's scale there),
-## bold, colour], or [] when nothing is drawn (an empty text, a point at or
-## behind the eye).
-static func place_3d_text(g, s: String, x: float, y: float, z: float, scaleFactor: float,
+## Where the Java's TextRenderer.draw3D drew the text at mv: [text, the
+## baseline's start on the screen (the projection of (x, y, z) through mv
+## and the battle's projection, gluPerspective(45, 4/3, 1, 75): not whole
+## pixels), the font size in pixels (the renderer's size times scaleFactor,
+## mv's scale and the projection's scale there), bold, colour], or [] when
+## nothing is drawn (an empty text, a point at or behind the eye).
+static func place_3d_text(mv: Transform3D, s: String, x: float, y: float, z: float, scaleFactor: float,
 		rend, col: Color) -> Array:
 	if s == "":
 		return []
-	var mv: Transform3D = g.getModelView()
 	var p: Vector3 = mv * Vector3(x, y, z)
 	if p.z > -0.0001:
 		return []
-	var half_h: float = GLBackend.VIRTUAL_SIZE.y / 2.0
-	var half_w: float = GLBackend.VIRTUAL_SIZE.x / 2.0
+	var half_h: float = BattleLayers.VIRTUAL_SIZE.y / 2.0
+	var half_w: float = BattleLayers.VIRTUAL_SIZE.x / 2.0
 	var f: float = half_h / tan(deg_to_rad(22.5)) / -p.z
 	var mvScale: float = mv.basis.x.length()
 	var px: int = maxi(1, int(round(rend[0] * scaleFactor * mvScale * f)))
@@ -264,15 +256,15 @@ class AttackTextText extends RefCounted:
 	func setRenderer(renderer):
 		textRenderer = renderer
 
-	## Bridge (phase 4.4's rollout, part 4): draw (Java: the string drawn with
-	## the renderer, TextRenderer.draw3D) without the drawing: the same
-	## colour and blend function, and the text where it would be drawn
-	## (AttackText.place_3d_text; [] when it would draw nothing).
-	func place_text(g) -> Array:
+	## draw (Java: the string drawn with the renderer, TextRenderer.draw3D)
+	## at mv: the colour at its life and alpha blending, and the text where
+	## it would be drawn (AttackText.place_3d_text; [] when it would draw
+	## nothing).
+	func place_text(st: BattleDrawState, mv: Transform3D) -> Array:
 		var l: float = getLife()
-		g.setColor(color[0], color[1], color[2], l)
-		g.setBlendFunc(Graphics.GL_ONE_MINUS_SRC_ALPHA)
-		return AttackText.place_3d_text(g, text, x, y + (1 - l) / 5, 0, 0.005, textRenderer,
+		st.color = Color(color[0], color[1], color[2], l)
+		st.set_additive(false)
+		return AttackText.place_3d_text(mv, text, x, y + (1 - l) / 5, 0, 0.005, textRenderer,
 				Color(color[0], color[1], color[2], l))
 
 	## Step C of the battle, part 2: its life runs on a new node from where

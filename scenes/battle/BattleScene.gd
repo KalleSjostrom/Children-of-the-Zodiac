@@ -854,62 +854,78 @@ func _process(delta: float) -> void:
 # --- The drawing (the twins: phase 5) ---
 
 ## The first frame's drawing: the parts' (BattleManager.initDraw's and
-## Java's Battle.initDraw); the hand is hidden.
-func init_draw(g: Graphics) -> void:
-	_layers.begin_draw(g)
+## Java's Battle.initDraw); the hand is hidden. st: the state the starter's
+## drawing left (BattleDrawState), carried on to draw; world: the floor's
+## world takes the first layer (BattleLayers.begin_draw).
+func init_draw(st: BattleDrawState, world: bool) -> void:
+	_layers.begin_draw(st, world)
 	for o in _objects:
-		o.initDraw(g)
-	legend.initDraw(g)
-	hand.initDraw(g)
+		o.initDraw(st)
+	legend.initDraw(st)
+	hand.initDraw(st)
 	hand.hide()
 
 
-## The frame's drawing of the battle: its scene places and orders what the
-## drawing shows (part 6: from BattleLayers.begin_draw to end_draw). The enemy
-## and the rows, then (but while a boss talks, which shows its words) the
-## current deck, the info panels' textures when due, the hand, the legend, the
-## effects in ANIMATE and the attack texts.
-func draw(g: Graphics) -> void:
-	_layers.begin_draw(g)
-	g.loadIdentity()
+## The frame's drawing of the battle: its scene places and orders what its
+## parts show (BattleLayers, begin_draw to end_draw), the parts setting their
+## nodes' state (BattleDrawState st, as init_draw's). The enemy and the rows,
+## then (but while a boss talks, which shows its words) the current deck, the
+## info panels' textures when due, the hand, the legend, the effects in
+## ANIMATE and the attack texts.
+func draw(st: BattleDrawState, world: bool) -> void:
+	_layers.begin_draw(st, world)
 	for o in _objects:
-		o.draw(g)
+		o.draw(st)
 	if mode == TALKING:
 		_manager().setDialog(_dialog)
 	else:
 		# The battle interface is 3D geometry at z = STANDARD_Z_DEPTH (-2),
 		# the plane of the walls of the player's node: draw it without the
 		# depth test, so that a wall there does not hide it (COTZ-011).
-		g.ignore_depth_test = true
-		current_deck.draw(g)
+		st.ignore_depth = true
+		current_deck.draw(st)
 		if update_info:
-			enemy_row.updateTexture(g)
-			party_row.updateTexture(g)
+			enemy_row.updateTexture()
+			party_row.updateTexture()
 			update_info = false
-		hand.draw(g)
+		hand.draw(st)
 		legend.setSupport(_is_support_mode())
-		legend.draw(g)
-		g.ignore_depth_test = false
-		g.loadIdentity()
+		legend.draw(st)
+		st.ignore_depth = false
 		if mode == ANIMATE:
-			animation.draw(g)
-		g.ignore_depth_test = true
-		_texts.draw(g)
-		g.ignore_depth_test = false
-	_layers.end_draw(g)
+			animation.draw(st)
+		st.ignore_depth = true
+		_texts.draw(st)
+		st.ignore_depth = false
+	_layers.end_draw()
 
 
-## The battle's top layer: the parts', then the result or the spoils screen,
-## the legend's and the tutorial's.
-func draw_top_layer(g: Graphics) -> void:
+## Decision 2 (phase 5's battle part): the starter's 3D after the battle's
+## drawing goes on in its last layer: the weather's front pass's slot
+## (BattleLayers.after_slot) and the minimap's parts (show_after).
+func after_slot() -> float:
+	return _layers.after_slot()
+
+
+func show_after(key: Variant, make: Callable) -> GeometryInstance3D:
+	return _layers.show_after(key, make)
+
+
+## The battle's top layer, its scene's nodes over the starter's 2D
+## (BattleLayers.begin_top to end_top): the parts', then the result or the
+## spoils screen, the legend's and the tutorial's. st: the state the
+## starter's 2D left.
+func draw_top_layer(st: BattleDrawState) -> void:
+	_layers.begin_top()
 	for o in _objects:
-		o.drawTopLayer(g)
+		o.drawTopLayer(st)
 	if mode == RESULT:
-		_result_screen.drawResult(g)
+		_result_screen.drawResult(st)
 	elif mode == SPOILS:
-		_spoils_screen.drawSpoils(g)
-	legend.drawTopLayer(g)
-	_tutorial.drawTopLayer(g)
+		_spoils_screen.drawSpoils(st)
+	legend.drawTopLayer(st)
+	_tutorial.show_top_page(st)
+	_layers.end_top()
 
 
 # --- The nodes ---

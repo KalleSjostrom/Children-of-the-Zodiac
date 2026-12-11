@@ -62,13 +62,16 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 ## drawn (Graphics.begin_capture_3d), and each batch is a MinimapPart node in
 ## the frame's 3D chunk, in the batch's slot (Graphics.show_node): the frames
 ## are the 3D bridge's to the bit, a battle's after them too since the floor's
-## walls are drawn in a fixed order (plan 9.4).
-func show_map(g, alpha, angle, origin, lastOrigin):
+## walls are drawn in a fixed order (plan 9.4). Over a battle (battle: its
+## BattleManager) the parts go on in the battle's last layer (show_after).
+func show_map(g, alpha, angle, origin, lastOrigin, battle = null):
 	g.begin_capture_3d()
 	draw(g, alpha, angle, origin, lastOrigin)
 	var batches: Array = g.end_capture_3d()
+	var make := func() -> GeometryInstance3D: return MinimapPart.new()
 	for i in batches.size():
-		var part = g.show_node(PART_KEY - i, func() -> GeometryInstance3D: return MinimapPart.new())
+		var part = g.show_node(PART_KEY - i, make) if battle == null \
+				else battle.show_after(PART_KEY - i, make)
 		if part != null:
 			var b: Dictionary = batches[i]
 			part.show_batch(b.mat, b.v, b.uv, b.c, b.n)
