@@ -43,7 +43,7 @@ func createCoords(saveW = null, saveH = null, handW = null, handH = null):
 
 
 ## Initiates the drawings of the progress bar.
-func initDraw(st: BattleDrawState):
+func initDraw(st: DrawState):
 	loadTexture(Values.BattleBarImages, "emptyBar.png", 0)
 	loadTexture(Values.BattleBarImages, "white.png", 1)
 	loadTexture(Values.BattleBarImages, "overlay.png", 2)
@@ -55,7 +55,7 @@ func initDraw(st: BattleDrawState):
 ## SLOW or anything else for default) at mv: the bar's three quads (the
 ## empty bar, the fill in the mode's colour and the overlay in white, to the
 ## percent), each to the PanelQuad of key [owner, part] in its batch's slot.
-func show_bar(st: BattleDrawState, mv: Transform3D, alpha: float, mode: int, owner: int) -> void:
+func show_bar(st: DrawState, mv: Transform3D, alpha: float, mode: int, owner: int) -> void:
 	if texture[0] != null:
 		BattleLayers.show_quad([owner, &"bar"], st.tex_quad(mv, texture[0].getTexture(), coordList[0]))
 	match mode:

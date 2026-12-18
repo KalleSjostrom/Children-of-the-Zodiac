@@ -12,7 +12,7 @@ extends MeshInstance3D
 ## gluSphere gave (the same arithmetic) and the node's transform is the
 ## modelview the legacy put them through (a translation: the GPU's sum is the
 ## CPU's), so the eye-space vertices are the same. The material is the one of
-## the legacy render state (BattleDrawState.material, lit by the light state the frame ends
+## the legacy render state (DrawState.material, lit by the light state the frame ends
 ## with: decision 3, plan 13), whose lighting replaces the vertices' colour
 ## and which has no texture: the mesh has no colours or texture coordinates.
 

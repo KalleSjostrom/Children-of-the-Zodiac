@@ -3,7 +3,7 @@ extends Control
 ## two lines centred on the screen, on the Transition layer over the
 ## cutscene's own fade, as the legacy story.Text draws them. The legacy Text
 ## and its timeline stay in charge of the lines and their fade; each frame
-## the drawing hands this node what it would have drawn (Graphics.show_ui).
+## the drawing hands this node what it would have drawn (UiOrder.show).
 
 ## How far below the first line the second line's baseline is.
 @export var line_distance := 70

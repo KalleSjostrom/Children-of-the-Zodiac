@@ -146,7 +146,7 @@ func draw(g, alpha = null):
 	if not fadein:
 		drawTitle(g)
 		if doneFading():
-			activeNode.show_all_children(g, Graphics.UI_LAYER)
+			activeNode.show_all_children(g, UiOrder.UI)
 			if activeNode.getName() == "Start":
 				drawDifficultyInfo(g)
 			elif activeNode.getName() == "Continue":
@@ -181,7 +181,7 @@ func drawTitle(g):
 ## The background (drawImage(background, x, y)): the frame's Title node.
 func _show_background(g) -> void:
 	var t = g.skip_image(background)
-	_title_view = g.show_ui(TITLE_VIEW, Graphics.UI_LAYER)
+	_title_view = UiOrder.show(TITLE_VIEW, UiOrder.UI)
 	if _title_view != null:
 		_title_view.show_background(t != null, g.getCurrentColor(), g.canvas_material())
 
@@ -197,7 +197,7 @@ func _show_logo(g) -> void:
 ## The description (drawWithShadow at 450, 728): a ShadowText node.
 func _show_difficulty_info(g, description: String) -> void:
 	var colors: Array[Color] = g.place_with_shadow()
-	var view = g.show_ui(SHADOW_TEXT_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(SHADOW_TEXT_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_text(description, Vector2i(450, 728), &"DifficultyInfo", colors[0], colors[1],
-				Graphics.font_bold(), g.canvas_material())
+				TextState.bold(), g.canvas_material())

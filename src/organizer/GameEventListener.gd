@@ -10,11 +10,6 @@ static var g: Graphics
 static var mode := renderMode.RENDER_2D
 
 
-## Switches to the 2D projection immediately (and loads identity).
-static func set2DNow(p_g: Graphics) -> void:
-	p_g.setRenderModeNow(true)
-
-
 ## Sets the projection used at the start of each frame to 3D.
 static func set3D() -> void:
 	mode = renderMode.RENDER_3D

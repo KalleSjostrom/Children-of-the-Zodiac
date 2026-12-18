@@ -44,7 +44,7 @@ func setHaveBeen(lastNodesName = null):
 ## Bridge (phase 2 step B): draw without the drawing (Inventory.place_view):
 ## it reads its status (checkIfOpen) and binds the open or the locked image,
 ## drawn as its node's wall; "frame" is 0 when open, 1 when locked.
-func place_view(st: BattleDrawState, dir = null):
+func place_view(st: DrawState, dir = null):
 	var tex: int = 0 if checkIfOpen() else 1
 	st.texture = texture[tex]
 	var state: Dictionary = st.render_state()

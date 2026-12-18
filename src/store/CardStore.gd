@@ -258,7 +258,7 @@ func fillPositiveConfirm(n):
 ## confirm boxes; the card info and the tutorial are phase 3's nodes).
 func draw3D(g3D):
 	var g = g3D
-	activeNode.show_all_children(g, Graphics.UI_LAYER)
+	activeNode.show_all_children(g, UiOrder.UI)
 	var title = activeNode.getName() if menuMode == MENU else activeNode.getCurrentChild().getName()
 	AbstractPage.draw_title(g, title)
 	var c
@@ -278,7 +278,7 @@ func draw3D(g3D):
 		c = currentDeck.getCurrent()
 		drawBuy(g, c)
 	elif menuMode == TUTORIAL:
-		tutorial.drawTopLayer(g)
+		tutorial.drawTopLayer(g.state)
 
 
 ## Bridge (phase 4.2 step B): the pieces, the deck, its scroll bar and the
@@ -302,19 +302,19 @@ func drawMerge(g):
 ## preview without the drawing (the font size 40 and back, the cards' binds,
 ## drawString's setColor(color)): the card in a CardView node, "x 5 merges
 ## to" in a MenuText node, the card at the next level in a second CardView
-## (AbstractCard.place_at with the level), each in its slot (Graphics.show_ui).
+## (AbstractCard.place_at with the level), each in its slot (UiOrder.show).
 func _show_merge_preview(g, c) -> void:
 	var fs: int = g.getFontSize()
 	g.setFontSize(40)
 	var mat = g.canvas_material()
-	var card = g.show_ui(DeckPage.Animator.CARD_VIEW, Graphics.UI_LAYER)
+	var card = UiOrder.show(DeckPage.Animator.CARD_VIEW, UiOrder.UI)
 	var images: Array = c.place_at(g, 10, 554, 1.0)
 	if card != null:
 		card.show_card(images, [], mat)
 	AbstractPage.show_lines(g, [["x 5 merges to", Vector2i(200, 654), g.getFontSize(),
-			Graphics.text_color(1.0), Graphics.font_bold(), HORIZONTAL_ALIGNMENT_LEFT]])
+			TextState.color_at(1.0), TextState.bold(), HORIZONTAL_ALIGNMENT_LEFT]])
 	g.setColor(g.color)
-	var next = g.show_ui(DeckPage.Animator.CARD_VIEW, Graphics.UI_LAYER)
+	var next = UiOrder.show(DeckPage.Animator.CARD_VIEW, UiOrder.UI)
 	images = c.place_at(g, 400, 554, 1.0, AbstractCard.NORMAL, c.getLevel() + 1)
 	if next != null:
 		next.show_card(images, [], mat)
@@ -328,7 +328,7 @@ func drawBuy(g, c):
 	if c != null:
 		var gold: int = Load.getPartyItems().getGold()
 		currentDeck.show_deck(g, gold, true, currentDeck.getCurrent(), null)
-		DeckPage.drawCardInfo(g, currentDeck.getCurrent(), -23)
+		DeckPage.drawCardInfo(g.state, currentDeck.getCurrent(), -23)
 		drawInfo(g)
 		if currentDeck.getTotalNrOfLines() > 2:
 			scrollBar.show_bar(g, currentDeck.getCurrentLine() - 1, currentDeck.getTotalNrOfLines())

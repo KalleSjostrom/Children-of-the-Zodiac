@@ -33,7 +33,7 @@ func arrive(labyrinth):
 ## twin (Inventory.place_view): the particles move (SaveSystem.update) and
 ## the state of their GPU node is placed (SaveSystem.place_particles), with
 ## the floor's drawing state unlit meanwhile; "particles" holds it.
-func place_view(st: BattleDrawState, dir = null):
+func place_view(st: DrawState, dir = null):
 	if dir == null:
 		return super.place_view(st)
 	st.lit = false

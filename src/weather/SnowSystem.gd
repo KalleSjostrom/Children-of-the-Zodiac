@@ -15,7 +15,7 @@ func getNumberOfParticles():
 	return 10000
 
 
-func setup(st: BattleDrawState):
+func setup(st: DrawState):
 	st.alpha_test = true
 	st.set_alpha_greater(0)
 

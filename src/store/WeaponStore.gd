@@ -197,13 +197,13 @@ func initiateEquipMenu(n, mode):
 func draw3D(g3D):
 	var g = g3D
 	if mode_ != NO_MODE:
-		activeNode.show_children_freely(g, true, false, false, true, false, Graphics.UI_LAYER)
+		activeNode.show_children_freely(g, true, false, false, true, false, UiOrder.UI)
 	else:
-		activeNode.show_all_children(g, Graphics.UI_LAYER)
+		activeNode.show_all_children(g, UiOrder.UI)
 
 	var n = activeNode.getParent()
 	if n != null and n.isActive():
-		activeNode.getParent().show_children(g, Graphics.UI_LAYER)
+		activeNode.getParent().show_children(g, UiOrder.UI)
 
 	var title = activeNode.getName()
 	AbstractPage.draw_title(g, title)
@@ -217,7 +217,7 @@ func draw3D(g3D):
 	elif menuMode == CONFIRM_SELL:
 		drawConfirmSellDialog(g)
 	elif menuMode == TUTORIAL:
-		tutorial.drawTopLayer(g)
+		tutorial.drawTopLayer(g.state)
 
 
 ## Draws the confirm sell dialog asking if the player would like to sell
@@ -225,13 +225,13 @@ func draw3D(g3D):
 ## as drawConfirmDialog's (Graphics.show_fade, AbstractStore.show_box,
 ## MenuNode.show_all_children).
 func drawConfirmSellDialog(g):
-	g.show_fade(0.5, Graphics.UI_LAYER)
+	g.show_fade(0.5, UiOrder.UI)
 	g.setColor(1)
 	var n = activeNode.getCurrentChild()
 	show_box(g, AbstractPage.images[14], Vector2i(400, 300), [
 			[n.getName() + ": " + str(n.getPrice()) + " gp", Vector2i(430, 360),
 				HORIZONTAL_ALIGNMENT_LEFT]])
-	confirmNode.show_all_children(g, Graphics.UI_LAYER)
+	confirmNode.show_all_children(g, UiOrder.UI)
 
 
 ## Updates the total amount of owned and equipped equipment of the current

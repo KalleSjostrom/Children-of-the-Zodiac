@@ -65,7 +65,7 @@ func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 		return
 	var y: float = alpha
 	update()
-	var mv := BattleDrawState.turned(BattleDrawState.at(xPos, y, BattleValues.STANDARD_Z_DEPTH - 0.001),
+	var mv := DrawState.turned(DrawState.at(xPos, y, BattleValues.STANDARD_Z_DEPTH - 0.001),
 			getRotation(), 0, 1, 0)
 	if currentList == 0:
 		show_tex(st, mv, [get_instance_id(), &"side"], 0, 0, true)

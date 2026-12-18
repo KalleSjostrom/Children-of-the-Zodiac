@@ -12,10 +12,10 @@ func _init(p_settings = null, p_enemy = null) -> void:
 func update(elapsedTime, body = null):
 	super.update(elapsedTime)
 
-func start(st: BattleDrawState):
+func start(st: DrawState):
 	pass
 
-func end(st: BattleDrawState):
+func end(st: DrawState):
 	pass
 
 ## The image's quad is a PanelQuad in the slot of its batch

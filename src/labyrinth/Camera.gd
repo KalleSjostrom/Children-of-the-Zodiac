@@ -31,12 +31,12 @@ func setLocation(p_location) -> void:
 ## The view that matches the camera's (the legacy lookAt's rotation and
 ## translation from the identity, a value: phase 5's dungeon part).
 func view() -> Transform3D:
-	var t := BattleDrawState.turned(Transform3D.IDENTITY, angle + 90, 0, 1, 0)
+	var t := DrawState.turned(Transform3D.IDENTITY, angle + 90, 0, 1, 0)
 	var shake: float = CameraShake.offset()
 	if angle == 0 or angle == 180:
-		return BattleDrawState.moved(t, -location[LabyrinthPosition.X], 0.0,
+		return DrawState.moved(t, -location[LabyrinthPosition.X], 0.0,
 			-location[LabyrinthPosition.Z] + shake)
-	return BattleDrawState.moved(t, -location[LabyrinthPosition.X] + shake, 0.0,
+	return DrawState.moved(t, -location[LabyrinthPosition.X] + shake, 0.0,
 		-location[LabyrinthPosition.Z])
 
 

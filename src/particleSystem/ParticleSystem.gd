@@ -423,7 +423,7 @@ func kill():
 	for p in particles:
 		p.kill()
 
-## Java: draw(Graphics g), in a battle (BattleDrawState st; the effects are
+## Java: draw(Graphics g), in a battle (DrawState st; the effects are
 ## drawn from the identity): the GPU system (show_gpu) instead of the
 ## particles' quads, with the state the drawing set (the blending, the
 ## textures, each particle's colour and texture coordinate:
@@ -454,7 +454,7 @@ func draw(st, t = null, pPos = null):
 ## Where draw drew the particles, the GPU system takes their place: its node
 ## where the battle's drawing is (BattleLayers.show_node, step C's part 6)
 ## gets the state; not with --hide-particles.
-func show_gpu(st: BattleDrawState) -> void:
+func show_gpu(st: DrawState) -> void:
 	if Main.hide_particles:
 		return
 	var node := BattleLayers.show_node(get_instance_id(), EffectParticles3D.make) as EffectParticles3D
@@ -464,7 +464,7 @@ func show_gpu(st: BattleDrawState) -> void:
 
 ## The state EffectParticles3D.show_state takes (see there), in Godot types;
 ## the settings the first time (gpu_settings).
-func gpu_state(st: BattleDrawState) -> Dictionary:
+func gpu_state(st: DrawState) -> Dictionary:
 	var age: float = effect.age_of(self) if effect != null else gpu_age
 	var stepped: float = effect.stepped_of(self) if effect != null else gpu_stepped
 	var ahead: float = clampf(age - stepped, 0.0, 0.1)
@@ -626,18 +626,18 @@ func _gpu_points() -> Dictionary:
 static func _vec(v) -> Vector3:
 	return Vector3(v.x, v.y, v.z) if v != null else Vector3.ZERO
 
-func start(st: BattleDrawState):
+func start(st: DrawState):
 	pass
 
-func end(st: BattleDrawState):
+func end(st: DrawState):
 	pass
 
 ## Gets the color of the system (float[]).
 func getColor():
 	return ParticleValues.getColor(color)
 
-## The system's i-th texture bound (BattleDrawState st).
-func bindTexture(st: BattleDrawState, i):
+## The system's i-th texture bound (DrawState st).
+func bindTexture(st: DrawState, i):
 	st.texture = tex[textures[i]]
 
 static func getRandomVector(scalar):

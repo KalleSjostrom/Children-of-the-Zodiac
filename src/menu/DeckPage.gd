@@ -246,12 +246,12 @@ func draw3D(g):
 			g.setImageColor(1, 1, 1, .5)
 			charDeck.show_deck(g)
 	AbstractPage.draw_title(g, activeNode.getName())
-	activeNode.show_children(g, Graphics.UI_LAYER)
+	activeNode.show_children(g, UiOrder.UI)
 	var card = null
 	if displayCardHelp:
 		if currentDeck != null:
 			card = currentDeck.getCurrent()
-		drawCardInfo(g, card, -29)
+		drawCardInfo(g.state, card, -29)
 		if card == null:
 			StatusPage.show_top(g, self.c)
 	charScrollBar.show_bar(g, charDeck.getCurrentLine() - 1, charDeck.getTotalNrOfLines())
@@ -270,14 +270,14 @@ func draw3D(g):
 ## (between startText and finishText: drawMultiString draws at startText's
 ## alpha, the current mode's fade value); a MenuText node shows them.
 func _show_titles(g) -> void:
-	var color: Color = Graphics.text_color(g.text_alpha())
+	var color: Color = TextState.color_at(g.text_alpha())
 	var lines := [
 		[charName + "'s Deck - " + str(charDeck.getSizeInfo()),
 				Vector2i(MenuValues.CHAR_DECK_X - 10, MenuValues.DECK_Y - 20)],
 		["Party Deck - " + str(mainDeck.getSizeInfo()),
 				Vector2i(MenuValues.MAIN_DECK_X - 10, MenuValues.DECK_Y - 20)]]
 	for line: Array in lines:
-		line.append_array([g.getFontSize(), color, Graphics.font_bold(), HORIZONTAL_ALIGNMENT_LEFT])
+		line.append_array([g.getFontSize(), color, TextState.bold(), HORIZONTAL_ALIGNMENT_LEFT])
 	AbstractPage.show_lines(g, lines)
 
 
@@ -326,39 +326,40 @@ func drawDeckHelp(g):
 	g.drawCenteredImage(AbstractPage.BUTTON_ICONS[GameMode.L1R1], helpxicons + step, helpyicons)
 
 
-## The card's info popup at y (the battle's, a gift's, the dialog's): the UI
-## node (show_card_info). The legacy drawing (--legacy=dialog) is removed
-## (closing phase 3, plan 8.4).
-static func drawCardInfo(g, c, y):
-	show_card_info(g, c, y)
+## The card's info popup at y (the battle's, a gift's, the dialog's) on the
+## drawing state st (a floor's or a boss area's own, g.state in every other
+## mode): the UI node (show_card_info). The legacy drawing (--legacy=dialog)
+## is removed (closing phase 3, plan 8.4).
+static func drawCardInfo(st, c, y):
+	show_card_info(st, c, y)
 
 
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): drawCardInfo
-## without the drawing: the same state changes (the images bound, the font
-## sizes, drawString's setColor(color), startText and finishText), and the
-## UI node scenes/ui/CardInfo.tscn shows the popup where it was drawn
-## (Graphics.show_ui).
-static func show_card_info(g, c, y):
-	var tint: Color = g.getCurrentColor()
-	var mat = g.canvas_material()
-	g.skip_image(cardHelp)
-	var view = g.show_ui(CARD_INFO_VIEW, Graphics.UI_LAYER)
+## without the drawing, on the drawing state st: the same state changes (the
+## images bound, the font sizes, drawString's setColor(color), startText and
+## finishText), and the UI node scenes/ui/CardInfo.tscn shows the popup where
+## it was drawn (UiOrder.show).
+static func show_card_info(st: DrawState, c, y):
+	var tint: Color = st.color
+	var mat = st.canvas_material()
+	st.skip_image(cardHelp)
+	var view = UiOrder.show(CARD_INFO_VIEW, UiOrder.UI)
 	if view != null:
-		view.show_info(y, tint, mat, Graphics.font_bold())
+		view.show_info(y, tint, mat, TextState.bold())
 	if c == null:
 		return
-	var card: Array = c.place_card(g)
+	var card: Array = c.place_card(st)
 	var info = c.getInfo()
-	g.setFontSize(26)
-	var color: Color = Graphics.text_color(1.0)
-	g.setColor(g.color)
-	g.setFontSize(MenuValues.MENU_FONT_SIZE)
-	g.startText()
-	var linesColor: Color = Graphics.text_color(g.text_alpha())
-	g.finishText()
+	TextState.set_size(26)
+	var color: Color = TextState.color_at(1.0)
+	st.set_grey(st.grey)
+	TextState.set_size(MenuValues.MENU_FONT_SIZE)
+	st.start_text()
+	var linesColor: Color = TextState.color_at(st.text_alpha)
+	st.finish_text()
 	var effect = c.getVeryShortInfo()
-	g.setFontSize(20)
-	g.setColor(g.color)
+	TextState.set_size(20)
+	st.set_grey(st.grey)
 	if view == null:
 		return
 	if card[0] != null:
@@ -413,12 +414,12 @@ class Animator extends RefCounted:
 	## Bridge (phase 4.2 step B, docs/ARCHITECTURE.md section 14): draw (the
 	## flying card, fading out) without the drawing (the colours, the card's
 	## binds: AbstractCard.place_at), and the frame's next CardView node on the
-	## UI layer shows the flying card (Graphics.show_ui).
+	## UI layer shows the flying card (UiOrder.show).
 	func show_card(g):
 		var mat = g.canvas_material()
 		g.setColor(1, 1, 1, 1 - percent)
 		var images: Array = card.place_at(g, int(currentPos.x), int(currentPos.y), 0.7)
 		g.setColor(1)
-		var view = g.show_ui(CARD_VIEW, Graphics.UI_LAYER)
+		var view = UiOrder.show(CARD_VIEW, UiOrder.UI)
 		if view != null:
 			view.show_card(images, [], mat)

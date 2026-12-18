@@ -5,7 +5,7 @@ extends Control
 ## legacy Dialog (src/villages/utils/Dialog.gd) draws them. The legacy Dialog
 ## and DialogSequence stay in charge of the text, the choices and the timing;
 ## each frame the legacy drawing hands this node what it would have drawn
-## (begin, then show_*), where it would have drawn it (Graphics.show_ui).
+## (begin, then show_*), where it would have drawn it (UiOrder.show).
 ## Positions are the legacy screen pixels; each paper holds the places of its
 ## speech.
 

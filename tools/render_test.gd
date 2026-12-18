@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 	g.setColor(1)
 	# Text
 	g.setFontSize(40)
-	Graphics.setTextColor(JColor.white)
+	TextState.set_color(JColor.white)
 	g.drawWithShadow("Children of the Zodiac", 280, 200)
 	g.setFontSize(24)
 	g.drawSingleCenteredText("Centered text 24", 240, 1, 1)
@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 
 	# A second layer of 2D.
 	g.setFontSize(30)
-	Graphics.setTextColor(JColor.orange)
+	TextState.set_color(JColor.orange)
 	g.drawString("2D overlay (chunks: %d)" % backend.stats_chunks, 20, 740)
 	g.drawImage(label_img, 700, 650)
 	g.setBlendFunc(Graphics.GL_ONE)

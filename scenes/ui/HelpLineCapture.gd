@@ -40,14 +40,14 @@ func drawString(string, x, y, alpha: float = 1.0) -> void:
 	if string == null:
 		return
 	if str(string) != "":
-		_entries.append([str(string), Vector2i(x, y), _g.getFontSize(), Graphics.text_color(alpha),
-				Graphics.font_bold()])
+		_entries.append([str(string), Vector2i(x, y), _g.getFontSize(), TextState.color_at(alpha),
+				TextState.bold()])
 	_g.setColor(_g.color)
 
 
 ## Shows what was recorded: the frame's next HelpLine node on the UI layer
-## (Graphics.show_ui), with the material of the 2D state.
+## (UiOrder.show), with the material of the 2D state.
 func show() -> void:
-	var view = _g.show_ui(VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(VIEW, UiOrder.UI)
 	if view != null:
 		view.show_help(_entries, _g.canvas_material())

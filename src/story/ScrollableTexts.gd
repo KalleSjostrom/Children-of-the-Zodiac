@@ -48,7 +48,7 @@ func show_texts(g):
 		elif yVal > 800:
 			break
 		yVal += st.distance
-	var view = g.show_ui(SCROLL_VIEW, Graphics.TRANSITION_LAYER)
+	var view = UiOrder.show(SCROLL_VIEW, UiOrder.TRANSITION)
 	if view != null:
 		view.show_lines(lines, mat)
 
@@ -91,19 +91,19 @@ class ScrollableText extends RefCounted:
 	func place_text(g, y) -> Array:
 		g.setFontSize(fontsize, isBold)
 		var size: int = g.getFontSize()
-		var bold: bool = Graphics.font_bold()
+		var bold: bool = TextState.bold()
 		var at := Vector2i(x, J.round(y))
 		var align := HORIZONTAL_ALIGNMENT_LEFT
 		var color: Color
 		match mode:
 			LEFT_ALIGNED, RIGHT_ALIGNED:
-				color = Graphics.text_color(1.0)
+				color = TextState.color_at(1.0)
 				g.setColor(g.color)
 				if mode == RIGHT_ALIGNED:
 					align = HORIZONTAL_ALIGNMENT_RIGHT
 			CENTERED, CENTERED_AT:
 				g.startText(1.0, 1.0)
-				color = Graphics.text_color(g.text_alpha())
+				color = TextState.color_at(g.text_alpha())
 				g.finishText()
 				align = HORIZONTAL_ALIGNMENT_CENTER
 				if mode == CENTERED:

@@ -855,9 +855,9 @@ func _process(delta: float) -> void:
 
 ## The first frame's drawing: the parts' (BattleManager.initDraw's and
 ## Java's Battle.initDraw); the hand is hidden. st: the state the starter's
-## drawing left (BattleDrawState), carried on to draw; world: the floor's
+## drawing left (DrawState), carried on to draw; world: the floor's
 ## world takes the first layer (BattleLayers.begin_draw).
-func init_draw(st: BattleDrawState, world: bool) -> void:
+func init_draw(st: DrawState, world: bool) -> void:
 	_layers.begin_draw(st, world)
 	for o in _objects:
 		o.initDraw(st)
@@ -868,11 +868,11 @@ func init_draw(st: BattleDrawState, world: bool) -> void:
 
 ## The frame's drawing of the battle: its scene places and orders what its
 ## parts show (BattleLayers, begin_draw to end_draw), the parts setting their
-## nodes' state (BattleDrawState st, as init_draw's). The enemy and the rows,
+## nodes' state (DrawState st, as init_draw's). The enemy and the rows,
 ## then (but while a boss talks, which shows its words) the current deck, the
 ## info panels' textures when due, the hand, the legend, the effects in
 ## ANIMATE and the attack texts.
-func draw(st: BattleDrawState, world: bool) -> void:
+func draw(st: DrawState, world: bool) -> void:
 	_layers.begin_draw(st, world)
 	for o in _objects:
 		o.draw(st)
@@ -915,7 +915,7 @@ func show_after(key: Variant, make: Callable) -> GeometryInstance3D:
 ## (BattleLayers.begin_top to end_top): the parts', then the result or the
 ## spoils screen, the legend's and the tutorial's. st: the state the
 ## starter's 2D left.
-func draw_top_layer(st: BattleDrawState) -> void:
+func draw_top_layer(st: DrawState) -> void:
 	_layers.begin_top()
 	for o in _objects:
 		o.drawTopLayer(st)

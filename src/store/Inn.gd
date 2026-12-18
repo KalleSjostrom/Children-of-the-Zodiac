@@ -212,11 +212,11 @@ func draw3D(g3D):
 	var title = activeNode.getName()
 	AbstractPage.draw_title(g, title)
 	StartPage.draw_info(g)
-	activeNode.show_children_freely(g, true, false, false, false, false, Graphics.UI_LAYER)
+	activeNode.show_children_freely(g, true, false, false, false, false, UiOrder.UI)
 	if menuMode == CONFIRM_BUY:
 		drawConfirmDialog(g, "Rent a room", activeNode.getCurrentChild().getPrice())
 	elif menuMode == SHOW_PRIZE:
-		Dialog.drawGiftStatic(g, "You got the a prize: " + str(currentLoot.getContentName()), "", currentLoot)
+		Dialog.drawGiftStatic(g.state, "You got the a prize: " + str(currentLoot.getContentName()), "", currentLoot)
 
 
 ## Fills the menu to display when day time.

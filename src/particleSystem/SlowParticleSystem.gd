@@ -16,10 +16,10 @@ func update(elapsedTime, body = null):
 	hourTheta += 60.0 * elapsedTime
 	minuteTheta += 720.0 * elapsedTime
 
-func start(st: BattleDrawState):
+func start(st: DrawState):
 	pass
 
-func end(st: BattleDrawState):
+func end(st: DrawState):
 	pass
 
 ## The clock's quad and each hand's (Java: the particle drawn in a
@@ -37,7 +37,7 @@ func draw(st, t = null, pPos = null):
 			p.setLife(0.0001)
 		_animate()
 	var source = settings.getVector(AnimSettings.SOURCE)
-	var at_source := BattleDrawState.at(source.x, source.y, source.z)
+	var at_source := DrawState.at(source.x, source.y, source.z)
 	var p = particles[0]
 	p.setPosition(Vector3f.new())
 	bindTexture(st, 0)
@@ -47,10 +47,10 @@ func draw(st, t = null, pPos = null):
 
 	# For FPS = 60, angle+=2 for FPS = 30
 	bindTexture(st, 1)
-	p.show_particle(st, BattleDrawState.turned(at_source, hourTheta, 0, 0, 1), [get_instance_id(), &"hour"])
+	p.show_particle(st, DrawState.turned(at_source, hourTheta, 0, 0, 1), [get_instance_id(), &"hour"])
 
 	bindTexture(st, 2)
-	p.show_particle(st, BattleDrawState.turned(at_source, minuteTheta, 0, 0, 1),
+	p.show_particle(st, DrawState.turned(at_source, minuteTheta, 0, 0, 1),
 			[get_instance_id(), &"minute"])
 
 	p.setLife(l)

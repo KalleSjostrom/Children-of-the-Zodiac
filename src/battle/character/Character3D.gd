@@ -34,7 +34,7 @@ func setImage(type, elem = null):
 
 
 ## Initiates the graphics of the character's deck if needed.
-func initCreature(st: BattleDrawState):
+func initCreature(st: DrawState):
 	var deck = character.get2DDeck()
 	if deck.getNeedUpdate():
 		deck.initDraw(st)
@@ -44,11 +44,11 @@ func initCreature(st: BattleDrawState):
 ## Draws the character if it is not hidden (see setHideTimer()), else after a
 ## critical hit the red screen (_show_red_screen), after which the row's
 ## later members are drawn from the identity.
-func draw_at(st: BattleDrawState, mv: Transform3D) -> Transform3D:
+func draw_at(st: DrawState, mv: Transform3D) -> Transform3D:
 	if isVisible():
 		var m := mv
 		if creature.hasTurn():
-			m = BattleDrawState.scaled(BattleDrawState.moved(m, -0.03, -0.02, 0), SCALE)
+			m = DrawState.scaled(DrawState.moved(m, -0.03, -0.02, 0), SCALE)
 		super.draw_at(st, m)
 	else:
 		if criticalHit:
@@ -59,11 +59,11 @@ func draw_at(st: BattleDrawState, mv: Transform3D) -> Transform3D:
 
 ## The red screen (Java: loadIdentity, setImageColor(.7, 0, 0, .5),
 ## drawImage(imW, 0, 0)): the colour, the white image bound and the texture
-## coordinate its quad leaves (BattleDrawState.skip_image), and the quad
+## coordinate its quad leaves (DrawState.skip_image), and the quad
 ## drawImage draws (GameTexture.drawPart's corners, glVertex2i at z 0 under
 ## the 3D projection: behind the near plane, so it never shows) at the
 ## identity, shown by the PanelQuad in its batch's slot.
-func _show_red_screen(st: BattleDrawState) -> void:
+func _show_red_screen(st: DrawState) -> void:
 	st.color = Color(0.7, 0, 0, 0.5)
 	var t: GameTexture = st.skip_image(_getImW())
 	if t == null:
@@ -95,7 +95,7 @@ func drawInfo(g):
 
 ## The Java drawImage (the portrait, drawTex) at mv: its quad to the
 ## PanelQuad in its slot.
-func _show_image(st: BattleDrawState, mv: Transform3D) -> void:
+func _show_image(st: DrawState, mv: Transform3D) -> void:
 	if texture[0] != null:
 		BattleLayers.show_quad([get_instance_id(), &"image"],
 				st.tex_quad(mv, texture[0].getTexture(), coordList[0]))

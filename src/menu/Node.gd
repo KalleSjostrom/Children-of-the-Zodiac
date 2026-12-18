@@ -117,7 +117,7 @@ func _place_children(g, withPrice, allChildren, withNumber, down, withEquipment,
 			parts.append(part)
 			child._place_children(g, false, true, false, false, false, parts)
 			part = {"lines": [], "hand": [], "bar": []}
-		Graphics.setTextColor(enableColor if child.enabled else disableColor)
+		TextState.set_color(enableColor if child.enabled else disableColor)
 		if not str(child.getName()).contains("character"):
 			var y: int = (Ypos + i * distance) + bboffset
 			if bbMinY == -1 or (y >= bbMinY and y <= bbMaxY):
@@ -130,7 +130,7 @@ func _place_children(g, withPrice, allChildren, withNumber, down, withEquipment,
 				if withEquipment:
 					_place_with_equipment(child, g, y, down, part.lines)
 		if not child.enabled:
-			Graphics.setTextColor(enableColor)
+			TextState.set_color(enableColor)
 	if child != null:
 		part.hand = hand.place_hand(g)
 		if bbMinY != -1:
@@ -146,7 +146,7 @@ static func _place_line(g, text, at: Vector2i, alignment: int, lines: Array) -> 
 	if text == null:
 		return
 	if str(text) != "":
-		lines.append([str(text), at, g.getFontSize(), Graphics.text_color(1.0), Graphics.font_bold(),
+		lines.append([str(text), at, g.getFontSize(), TextState.color_at(1.0), TextState.bold(),
 				alignment])
 	g.setColor(g.color)
 
@@ -185,8 +185,8 @@ func _place_with_number(child, g, y, lines: Array) -> void:
 
 ## Bridge (phase 4.2 step B, docs/ARCHITECTURE.md section 14): draw without
 ## the drawing (place_children), and the frame's next MenuList nodes on the
-## given layer (Graphics.UI_LAYER or TRANSITION_LAYER) show the list where it
-## would have been drawn (Graphics.show_ui), one per part that shows
+## given layer (UiOrder.UI or UiOrder.TRANSITION) show the list where it
+## would have been drawn (UiOrder.show), one per part that shows
 ## something: its lines, its hand, its scroll bar, the material of the 2D
 ## state. The Java drawChildrenFreely (show_children for drawChildren,
 ## show_all_children for drawAllChildren).
@@ -197,7 +197,7 @@ func show_children_freely(g, withPrice, allChildren, withNumber, down, withEquip
 	for part: Dictionary in parts:
 		if part.lines.is_empty() and part.hand.is_empty() and part.bar.is_empty():
 			continue
-		var view = g.show_ui(MENU_LIST_VIEW, layer)
+		var view = UiOrder.show(MENU_LIST_VIEW, layer)
 		if view == null:
 			return
 		var hand_view := []

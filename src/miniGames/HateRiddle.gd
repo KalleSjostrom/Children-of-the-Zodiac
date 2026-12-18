@@ -88,7 +88,7 @@ func draw(g, alpha = null):
 func drawTopLayer(g):
 	super.drawTopLayer(g)
 	g.setFontSize(36)
-	Graphics.setTextColor(JColor.BLACK)
+	TextState.set_color(JColor.BLACK)
 	g.startText(fade, -1)
 	var lines := []
 	for j in ys.size():

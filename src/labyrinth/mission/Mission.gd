@@ -30,19 +30,21 @@ func checkIfFinished():
 		Database.addStatus(triggers)
 	return done
 
-## Abstract in Java (draw(Graphics g)).
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
+## Abstract in Java (draw(Graphics g)); here on the floor's drawing state st
+## (phase 5's UI part).
+func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 	pass
 
-## Bridge (phase 3 step B): the subclasses' g.drawMultiString(text, x, 50).
-## The UI node shows the line where it would be drawn (Graphics.show_ui), in
-## the colour and alpha drawMultiString draws with (the text colour, startText's
-## alpha), the font and the material of the 2D state.
-func show_line(g, text: String, x: int) -> void:
-	var color: Color = Graphics.text_color(g.text_alpha())
-	var view = g.show_ui(MISSION_VIEW, Graphics.UI_LAYER)
+## Bridge (phase 3 step B): the subclasses' g.drawMultiString(text, x, 50),
+## on the floor's drawing state st. The UI node shows the line where it
+## would be drawn (UiOrder.show), in the colour and alpha drawMultiString
+## draws with (the text colour, startText's alpha), the font and the
+## material of the 2D state.
+func show_line(st: DrawState, text: String, x: int) -> void:
+	var color: Color = TextState.color_at(st.text_alpha)
+	var view = UiOrder.show(MISSION_VIEW, UiOrder.UI)
 	if view != null:
-		view.show_line(text, x, color, g.canvas_material(), Graphics.font_bold())
+		view.show_line(text, x, color, st.canvas_material(), TextState.bold())
 
 ## Abstract in Java (init(ArrayList<String> info)).
 func init(boss):

@@ -6,7 +6,7 @@ extends Control
 ## and AirLandscape.draw draw them. The legacy mode stays in charge of which
 ## name shows (none while walking, on a crossroad or away from a node); each
 ## frame its drawing hands this node the plate and the name where it would
-## have drawn them (Graphics.show_ui).
+## have drawn them (UiOrder.show).
 
 @onready var _plate: Panel = $Plate
 @onready var _name: BaselineLabel = $Name

@@ -5,7 +5,7 @@ extends Control
 ## or coloured with a black shadow) with their button icons. Trigger doors,
 ## battles, the stores and the menu's tutorial page show it. The legacy
 ## Tutorial and its .tut book stay in charge of the pages; each frame its
-## drawing hands this node what it would have drawn (Graphics.show_ui).
+## drawing hands this node what it would have drawn (UiOrder.show).
 
 @onready var _dim: ColorRect = $Dim
 @onready var _paper: TextureRect = $Paper

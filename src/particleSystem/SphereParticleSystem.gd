@@ -25,7 +25,7 @@ func update(elapsedTime, body = null):
 var _saved_attrib := {}
 
 
-func start(st: BattleDrawState):
+func start(st: DrawState):
 	_saved_attrib = st.saved_attrib()
 	st.texture_on = false
 	st.lit = true
@@ -38,5 +38,5 @@ func draw(st, t = null, pPos = null):
 	for p in particles:
 		p.show_particle(st, Transform3D.IDENTITY, [p.get_instance_id(), &"sphere"])
 
-func end(st: BattleDrawState):
+func end(st: DrawState):
 	st.restore_attrib(_saved_attrib)

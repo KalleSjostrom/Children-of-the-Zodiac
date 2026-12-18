@@ -45,12 +45,12 @@ func update():
 ## "seed", "center" (x, z), "running" (updated since the last placing),
 ## "shown" (the facing is in a quadrant that draws and not
 ## --hide-particles), "facing" (the player's integer angle) and the
-## "state" (BattleDrawState.render_state: the alpha test, fog). The same state
+## "state" (DrawState.render_state: the alpha test, fog). The same state
 ## changes in the floor's drawing state st as the drawing, and the texture
 ## coordinate its last quad leaves; the colour stays (the last particle's
 ## colour is not known here; lit objects ignore it and the weather sets its
 ## own).
-func place_particles(st: BattleDrawState, dir) -> Dictionary:
+func place_particles(st: DrawState, dir) -> Dictionary:
 	if not hasInited:
 		tex = ImageHandler.getTexture(particleTexture).getTexture()
 		hasInited = true

@@ -35,10 +35,10 @@ func update(elapsedTime, body = null):
 			color_.x = c / 3 + 0.6
 			color_.z = c / 3 + 0.6
 
-func start(st: BattleDrawState):
+func start(st: DrawState):
 	pass
 
-func end(st: BattleDrawState):
+func end(st: DrawState):
 	pass
 
 func draw(st, t = null, pPos = null):

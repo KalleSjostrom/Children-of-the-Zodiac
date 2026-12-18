@@ -59,7 +59,7 @@ func getDoorIndex():
 
 ## Bridge (phase 2 step B): draw without the drawing (Inventory.place_view);
 ## only a door with images (a ladder) draws.
-func place_view(st: BattleDrawState, dir = null):
+func place_view(st: DrawState, dir = null):
 	if images.size() > 0:
 		return super.place_view(st)
 	return {"visible": false}
@@ -69,7 +69,7 @@ func checkIfOpen():
 	return true
 
 
-func place_in_map(st: BattleDrawState, mv: Transform3D, x, y, angle, out: Array):
+func place_in_map(st: DrawState, mv: Transform3D, x, y, angle, out: Array):
 	if haveBeenIn:
 		var t = ImageHandler.getTexture(LabyrinthMap.entrance[0])
 		if t != null:

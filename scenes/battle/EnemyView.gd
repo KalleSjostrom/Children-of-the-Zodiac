@@ -14,7 +14,7 @@ extends MeshInstance3D
 ## and rise, the hide timer and the slice's per-draw steps; its twins
 ## (BattleEnemy._show_frame, _show_slice) make the drawing's state changes and
 ## hand this node what it would have drawn, with the material of the legacy
-## render state (BattleDrawState.material; decision 2's exact look: the
+## render state (DrawState.material; decision 2's exact look: the
 ## texture, the blending, the alpha test, the depth test and write, the fog).
 
 ## A quad's two triangles, as Graphics triangulates GL_QUADS.
@@ -30,7 +30,7 @@ func _init() -> void:
 ## Shows quads: corners holds four eye-space corners per quad, in the order
 ## the legacy drawing emits them, uvs their texture coordinates; every vertex
 ## has the colour and the eye-space normal given; mat is the material of the
-## legacy render state (BattleDrawState.material).
+## legacy render state (DrawState.material).
 func show_quads(mat: Material, corners: PackedVector3Array, uvs: PackedVector2Array,
 		color: Color, normal: Vector3) -> void:
 	var count: int = corners.size() / 4 * QUAD_TRIANGLES.size()

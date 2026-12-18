@@ -4,7 +4,7 @@ extends Control
 ## effect on the menu piece, as the legacy DeckPage.drawCardInfo draws it
 ## (under a dialog that gives a card, in the card store, on the menu's deck
 ## page). The legacy drawing hands it the card where it would have drawn it
-## (Graphics.show_ui).
+## (UiOrder.show).
 
 ## The x of each ball from the picture's left edge, by level (1 to 3).
 @export var ball_columns: Array[PackedInt32Array] = [

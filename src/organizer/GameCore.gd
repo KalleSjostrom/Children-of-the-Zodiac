@@ -88,7 +88,7 @@ func drawOverlays(g: Graphics) -> void:
 			firstTimeIn = true
 		# Bridge (phase 4.2 step B): the menu is a MenuList node after the
 		# overlay's (MenuNode.show_all_children).
-		activeNode.show_all_children(g, Graphics.TRANSITION_LAYER)
+		activeNode.show_all_children(g, UiOrder.TRANSITION)
 	elif paused:
 		# Bridge (phase 3 step B): the Transition layer's Paused node
 		# (_show_paused).
@@ -108,11 +108,11 @@ func _show_paused(g: Graphics) -> void:
 	var fs := g.getFontSize()
 	g.setFontSize(50)
 	g.startText(1, 1)
-	var color: Color = Graphics.text_color(g.text_alpha())
+	var color: Color = TextState.color_at(g.text_alpha())
 	g.finishText()
-	var view = g.show_ui(PAUSED_VIEW, Graphics.TRANSITION_LAYER)
+	var view = UiOrder.show(PAUSED_VIEW, UiOrder.TRANSITION)
 	if view != null:
-		view.show_paused(color, g.canvas_material(), Graphics.font_bold())
+		view.show_paused(color, g.canvas_material(), TextState.bold())
 	g.setFontSize(fs)
 
 
@@ -124,11 +124,11 @@ func _show_pad_lost(g: Graphics) -> void:
 	for size in [50, 30, 20]:
 		g.setFontSize(size)
 		g.startText(1, 1)
-		colors.append(Graphics.text_color(g.text_alpha()))
+		colors.append(TextState.color_at(g.text_alpha()))
 		g.finishText()
-	var view = g.show_ui(PAD_LOST_VIEW, Graphics.TRANSITION_LAYER)
+	var view = UiOrder.show(PAD_LOST_VIEW, UiOrder.TRANSITION)
 	if view != null:
-		view.show_texts(colors, g.canvas_material(), Graphics.font_bold())
+		view.show_texts(colors, g.canvas_material(), TextState.bold())
 
 
 static func isPaused() -> bool:

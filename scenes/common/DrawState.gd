@@ -1,27 +1,28 @@
-class_name BattleDrawState
+class_name DrawState
 extends RefCounted
-## The render state a battle's drawing carries from part to part (phase 5's
-## battle part, docs/ARCHITECTURE.md section 15), and a floor's and a boss
-## area's (phase 5's dungeon part: section 10). The battle's parts (the
+## The render state a mode's drawing carries from part to part and from
+## frame to frame (phase 5: the battle part, docs/ARCHITECTURE.md section 15;
+## the dungeon part, section 10; the UI part, section 12). The parts (the
 ## legacy twins) set their nodes' state from their own values: the transform
 ## (from the identity, or the row's or the card's: moved, turned, scaled),
 ## the texture, the colour. What one part leaves for the next, as the GL
 ## state did, is this object's: the colour and texture coordinate a quad
 ## without its own takes, the bound texture, the alpha test (the enemy's
 ## GREATER .1 and 0, the weapon's .5, the effects' blending's LEQUAL 1 and
-## GEQUAL .01), the blending, the depth write an effect turns off, and the
-## starter's lighting and fog (decision 8 keeps these pictures).
+## GEQUAL .01), the blending, the depth write an effect turns off, the
+## lighting and fog, startText's state.
 ##
-## A frame of the battle's drawing is drawn in its starter's drawing state
-## (BattleManager.init_draw, draw_with: the floor's or the boss area's), and
-## the starter's drawing after it (the weather's front pass, the minimap)
-## goes on from the battle's colour, alpha test and text state, as before;
-## the starter's 2D (the mission, the dialog, the battle's top layer) is
-## still drawn through the GL emulation, which takes the state over at the
-## frame's 2D (Graphics.state_from_scene) and hands it to the next frame's
-## 3D (Graphics.state_for_scene). The texts' sizes,
-## colours and fonts are Graphics' static text state, shared with every
-## mode's texts (Graphics.setFontSize, setTextColor, text_color, font_bold).
+## A floor and a boss area have their own (GameMode.draw_state): their 3D, a
+## battle's (BattleManager.init_draw, draw_with), their 2D (the mission, the
+## dialog and the card's info, a door's tutorial, the battle's top layer)
+## draw in it. Every other mode draws in Graphics' own, and so does what is
+## still drawn through g (a riddle over a floor, the overlays): g's state is
+## the frame's mode's (Graphics.beginFrame). A mode's state lives from frame
+## to frame; each frame starts from the frame start's values (begin_frame)
+## and what its own last frame left (decision 4); at a mode switch it takes
+## what the state drawn in before left (take: the legacy GL state was the
+## game's, and a switch's first frame shows it). The text and fade states
+## every mode shares are TextState's and Fade's.
 
 ## The modelview the frame's battle drawing starts with (the starter's:
 ## initDraw's quads are drawn under it).
@@ -50,29 +51,55 @@ var lit := false
 var fog := false
 var text_started := false
 var text_alpha := 1.0
-## The colour of setFadeColor (the starter's: the battle does not change it).
-var fade_color := [1.0, 1.0, 1.0, 1.0]
 ## The battle's own: its interface is drawn without the depth test, so that
 ## a wall at its plane does not hide it (COTZ-011).
 var ignore_depth := false
 
 
-## The state of a dictionary of Graphics.state_for_scene.
-static func from(d: Dictionary) -> BattleDrawState:
-	var st := BattleDrawState.new()
-	for key: String in d:
-		st.set(key, d[key])
-	return st
+## The frame starts (GameEventListener.display: Graphics.beginFrame): the
+## identity modelview, the frame's projection, texturing on.
+func begin_frame(to_3d: bool) -> void:
+	view = Transform3D.IDENTITY
+	set_projection(to_3d)
+	texture_on = true
 
 
-## The state for Graphics.state_from_scene (the view and the projection are
-## the starter's, not handed back).
-func to_dict() -> Dictionary:
-	return {"color": color, "grey": grey, "uv": uv, "normal": normal, "texture": texture,
-		"texture_on": texture_on, "blend": blend, "blend_dst": blend_dst, "alpha_test": alpha_test,
-		"alpha_func": alpha_func, "alpha_ref": alpha_ref, "depth_test": depth_test,
-		"depth_write": depth_write, "cull_face": cull_face, "cull_mode": cull_mode, "lit": lit,
-		"fog": fog, "text_started": text_started, "text_alpha": text_alpha}
+## A mode switch: this state takes what the state drawn in before it left (the
+## legacy GL state was the game's, not a mode's: a mode's first frame after
+## another's starts from what that one left; Graphics.beginFrame).
+func take(other: DrawState) -> void:
+	view = other.view
+	proj_3d = other.proj_3d
+	color = other.color
+	grey = other.grey
+	uv = other.uv
+	normal = other.normal
+	texture = other.texture
+	texture_on = other.texture_on
+	blend = other.blend
+	blend_dst = other.blend_dst
+	alpha_test = other.alpha_test
+	alpha_func = other.alpha_func
+	alpha_ref = other.alpha_ref
+	depth_test = other.depth_test
+	depth_write = other.depth_write
+	cull_face = other.cull_face
+	cull_mode = other.cull_mode
+	lit = other.lit
+	fog = other.fog
+	text_started = other.text_started
+	text_alpha = other.text_alpha
+	ignore_depth = other.ignore_depth
+
+
+## The projection (Java's GameEventListener.setRenderModeNow): in 3D the
+## depth test and write on; in 2D both off, and no lighting.
+func set_projection(to_3d: bool) -> void:
+	proj_3d = to_3d
+	depth_write = to_3d
+	depth_test = to_3d
+	if not to_3d:
+		lit = false
 
 
 # --- Transforms (the legacy matrix calls' arithmetic, in their order) ---
@@ -367,46 +394,52 @@ func place_image_part(image, x, y, w, h, scale: float, low: float, high = null) 
 			[u0, u1, tc.top(), tc.bottom()], tint]
 
 
-## fadeOldSchool(fadeindex) (Graphics.show_fade): the colour, the fade image's
-## bind, and the top layer's next Fade node shows the quad (a dim the result
-## and spoils screens are drawn over).
-func show_fade(fadeindex: float) -> void:
+## fadeOldSchool(fadeindex) without the drawing: the colour (Fade.colour at
+## the alpha 1 - fadeindex), the fade image's bind, and the layer's next Fade
+## node (UiOrder.show) shows the quad: a colour (the fade image's black or
+## white times the colour) or the image of Fade.set_image. A dim that UI
+## nodes are drawn over in the same frame (a store's confirm box and its
+## list, a riddle's) is a Fade node on the UI layer.
+func show_fade(fadeindex: float, layer: int = UiOrder.TRANSITION) -> void:
+	_show_fade_on(fadeindex, func() -> CanvasItem: return UiOrder.show(Fade.VIEW, layer))
+
+
+## show_fade in a battle's top layer: its next Fade node (BattleLayers.show_top)
+## shows the quad (a dim the result and spoils screens are drawn over).
+func show_top_fade(fadeindex: float) -> void:
+	_show_fade_on(fadeindex, func() -> CanvasItem: return BattleLayers.show_top(Fade.VIEW))
+
+
+func _show_fade_on(fadeindex: float, node: Callable) -> void:
 	fadeindex = maxf(fadeindex, 0.0)
 	if fadeindex >= 1:
 		return
-	color = Color(fade_color[0], fade_color[1], fade_color[2], 1 - fadeindex)
-	var image = null
-	match Graphics.fadeMode:
-		Graphics.FADE_TO_WHITE:
-			image = Graphics.whiteFadeImage
-		Graphics.FADE_TO_BLACK:
-			image = Graphics.fadeImage
-		Graphics.FADE_TO_IMAGE:
-			image = Graphics.fadeImageName
-		_:
-			return
+	color = Color(Fade.colour.r, Fade.colour.g, Fade.colour.b, 1 - fadeindex)
+	var image = Fade.image_now()
+	if image == null:
+		return
 	var t := skip_image(image)
 	if t == null:
 		return
-	var fade = BattleLayers.show_top(Graphics.FADE_VIEW)
+	var fade: Fade = node.call()
 	if fade == null:
 		return
-	if Graphics.fadeMode == Graphics.FADE_TO_IMAGE:
+	if Fade.mode == Fade.TO_IMAGE:
 		fade.show_image(t.getGodotTexture(), color, canvas_material())
 	else:
-		var white := 1.0 if Graphics.fadeMode == Graphics.FADE_TO_WHITE else 0.0
+		var white := 1.0 if Fade.mode == Fade.TO_WHITE else 0.0
 		fade.show_colour(Color(color.r * white, color.g * white, color.b * white, color.a),
 				canvas_material())
 
 
-# --- Texts (Graphics' static text state; startText's alpha is this state's) ---
+# --- Texts (TextState's size and colour; startText's alpha is this state's) ---
 
 ## startText(alpha, c, size): once until finishText, the size, the text
 ## colour c (grey) and the alpha (-1: the current mode's fade value).
 func start_text(alpha: float = -1.0, c: float = -1.0, size: int = -1) -> void:
 	if not text_started:
-		Graphics.setFontSize(size)
-		Graphics.setTextColor(c)
+		TextState.set_size(size)
+		TextState.set_color(c)
 		text_started = true
 		if alpha <= -1:
 			alpha = Game.current_mode.fadeValue
@@ -421,7 +454,7 @@ func finish_text() -> void:
 
 ## setTextColorAndApply(i, alpha).
 func set_text_color_alpha(c, alpha: float = 1.0) -> void:
-	Graphics.setTextColor(c)
+	TextState.set_color(c)
 	text_alpha = alpha
 
 
@@ -431,15 +464,15 @@ func set_text_color_alpha(c, alpha: float = 1.0) -> void:
 func place_multi_string(lines: Array, string, x: int, y: int) -> void:
 	if string == null or str(string) == "":
 		return
-	lines.append([str(string), Vector2i(x, y), Graphics.getCurrentFontSize(),
-			Graphics.text_color(text_alpha), Graphics.font_bold(), HORIZONTAL_ALIGNMENT_LEFT])
+	lines.append([str(string), Vector2i(x, y), TextState.size,
+			TextState.color_at(text_alpha), TextState.bold(), HORIZONTAL_ALIGNMENT_LEFT])
 
 
 ## drawMultiCenteredText(string, y, x) placed.
 func place_multi_centered_text(lines: Array, string: String, y: int, x = null) -> void:
 	if x == null:
 		x = Values.ORIGINAL_RESOLUTION[Values.X] / 2
-	place_multi_string(lines, string, Graphics.calcAlignCenter(string, x), y)
+	place_multi_string(lines, string, TextState.align_center(string, x), y)
 
 
 ## drawWithShadow's colours (Graphics.place_with_shadow): [the shadow's, the
@@ -447,11 +480,11 @@ func place_multi_centered_text(lines: Array, string: String, y: int, x = null) -
 func place_with_shadow(c = null) -> Array[Color]:
 	if c == null:
 		c = JColor.white
-	Graphics.setTextColor(JColor.black)
-	var shadow := Graphics.text_color(1.0)
+	TextState.set_color(JColor.black)
+	var shadow := TextState.color_at(1.0)
 	set_grey(grey)
-	Graphics.setTextColor(c)
-	var line := Graphics.text_color(1.0)
+	TextState.set_color(c)
+	var line := TextState.color_at(1.0)
 	set_grey(grey)
 	return [shadow, line]
 
@@ -459,13 +492,13 @@ func place_with_shadow(c = null) -> Array[Color]:
 ## drawValueWithShadow's colours: the value in c when it is above 0, else in
 ## white.
 func place_value_with_shadow(value: int, c: Color) -> Array[Color]:
-	Graphics.setTextColor(JColor.black)
-	var shadow := Graphics.text_color(1.0)
+	TextState.set_color(JColor.black)
+	var shadow := TextState.color_at(1.0)
 	set_grey(grey)
 	if value > 0:
-		Graphics.setTextColor(c)
+		TextState.set_color(c)
 	else:
-		Graphics.setTextColor(JColor.white)
-	var line := Graphics.text_color(1.0)
+		TextState.set_color(JColor.white)
+	var line := TextState.color_at(1.0)
 	set_grey(grey)
 	return [shadow, line]

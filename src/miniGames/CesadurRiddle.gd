@@ -229,7 +229,7 @@ func draw(g, alpha = null):
 ## (AbstractPage.draw_help).
 func drawTopLayer(g):
 	super.drawTopLayer(g)
-	Graphics.setTextColor(JColor.BLACK)
+	TextState.set_color(JColor.BLACK)
 	g.setColor(0, 0, 0, 1)
 	g.startText()
 	var lines := []

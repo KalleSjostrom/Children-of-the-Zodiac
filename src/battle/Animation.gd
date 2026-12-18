@@ -166,7 +166,7 @@ func _attacked(c) -> Array:
 
 
 ## Draws the current particle systems and the attack texts.
-func draw(st: BattleDrawState):
+func draw(st: DrawState):
 	if currentSystem != null:
 		for s in currentSystem:
 			var psp = s.getSystem()

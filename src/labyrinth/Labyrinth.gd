@@ -22,10 +22,11 @@ extends MenuStarter
 ## emulation, on the battle's pattern: its parts (the camera, the objects,
 ## the weather, the save points, the minimap) are twins that set their
 ## nodes' state from their own values and the floor's drawing state
-## (BattleDrawState), which the battle draws in too, and the scene shows
-## them. The floor's 2D (the mission, the dialog, the card's info, a riddle's
-## and a battle's top layer) is still drawn through g, from the state the 3D
-## leaves (decision 3: the UI's order is part 3's).
+## (DrawState), which the battle draws in too, and the scene shows
+## them. Phase 5's UI part: the floor's 2D (the mission, the dialog, the
+## card's info, a door's tutorial, a battle's top layer) draws in the same
+## state, which lives from frame to frame (draw_state); what is still drawn
+## through g (a riddle, the fade, the overlays) draws in it too (g.state).
 
 var graph = null
 var player = null
@@ -38,6 +39,7 @@ var card = null
 var labDrawable = null
 var mapRenderer = null
 var mission = null
+var _draw_state: DrawState = null
 var subGameModeInitiated: bool = false
 var labyrinthInitiaded: bool = false
 var dir: int = 0
@@ -154,7 +156,7 @@ func create_scene() -> Node:
 ## (DungeonScene.show_floor), and st takes what compiling them leaves (the
 ## colour, normal, texture coordinate and texture, the caps); the objects
 ## and the minimap are set up.
-func init_scene_3d(st: BattleDrawState, scene: DungeonScene) -> void:
+func init_scene_3d(st: DrawState, scene: DungeonScene) -> void:
 	st.fog = renderer.set_lighting()
 	renderer.init()
 	st.texture_on = false
@@ -183,14 +185,14 @@ func init_scene_3d(st: BattleDrawState, scene: DungeonScene) -> void:
 ## Where the legacy draw called the display list and Graph.drawInventory
 ## (phase 2 step B): the camera (st.view: LabyrinthPlayer.view) and the
 ## objects, handed to the scene.
-func show_scene(st: BattleDrawState, scene: DungeonScene) -> void:
+func show_scene(st: DrawState, scene: DungeonScene) -> void:
 	scene.show_view(st.view)
 	graph.show_inventory(st, scene)
 
 
 ## A weather pass for the scene (WeatherSystem.place_particles: the legacy
 ## draw as a twin).
-func show_weather(st: BattleDrawState, scene: DungeonScene, front: bool) -> void:
+func show_weather(st: DrawState, scene: DungeonScene, front: bool) -> void:
 	var q: Dictionary = weatherSystem.place_particles(st, player, front)
 	scene.show_weather(&"front" if front else &"back", q)
 
@@ -202,7 +204,7 @@ func show_weather(st: BattleDrawState, scene: DungeonScene, front: bool) -> void
 ## battle part), over a riddle the scene's next slot after its own instances
 ## (DungeonScene.after_slot); not with --hide-particles (which draws nothing
 ## there).
-func show_weather_over(st: BattleDrawState, scene: DungeonScene, battle: BattleManager) -> void:
+func show_weather_over(st: DrawState, scene: DungeonScene, battle: BattleManager) -> void:
 	var slot: float = NAN
 	if not Main.hide_particles:
 		slot = battle.after_slot() if battle != null else scene.after_slot()
@@ -477,10 +479,10 @@ func draw(g, alpha = null):
 	assert(scene != null, "Labyrinth: no scene for " + str(name))
 	if scene == null:
 		return
-	# Phase 5's dungeon part: the floor's 3D (and a battle's) in the floor's
-	# drawing state, from what the frame's start, the floor's 2D of the frame
-	# before and the modes before left (still g's: _frame_state).
-	var st := _frame_state(g)
+	# Phase 5's dungeon and UI parts: the floor's 3D (and a battle's), then
+	# its 2D, in the floor's drawing state (g's this frame: draw_state).
+	var st := draw_state()
+	assert(g.state == st, "Labyrinth: the frame's drawing state is the floor's")
 	if not labyrinthInitiaded:
 		init_scene_3d(st, scene)
 		labyrinthInitiaded = true
@@ -511,30 +513,24 @@ func draw(g, alpha = null):
 			scene, battle)
 	scene.end_after()
 
-	# The floor's 2D is drawn through g (decision 3), from the state the 3D
-	# leaves.
-	g.state_from_scene(st.to_dict())
-	g.loadIdentity()
-	GameEventListener.set2DNow(g)
+	# The floor's 2D, from the state the 3D leaves (loadIdentity, and the 2D
+	# projection: Java's GameEventListener.setRenderModeNow).
+	st.view = Transform3D.IDENTITY
+	st.set_projection(false)
 	if mission != null:
-		mission.draw(g)
+		mission.draw(st)
 	if dialog != null:
-		g.setColor(1)
-		Dialog.getDialog().draw(g)
+		st.set_grey(1)
+		Dialog.getDialog().draw(st)
 		if card != null:
-			DeckPage.drawCardInfo(g, card, 530)
+			DeckPage.drawCardInfo(st, card, 530)
 	if runSubGameMode:
-		g.push()
-		_draw_sub_mode_top(g)
-		g.pop()
-	if not topLayer.is_empty():
-		g.push()
-		for i in topLayer.values():
-			i.drawTopLayer(g)
-		g.pop()
+		_draw_sub_mode_top(g, st)
+	for i in topLayer.values():
+		i.drawTopLayer(st)
 	super.draw(g)
 
-	g.setLightEnabled(true)
+	st.lit = true
 	super.checkMenu()
 
 func addTopLayer(i):
@@ -543,19 +539,21 @@ func addTopLayer(i):
 func removeFromTopLayer(i):
 	topLayer.erase(ClassRegistry.getClassName(i))
 
-## The floor's drawing state at the start of its frame (phase 5's dungeon
-## part): what the frame's start (the 3D projection: the depth test and
-## write, texturing), the floor's 2D of the frame before and the modes drawn
-## before it left, the GL emulation's state (Graphics.state_for_scene): the
-## floor's 2D is still drawn through g.
-func _frame_state(g) -> BattleDrawState:
-	return BattleDrawState.from(g.state_for_scene())
+## The floor's drawing state (phase 5's UI part, decision 4): its 3D, a
+## battle's and its 2D draw in it, and so does what g draws in its frames
+## (g.state); it lives from frame to frame, each frame from the frame start's
+## values (DrawState.begin_frame) and what the floor's last frame left (at a
+## mode switch what the mode before left: DrawState.take).
+func draw_state() -> DrawState:
+	if _draw_state == null:
+		_draw_state = DrawState.new()
+	return _draw_state
 
 
 ## The battle's 3D in the floor's drawing state (its first frame's
 ## initDraw, then its draw); the view and the projection are the floor's
 ## again after it (the legacy push and pop).
-func _draw_battle(st: BattleDrawState, battle: BattleManager) -> void:
+func _draw_battle(st: DrawState, battle: BattleManager) -> void:
 	var view := st.view
 	if not subGameModeInitiated:
 		battle.init_draw(st)
@@ -564,14 +562,20 @@ func _draw_battle(st: BattleDrawState, battle: BattleManager) -> void:
 	st.view = view
 
 
-## The battle's or the riddle's top layer, among the floor's 2D (a riddle's
-## initDraw, which is empty, the first time; its draw draws nothing either:
-## all of a riddle is its top layer's).
-func _draw_sub_mode_top(g) -> void:
+## The battle's or the riddle's top layer, among the floor's 2D: a battle's
+## in the floor's drawing state st; a riddle's (its initDraw, which is
+## empty, the first time; its draw draws nothing either: all of a riddle is
+## its top layer's) through g, whose state is st too.
+func _draw_sub_mode_top(g, st: DrawState) -> void:
+	if labDrawable is BattleManager:
+		labDrawable.drawTopLayer(st)
+		return
 	if not subGameModeInitiated:
 		labDrawable.initDraw(g)
 		subGameModeInitiated = true
+	g.push()
 	labDrawable.drawTopLayer(g)
+	g.pop()
 
 func checkSteps():
 	if currentStepsToBattle == -1:

@@ -4,7 +4,7 @@ extends Control
 ## the Transition layer, as the legacy story.ScrollableTexts draws them. The
 ## legacy ScrollableTexts stays in charge of the lines and the scroll; each
 ## frame its drawing hands this node the lines it would have drawn (also those
-## still below the screen, as it draws them) (Graphics.show_ui).
+## still below the screen, as it draws them) (UiOrder.show).
 
 @onready var _lines: Control = $Lines
 

@@ -112,7 +112,7 @@ func drawConfirmDialog(g, name = null, price = null):
 		drawConfirmDialog(g, n.getName(), n.getPrice())
 		return
 	_show_confirm_box(g, name, price)
-	confirmNode.show_all_children(g, Graphics.UI_LAYER)
+	confirmNode.show_all_children(g, UiOrder.UI)
 
 
 ## Bridge (phase 4.2 step B): drawConfirmDialog's dim and box without the
@@ -126,7 +126,7 @@ func _show_confirm_box(g, name, price) -> void:
 	var text: String
 	match confirm:
 		POSITIVE:
-			g.show_fade(0.5, Graphics.UI_LAYER)
+			g.show_fade(0.5, UiOrder.UI)
 			g.setColor(1)
 			show_box(g, AbstractPage.images[14], Vector2i(400, 300), [
 					[name, Vector2i(430, 360), HORIZONTAL_ALIGNMENT_LEFT],
@@ -142,7 +142,7 @@ func _show_confirm_box(g, name, price) -> void:
 			text = "Are you sure?"
 		_:
 			return
-	g.show_fade(0.5, Graphics.UI_LAYER)
+	g.show_fade(0.5, UiOrder.UI)
 	g.setColor(1)
 	show_box(g, image, at, [[text, Vector2i(430, 360), HORIZONTAL_ALIGNMENT_LEFT]])
 
@@ -150,9 +150,9 @@ func _show_confirm_box(g, name, price) -> void:
 ## Bridge (phase 4.2 step B): a box's piece (drawImage at at) and its texts
 ## (drawString each) without the drawing: the piece's bind, drawString's
 ## setColor(color) after each text (none for null, as drawString), and the
-## frame's next MenuBox node on the UI layer shows them (Graphics.show_ui).
+## frame's next MenuBox node on the UI layer shows them (UiOrder.show).
 ## lines: [text, position (the baseline's start, or its end when
-## right-aligned: Graphics.calcAlignRight's place), alignment] each.
+## right-aligned: TextState.align_right's place), alignment] each.
 static func show_box(g, image, at: Vector2i, lines: Array) -> void:
 	var mat = g.canvas_material()
 	var piece: Array = g.place_image(image, at.x, at.y)
@@ -160,9 +160,9 @@ static func show_box(g, image, at: Vector2i, lines: Array) -> void:
 	for line: Array in lines:
 		if line[0] == null:
 			continue
-		shown.append([str(line[0]), line[1], g.getFontSize(), Graphics.text_color(1.0),
-				Graphics.font_bold(), line[2]])
+		shown.append([str(line[0]), line[1], g.getFontSize(), TextState.color_at(1.0),
+				TextState.bold(), line[2]])
 		g.setColor(g.color)
-	var view = g.show_ui(MENU_BOX_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(MENU_BOX_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_box(piece, shown, mat)

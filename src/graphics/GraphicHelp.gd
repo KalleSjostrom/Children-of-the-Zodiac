@@ -48,8 +48,8 @@ static func drawStringWithBlackFrame(g, text: String, x: int, y: int, size: int,
 		g.drawString(text, x, y)
 	else:
 		g.setFontSize(size)
-		Graphics.setTextColor(JColor.black)
-		Graphics.setTextColor(c)
+		TextState.set_color(JColor.black)
+		TextState.set_color(c)
 		g.drawString(text, x, y, 0.8)
 
 

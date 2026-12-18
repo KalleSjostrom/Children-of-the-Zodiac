@@ -78,7 +78,7 @@ static func setColorStatic(c):
 
 
 ## Loads a texture for each animation frame of the enemy.
-func initDraw(st: BattleDrawState):
+func initDraw(st: DrawState):
 	for i in images.size():
 		loadTexture(images[i], i)
 	setSize(0, info.get_(EnemyInfo.SCALE))
@@ -177,13 +177,13 @@ func slice():
 ## fadeOldSchoolColorWhite(.8, 0, 0, .5)): a Fade node of the battle's top
 ## layer (BattleLayers.show_top) in that colour, the white image bound; the
 ## colour white after it.
-func drawTopLayer(st: BattleDrawState):
+func drawTopLayer(st: DrawState):
 	if useCritImage and not isVisible():
 		st.color = Color(0.8, 0, 0, 0.5)
 		var tint := st.color
 		var mat := st.canvas_material()
-		if st.skip_image(Graphics.whiteFadeImage) != null:
-			var fade = BattleLayers.show_top(Graphics.FADE_VIEW)
+		if st.skip_image(Fade.white_image()) != null:
+			var fade = BattleLayers.show_top(Fade.VIEW)
 			if fade != null:
 				fade.show_colour(tint, mat)
 		st.color = Color(1, 1, 1, 1)
@@ -195,12 +195,12 @@ func drawTopLayer(st: BattleDrawState):
 ## height, the colour and the slice are its node's (EnemyMotion), and the
 ## slice's step stays here (stepSlice). The attack name and the card are
 ## drawn with the alpha test GREATER .1, which stays GREATER 0 after them.
-func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
+func draw(st: DrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
 	assert(motion != null, "BattleEnemy: a battle's enemy moves on its node")
 	if motion == null:
 		return
 	if not killed:
-		var mv := BattleDrawState.at(motion.shake_x, motion.shake_y + motion.rise_y,
+		var mv := DrawState.at(motion.shake_x, motion.shake_y + motion.rise_y,
 				info.get_(EnemyInfo.DEPTH))
 		var c: Array = motion.colour
 		st.color = Color(c[0], c[1], c[2], 1.0)
@@ -225,7 +225,7 @@ func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOr
 ## Object2D.drawTex(g, texIndex, coordIndex) (draw3D's quad) at mv: the
 ## texture bound and the last texture coordinate; the quad, in eye space, to
 ## the EnemyView in the enemy's slot.
-func _show_frame(st: BattleDrawState, mv: Transform3D, texIndex: int, coordIndex: int) -> void:
+func _show_frame(st: DrawState, mv: Transform3D, texIndex: int, coordIndex: int) -> void:
 	if texture[texIndex] == null:
 		return
 	var tex: GameTexture = texture[texIndex].getTexture()
@@ -248,7 +248,7 @@ func _show_frame(st: BattleDrawState, mv: Transform3D, texIndex: int, coordIndex
 ## the colour at alpha life, the texture bound and the last texture
 ## coordinate; the two quads, in eye space, to the EnemyView in the enemy's
 ## slot.
-func _show_slice(st: BattleDrawState, mv: Transform3D, texIndex: int, coordIndex: int) -> void:
+func _show_slice(st: DrawState, mv: Transform3D, texIndex: int, coordIndex: int) -> void:
 	if self.texture[texIndex] == null:
 		return
 	var tex: GameTexture = self.texture[texIndex].getTexture()
@@ -289,7 +289,7 @@ func _show_slice(st: BattleDrawState, mv: Transform3D, texIndex: int, coordIndex
 ## The EnemyView where the battle's drawing is, in the slot of the enemy's
 ## batch (BattleLayers.show_node), with the quads (eye space) in the state's
 ## colour, normal (under mv) and material.
-func _show_view(st: BattleDrawState, mv: Transform3D, corners: PackedVector3Array,
+func _show_view(st: DrawState, mv: Transform3D, corners: PackedVector3Array,
 		uvs: PackedVector2Array) -> void:
 	var view: EnemyView = BattleLayers.show_node(get_instance_id(), func() -> GeometryInstance3D: return ENEMY_VIEW.instantiate()) as EnemyView
 	if view != null:

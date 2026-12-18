@@ -66,7 +66,7 @@ func _init() -> void:
 ## since the last frame), "body_position", "body_velocity", "emitting",
 ## "gravity" (null: none), "destroy_events", "plain_events", "kill_events",
 ## "flare_pull", "path_time" (the interpolating emitter's time on its path:
-## it lags while the pool is empty), "render" (BattleDrawState.render_state: blending, depth, the
+## it lags while the pool is empty), "render" (DrawState.render_state: blending, depth, the
 ## alpha test, fog) and "textures" (the system's, in order).
 func show_state(state: Dictionary) -> void:
 	if not _started:

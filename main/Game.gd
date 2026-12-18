@@ -116,6 +116,12 @@ func update(elapsed_ms: float) -> void:
 ## The frame's drawing (the Java's GameCore.testDraw): Start's pause, the
 ## current mode behind the loading gate, then "Paused" or the game pad lost
 ## overlay.
+## The current mode's drawing state (GameMode.draw_state), null for
+## Graphics' own: the frame's g draws in it (Main: Graphics.beginFrame).
+func draw_state() -> DrawState:
+	return current_mode.draw_state() if current_mode != null else null
+
+
 func draw(g: Graphics) -> void:
 	_core.preDraw(is_pausable())
 	_draw_mode(g)

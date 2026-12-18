@@ -85,7 +85,7 @@ func _shouldTranslate() -> bool:
 ## The legacy translate's transform (the battle's parts, the minimap): the
 ## identity moved to this object's current position.
 func placed() -> Transform3D:
-	return BattleDrawState.at(getXtrans(), getYtrans(), zDepth)
+	return DrawState.at(getXtrans(), getYtrans(), zDepth)
 
 
 ## The labyrinth's parts: a step of the slide (a battle's part moves itself).

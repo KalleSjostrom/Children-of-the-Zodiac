@@ -25,16 +25,16 @@ extends Node
 ##   and for all of a boss area's: transparent, composited premultiplied in
 ##   the battle's 2D.
 ## The battle's 2D (the SubViewports' composites and the texts, in drawing
-## order) are the children of the battle's canvas, a Node2D first on the UI
-## layer (draw index -1): nothing of the starter's is drawn on that layer
-## before the battle, and what it draws after (the mission, a boss's words,
-## the card's info: nodes of the 3D bridge's show_ui) comes after it.
+## order) are the children of the battle's canvas, a Node2D on the UI layer
+## in the frame's order there (UiOrder.place, where its first item is
+## drawn): what the starter shows there after it (the mission, a boss's
+## words, the card's info) is drawn over it.
 ##
 ## The starter's 3D after the battle (decision 2: the weather's front pass,
 ## the minimap) goes on in the layer the battle's drawing ended in, or in a
 ## new one when it ended with a text (after_slot, show_after). The top layer
 ## (BattleScene.draw_top_layer, after the starter's 2D) is a canvas of its
-## own on the UI layer, over the bridge's nodes there (TOP_INDEX).
+## own on the UI layer, next in the frame's order there when it starts.
 ##
 ## A 3D node is kept by key from frame to frame (moved along when its layer
 ## changes) and freed at the end of a frame of the battle's drawing it was not
@@ -52,8 +52,6 @@ const VIRTUAL_SIZE := Vector2(1024, 768)
 const SLOT_STEP := 1000.0
 ## The world layer's first slot: after the floor's own instances.
 const WORLD_BASE := 1000000.0
-## The top layer's draw index on the UI layer: over the 3D bridge's nodes.
-const TOP_INDEX := 1 << 20
 
 ## The layers of the battle whose drawing runs (begin_draw to end_draw), and
 ## whose top layer is drawn (begin_top to end_top).
@@ -180,7 +178,7 @@ static func _premultiplied() -> CanvasItemMaterial:
 ## The frame's drawing of the battle starts (in its first frame at initDraw,
 ## else at draw; once a frame). world: the floor's world is free for the
 ## first layer (a labyrinth: nothing 2D or 3D was drawn before the battle).
-func begin_draw(st: BattleDrawState, world: bool) -> void:
+func begin_draw(st: DrawState, world: bool) -> void:
 	var frame := Engine.get_process_frames()
 	if frame == _drawn_frame:
 		return
@@ -270,11 +268,11 @@ func _layer_3d() -> _Layer:
 
 
 ## Puts an item of the battle's 2D next in its order; the first shows the
-## battle's canvas, first on the UI layer.
+## battle's canvas, next in the UI layer's order.
 func _place_2d(item: CanvasItem) -> void:
 	if not _canvas_placed:
 		_canvas_placed = true
-		_put_on_ui(_canvas, -1)
+		_put_on_ui(_canvas)
 	RenderingServer.canvas_item_set_draw_index(item.get_canvas_item(), _order)
 	_order += 1
 	_order_2d.append(item)
@@ -289,15 +287,10 @@ func _mark() -> Array:
 	return [_frame, _cur, _cur.slots]
 
 
-## A canvas of the battle's shown on the UI layer at the draw index (the
-## layer's children are ordered by it; moved there the first time).
-static func _put_on_ui(canvas: Node2D, index: int) -> void:
-	var ui: CanvasLayer = Main.instance.ui_layer
-	if canvas.get_parent() != ui:
-		if canvas.get_parent() != null:
-			canvas.get_parent().remove_child(canvas)
-		ui.add_child(canvas)
-	RenderingServer.canvas_item_set_draw_index(canvas.get_canvas_item(), index)
+## A canvas of the battle's shown next in the UI layer's order (moved there
+## the first time).
+static func _put_on_ui(canvas: Node2D) -> void:
+	UiOrder.place(canvas, UiOrder.UI)
 	canvas.visible = true
 
 
@@ -349,7 +342,7 @@ static func show_node(key: Variant, make: Callable) -> GeometryInstance3D:
 	return _drawing._show_node(key, make)
 
 
-## A batch of quads (BattleDrawState.quad's, tex_quad's ...): the
+## A batch of quads (DrawState.quad's, tex_quad's ...): the
 ## PanelQuad of key in the next slot, showing quad. A quad of the same
 ## material right after the last one shown, with nothing shown in the layer
 ## in between, would have merged into the legacy batch (a card's balls, the
@@ -397,7 +390,7 @@ static func show_ui(path: String) -> CanvasItem:
 
 ## Lines of the battle's own text ([text, position, font size, colour, bold,
 ## alignment] each: the deck's, the legend's), shown by the next MenuText in
-## the material mat (BattleDrawState.canvas_material where they were drawn).
+## the material mat (DrawState.canvas_material where they were drawn).
 static func show_lines(lines: Array, mat: Material) -> void:
 	var view = show_ui(AbstractPage.MENU_TEXT_VIEW)
 	if view != null:
@@ -440,7 +433,7 @@ func begin_top() -> void:
 	_top_drawn.clear()
 	_top_count.clear()
 	_top_shown.clear()
-	_put_on_ui(_top, TOP_INDEX)
+	_put_on_ui(_top)
 
 
 ## The top layer's drawing ends: its nodes not shown hide.
@@ -483,7 +476,8 @@ func _show_top(path: String) -> CanvasItem:
 ## and what was drawn keeps the frame's order. A node added to a parent
 ## makes Godot set every sibling's draw index to its place among the
 ## children (deferred to the end of the frame's processing): the frame's
-## draw indices are set again here, after that.
+## draw indices are set again here, after that (the canvases' own on the UI
+## layer: UiOrder).
 func _before_render() -> void:
 	var frame := Engine.get_process_frames()
 	if _drawn_frame != frame:
@@ -493,19 +487,18 @@ func _before_render() -> void:
 	else:
 		_free_unshown(_after, _frame)
 		if _canvas_placed:
-			_reorder(_canvas, -1, _order_2d)
+			_reorder(_canvas, _order_2d)
 	if _top_frame != frame:
 		if is_instance_valid(_top):
 			_top.visible = false
 	else:
-		_reorder(_top, TOP_INDEX, _top_drawn)
+		_reorder(_top, _top_drawn)
 
 
-## Sets the draw indices of a canvas on UI and of its items again.
-static func _reorder(canvas: Node2D, index: int, items: Array[CanvasItem]) -> void:
+## Sets the draw indices of a canvas's items again.
+static func _reorder(canvas: Node2D, items: Array[CanvasItem]) -> void:
 	if not is_instance_valid(canvas):
 		return
-	RenderingServer.canvas_item_set_draw_index(canvas.get_canvas_item(), index)
 	for i in items.size():
 		if is_instance_valid(items[i]):
 			RenderingServer.canvas_item_set_draw_index(items[i].get_canvas_item(), i)

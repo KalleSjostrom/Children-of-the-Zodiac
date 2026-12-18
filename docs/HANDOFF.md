@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-12-11, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, parts 3 and 4, every other motion but the effects', part 5, the effects, part 6, the placement and the camera, and part 7, the logic's move: step C of the battle is done; phase 5's first part, the battle's drawing without the bridge, and its second, the dungeons' 3D)
+# Handoff: state of the Godot port (2026-12-18, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, parts 3 and 4, every other motion but the effects', part 5, the effects, part 6, the placement and the camera, and part 7, the logic's move: step C of the battle is done; phase 5's first part, the battle's drawing without the bridge, its second, the dungeons' 3D, and its third, the UI's order)
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -534,6 +534,48 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
   Only `c42after` is kept in `tools/parity/out`.
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
+
+**Modernization: phase 5's UI part, the UI's order: done**
+(2026-12-18; plan 10, "The facts of the UI part", "Results of phase 5's
+UI part"; plan 12, "A switch's first frame"; conventions in
+`docs/ARCHITECTURE.md` sections 4, 12 and 15, "Phase 5's UI part";
+`docs/phase5_ui_order_prompt.md`):
+- Decided (in the prompt): one helper owns the UI and Transition layers'
+  order; the text state in a static class, the fade state with `Fade`;
+  the order set again before the frame is drawn; a mode's drawing state
+  from frame to frame; `BattleDrawState` → `DrawState`.
+- Built: `UiOrder` (`scenes/ui/UiOrder.gd`: every `show_ui` caller and
+  `BattleLayers`' canvases), `TextState` (`scenes/common/TextState.gd`),
+  `Fade`'s statics, a floor's and a boss area's own `DrawState`
+  (`GameMode.draw_state`), on which their 2D, the dialog family, the card
+  info, the tutorial and the battle's top layer draw. Deleted:
+  `GLBackend.show_ui`, `Graphics.show_ui`, `state_for_scene`,
+  `state_from_scene`, `Graphics`' text and fade state and 46 members
+  nothing called (`Graphics.gd` 1,480 → 956 lines).
+- Found: a mode's own state alone changed a switch's first frame (159
+  shots of 112 cases: the minimap's edges after the menu, a new floor):
+  the legacy GL state was the game's, so a switch hands the state over
+  (`DrawState.take`). The frames Godot's reset drew in creation order are
+  frames before a shot's: no shot changed.
+- Parity (tolerance 0; the GPU driver changed since `p5dafter`: a fresh
+  baseline `uibase`, the 334 loop cases with `--battle-log` on 47e2f26e):
+  the final run (`uiafter`, every case with `--battle-log`) has the same
+  2,621 battle-log events as `p5dafter`, the same script, error and exit
+  leak lines in every case (3, 2,421 and 16), the same logs but the Vulkan
+  line, and 11,523 of 11,656 shots identical (133 of 19 particle cases
+  1–4/255 apart: snowflake pixels, the driver); on the loop cases every
+  shot equals `uibase`. `tools/check.sh`: 521 scripts, 0 failed. Kept in
+  `tools/parity/out`: `uiafter` (and `a2alog`, `c42after`). Scripts:
+  `out/_work/u_work.sh`, `u_final.sh`, the probe `u_probe*.{sh,py}`.
+- Normal runs (`out/_work/p5_normal.sh`, `--verbose`, and
+  `b_normal/ui_tour.txt`: a cutscene, the menu, a store): exit 0, no
+  script error; the game-over leaks as before, and the same 7 objects in
+  P5Acv when the cast cards kill the boss (the start commit too); the
+  tour's Escape from the developer Cheater leaks the suspended floor's
+  scene (178 objects; 175 on the start commit: pre-existing, dev only).
+- Prepared: phase 5's 2D twins (`docs/phase5_2d_twins_prompt.md`), with
+  three decisions to confirm (the modes' `draw(st)` and own state, the
+  state between modes, a cutscene's zoom).
 
 **Modernization: phase 5's dungeon part, the dungeons' 3D: done**
 (2026-12-11; plan 10, "The facts of the dungeon part", "Results of phase
@@ -1392,10 +1434,11 @@ decision 5 decided in plan section 13):
    (2026-12-06), and part 7, the logic's move (2026-12-07): step C of the
    battle is done. Phase 5 (decided 2026-12-09: six parts, plan 10, "The
    division"): part 1, the battle's drawing without `g`, is done
-   (2026-12-09). Next part 2, the dungeons' 3D
-   (`docs/phase5_dungeons_prompt.md`), once its three decisions are
-   confirmed (the minimap, the battle's boundary, the floor's 2D). The
-   other modes' step C is open. The audio tickets of
+   (2026-12-09), part 2, the dungeons' 3D (2026-12-11), and part 3, the
+   UI's order (2026-12-18). Next part 4, the 2D twins
+   (`docs/phase5_2d_twins_prompt.md`), once its three decisions are
+   confirmed (the modes' `draw(st)` and own state, the state between
+   modes, a cutscene's zoom). The other modes' step C is open. The audio tickets of
    `TODO.md` and the saves' quirks
    (`tickets/triage.md` S1 to S7, COTZ-045) at any time (checked with the
    audio log and the round trip). Record goldens

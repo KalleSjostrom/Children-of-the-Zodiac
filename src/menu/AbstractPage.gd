@@ -245,7 +245,7 @@ static func place_menu_background_static(g, p_page, used = null) -> Array:
 ## background and the page layout.
 func drawStandard(g3D):
 	g3D.setFontSize(MenuValues.MENU_FONT_SIZE)
-	Graphics.setTextColor(JColor.BLACK)
+	TextState.set_color(JColor.BLACK)
 	# Bridge (phase 4.2 step B): the frame's MenuBackground node
 	# (show_standard).
 	show_standard(g3D)
@@ -254,12 +254,12 @@ func drawStandard(g3D):
 ## Bridge (phase 4.2 step B, docs/ARCHITECTURE.md section 14): the drawing of
 ## drawStandard without the drawing (back.jpg's and the pieces' binds), and
 ## the frame's next MenuBackground node on the UI layer shows them where they
-## would have been drawn (Graphics.show_ui).
+## would have been drawn (UiOrder.show).
 func show_standard(g) -> void:
 	var mat = g.canvas_material()
 	var back: Array = g.place_image(background, 0, 0)
 	var pieces := place_menu_background_static(g, page)
-	var view = g.show_ui(MENU_BACKGROUND_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(MENU_BACKGROUND_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_background(back, pieces, mat)
 
@@ -270,7 +270,7 @@ func show_standard(g) -> void:
 ## the frame's next MenuBackground node on the UI layer without back.jpg, in
 ## the order given.
 static func show_pieces(g, pieces: Array) -> void:
-	var view = g.show_ui(MENU_BACKGROUND_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(MENU_BACKGROUND_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_background([], pieces, g.canvas_material())
 
@@ -278,15 +278,15 @@ static func show_pieces(g, pieces: Array) -> void:
 ## Bridge (phase 4.2 step B): a page's title line, g.drawString(title,
 ## MenuValues.MENU_TEXT_X, MenuValues.MENU_TITLE_Y), without the drawing
 ## (drawString's setColor(color)); the frame's next MenuTitle node on the UI
-## layer shows it there (Graphics.show_ui).
+## layer shows it there (UiOrder.show).
 static func draw_title(g, title) -> void:
 	if title == null:
 		return
-	var color: Color = Graphics.text_color(1.0)
+	var color: Color = TextState.color_at(1.0)
 	g.setColor(g.color)
-	var view = g.show_ui(MENU_TITLE_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(MENU_TITLE_VIEW, UiOrder.UI)
 	if view != null:
-		view.show_title(str(title), g.getFontSize(), color, Graphics.font_bold(), g.canvas_material())
+		view.show_title(str(title), g.getFontSize(), color, TextState.bold(), g.canvas_material())
 
 
 ## Bridge (phase 4.2 step B): a page's drawHelp(g) without the drawing: run
@@ -302,9 +302,9 @@ static func draw_help(g, help: Callable) -> void:
 ## Bridge (phase 4.2 step B): lines of a page's own text (the deck titles,
 ## the difficulty text, "Explored"), [text, position, font size, colour, bold,
 ## alignment] each as their drawing placed them; the frame's next MenuText
-## node on the UI layer shows them (Graphics.show_ui).
+## node on the UI layer shows them (UiOrder.show).
 static func show_lines(g, lines: Array) -> void:
-	var view = g.show_ui(MENU_TEXT_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(MENU_TEXT_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_lines(lines, g.canvas_material())
 

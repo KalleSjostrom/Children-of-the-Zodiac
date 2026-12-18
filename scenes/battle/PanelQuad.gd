@@ -27,7 +27,7 @@ extends MeshInstance3D
 ## turns, the bars' percent and the info texture's rebuild; their twins make
 ## the drawing's state changes and hand this node the quads they would have
 ## drawn (BattleLayers.show_quad), with the material of the legacy render
-## state (BattleDrawState.material; decision 2's exact look: the texture, the
+## state (DrawState.material; decision 2's exact look: the texture, the
 ## blending, the alpha test, the depth test and write, the face culling, the
 ## fog).
 
@@ -44,7 +44,7 @@ func _init() -> void:
 ## Shows quads: four eye-space corners per quad in the order the legacy
 ## drawing emits them, with their texture coordinates, colours (a gradient's
 ## differ) and eye-space normals, and the material of the legacy render state
-## (BattleDrawState.material).
+## (DrawState.material).
 func show_quads(mat: Material, corners: PackedVector3Array, uvs: PackedVector2Array,
 		colors: PackedColorArray, normals: PackedVector3Array) -> void:
 	var count: int = corners.size() / 4 * QUAD_TRIANGLES.size()

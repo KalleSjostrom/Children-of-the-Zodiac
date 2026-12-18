@@ -5,7 +5,7 @@ extends Control
 ## its actors, roofs, night layer and particles), under the overlays drawn
 ## after it. The legacy sprite keeps the emotion and its shake; each frame the
 ## village or the cutscene hands each bubble the legacy drawing would draw to
-## one of these nodes (Graphics.show_ui), in the legacy order.
+## one of these nodes (UiOrder.show), in the legacy order.
 ##
 ## The bubble is the legacy drawing's quad: its corners on the screen as the
 ## legacy drawing transforms them (a cutscene's zoom scales them), drawn as

@@ -173,7 +173,7 @@ static func soundEnabled() -> bool:
 
 
 static func loadFont() -> void:
-	Graphics._loadFonts()
+	TextState.font()
 
 
 ## Java returned a java.awt.Font; here the font type and size are returned as

@@ -20,8 +20,8 @@ func kill():
 ## particle, in the material of the state SphereParticleSystem.start set; the
 ## state's normal is left where gluSphere's last glNormal3f left it (the
 ## translations back leave the identity the effects are drawn from as it was).
-func show_particle(st: BattleDrawState, mv: Transform3D, key: Array) -> void:
+func show_particle(st: DrawState, mv: Transform3D, key: Array) -> void:
 	var pos = getPosition()
 	if pos.z >= -6: # TODO (original): Change to enemy depth.
-		BattleLayers.show_sphere(key, size, st.material(), BattleDrawState.moved(mv, pos.x, pos.y, pos.z))
+		BattleLayers.show_sphere(key, size, st.material(), DrawState.moved(mv, pos.x, pos.y, pos.z))
 		st.normal = SphereView.last_normal()

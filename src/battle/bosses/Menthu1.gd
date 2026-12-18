@@ -8,7 +8,7 @@ func _init(enemy = null) -> void:
 
 
 func kill():
-	Graphics.setFadeImage(Values.res + "test.png")
+	Fade.set_image(Values.res + "test.png")
 	currentList = 5
 
 

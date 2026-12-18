@@ -38,7 +38,7 @@ func initDraw():
 ## care of by the battle. draw(gl, dir) is the inherited Inventory version.
 ## Checks in the database if the boss is alive or not.
 ## Bridge (phase 2 step B): a boss draws nothing.
-func place_view(_st: BattleDrawState, _dir = null):
+func place_view(_st: DrawState, _dir = null):
 	return {"visible": false}
 
 
@@ -51,7 +51,7 @@ func getMapImage():
 	return null
 
 
-func place_in_map(_st: BattleDrawState, _mv: Transform3D, _x, _y, _angle, _out: Array):
+func place_in_map(_st: DrawState, _mv: Transform3D, _x, _y, _angle, _out: Array):
 	pass
 
 

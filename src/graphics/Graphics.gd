@@ -10,8 +10,11 @@ extends RefCounted
 ## machine semantics (current color, matrix stack, blend/alpha/depth state)
 ## and hands finished primitives to GLBackend. Phase 5's dungeon part: no
 ## game mode draws 3D through it any more (the battle, the floors and the
-## boss areas draw from their own drawing state, BattleDrawState); the
-## lights and the fog, which only the floors set, are LegacyMaterials'.
+## boss areas draw from their own drawing state, DrawState); the lights and
+## the fog, which only the floors set, are LegacyMaterials'. Phase 5's UI
+## part: the GL state is the frame's mode's DrawState (state: a floor's or a
+## boss area's own, else this object's own), the text state TextState's and
+## the fade state Fade's.
 ##
 ## Java code that used the GL object directly (`GL2 gl = g.getGL();
 ## gl.glVertex3f(...)`) keeps working: getGL() returns this object, which
@@ -21,16 +24,6 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-
-const FADE_TO_BLACK := 0
-const FADE_TO_WHITE := 1
-const FADE_TO_IMAGE := 2
-
-## Bridge (phase 3 step B): the layers of new code a node of show_ui is on
-## (Main's UI and Transition), and the fade's node.
-const UI_LAYER := 1
-const TRANSITION_LAYER := 2
-const FADE_VIEW := "res://scenes/ui/Fade.tscn"
 
 # OpenGL constants (same values as in GL2).
 const GL_NO_ERROR := 0
@@ -123,49 +116,35 @@ const GL_FALSE := 0
 
 ## The active Graphics (JOGL's GL object maps to it).
 static var gl: Graphics
-static var fadeMode := FADE_TO_BLACK
-static var fadeImageName := ""
-## Java's Graphics.fadeImage etc. were BufferedImages; here they are Images.
-static var fadeImage: Image
-static var whiteFadeImage: Image
+## Java's Graphics.textBack was a BufferedImage; here it is an Image.
 static var textBack: Image
-## Current text color (r, g, b).
-static var textColor := [0.0, 0.0, 0.0]
-
-# TextManager: fonts exist in even sizes 20..50, plain and bold.
-static var _fontSize := 24
-static var _fontType := 0
-static var _fonts: Array = []
-# Caches for getStringWidth: ink extents Vector2(min x, max x) by
-# "font size glyph", and widths by "type size string".
-static var _glyphInks := {}
-static var _boundsWidths := {}
 
 # ---------------------------------------------------------------------------
 # Instance state
 # ---------------------------------------------------------------------------
 
 var backend: GLBackend
-var color := 0.0 # last value given to setColor(float)
-var _fadeColor := [1.0, 1.0, 1.0, 1.0]
-var textStarted := false
-var _textAlpha := 1.0
+## The GL state the calls change (the modelview, the colours, the texture
+## coordinate and normal, the bound texture, the caps it keeps, blending, the
+## alpha test, the depth write, the cull mode, the projection, startText's
+## state): the
+## frame's mode's drawing state (GameMode.draw_state: a floor's or a boss
+## area's own), else this object's own; set at the frame's start
+## (beginFrame; phase 5's UI part, decision 4).
+var state: DrawState
+var _own_state := DrawState.new()
+## The last value given to setColor(float): the drawing state's grey (0
+## once ExitCleanup has released the state at the game's exit: it reads
+## every script variable after clearing the ones before it).
+var color: float:
+	get:
+		return state.grey if state != null else 0.0
+	set(value):
+		state.grey = value
 
-# GL state machine
-var _cur_color := Color(1, 1, 1, 1)
-var _cur_uv := Vector2.ZERO
-var _cur_normal := Vector3(0, 0, 1)
-var _mv := Transform3D.IDENTITY
+# GL state machine: the modelview's stack (the modelview is the drawing
+# state's view; glMatrixMode is gone: every matrix call is the modelview's).
 var _mv_stack: Array[Transform3D] = []
-var _matrix_mode := GL_MODELVIEW
-var _proj3d := false
-var _caps := {}
-var _blend_dst := GL_ONE_MINUS_SRC_ALPHA
-var _alpha_func := GL_LEQUAL
-var _alpha_ref := 1.0
-var _depth_mask := true
-var _cull_mode := GL_BACK
-var _bound: GameTexture = null
 
 # Immediate mode buffers
 var _im_mode := -1
@@ -175,70 +154,36 @@ var _im_c := PackedColorArray()
 var _im_n := PackedVector3Array()
 
 
+## GameEventListener.init()'s state is a new DrawState's: face culling of the
+## back faces, blending, the alpha test LEQUAL 1.
 func _init(p_backend: GLBackend = null) -> void:
 	backend = p_backend
 	gl = self
-	_loadFonts()
-	if fadeImage == null:
-		fadeImage = GraphicHelp.getImage(0.125, 0.125, Color.BLACK)
-		whiteFadeImage = GraphicHelp.getImage(0.125, 0.125, Color.WHITE)
+	state = _own_state
+	if textBack == null:
 		textBack = GraphicHelp.getImage(1, 0.25, Color.BLACK)
-	# GameEventListener.init()
-	_caps[GL_CULL_FACE] = true
-	_cull_mode = GL_BACK
-	_caps[GL_BLEND] = true
-	_caps[GL_ALPHA_TEST] = true
-	_blend_dst = GL_ONE_MINUS_SRC_ALPHA
-	_alpha_func = GL_LEQUAL
-	_alpha_ref = 1.0
 
 
-static func _loadFonts() -> void:
-	if _fonts.size() > 0:
-		return
-	_fonts = [load("res://res/Main/font.ttf"), load("res://res/Main/boldfont.ttf")]
-
-
-## Called by the main loop at the start of each frame (GameEventListener.display).
-func beginFrame(proj3d: bool) -> void:
-	_matrix_mode = GL_MODELVIEW
-	_mv = Transform3D.IDENTITY
+## Called by the main loop at the start of each frame (GameEventListener.display):
+## the frame's drawing state (mode_state, the mode's own; null: this
+## object's) from the frame start's values; a state other than the last
+## frame's takes what that one left first (a mode switch: DrawState.take).
+func beginFrame(proj3d: bool, mode_state: DrawState = null) -> void:
+	var now := mode_state if mode_state != null else _own_state
+	if now != state:
+		now.take(state)
+	state = now
 	_mv_stack.clear()
 	_im_mode = -1
-	_setProjection(proj3d)
-	_caps[GL_TEXTURE_2D] = true
-
-
-func _setProjection(to3d: bool) -> void:
-	_proj3d = to3d
-	if to3d:
-		_depth_mask = true
-		_caps[GL_DEPTH_TEST] = true
-	else:
-		_depth_mask = false
-		_caps[GL_DEPTH_TEST] = false
-		_caps[GL_LIGHTING] = false
-
-
-## GameEventListener.setRenderModeNow: switches projection and loads identity.
-func setRenderModeNow(to2d: bool) -> void:
-	_setProjection(not to2d)
-	_matrix_mode = GL_MODELVIEW
-	_mv = Transform3D.IDENTITY
-	if not to2d and backend:
-		backend.break_3d()
+	state.begin_frame(proj3d)
 
 
 func is3D() -> bool:
-	return _proj3d
+	return state.proj_3d
 
 
 func getGL() -> Graphics:
 	return self
-
-
-func setGL(p_gl) -> void:
-	pass
 
 
 # ===========================================================================
@@ -311,37 +256,6 @@ func drawipp(tc, x: int, yh: int, xw: int, y: int, a, b, c = null) -> void:
 		end()
 
 
-func drawf(tc, x: float, yh: float, xw: float, y: float, begin: bool = true) -> void:
-	if begin:
-		beginQuads()
-	glTexCoord2f(tc.left(), tc.bottom())
-	glVertex2f(x, yh)
-	glTexCoord2f(tc.right(), tc.bottom())
-	glVertex2f(xw, yh)
-	glTexCoord2f(tc.right(), tc.top())
-	glVertex2f(xw, y)
-	glTexCoord2f(tc.left(), tc.top())
-	glVertex2f(x, y)
-	if begin:
-		end()
-
-
-func draw3f(tc, flip: bool, x: float, y: float, z: float, x2: float, y2: float,
-		z2: float, begin: bool = true) -> void:
-	if begin:
-		beginQuads()
-	glTexCoord2f(tc.left() if flip else tc.right(), tc.top() if flip else tc.bottom())
-	glVertex3f(x, y, z)
-	glTexCoord2f(tc.left() if flip else tc.right(), tc.bottom() if flip else tc.top())
-	glVertex3f(x, y2, z)
-	glTexCoord2f(tc.right() if flip else tc.left(), tc.bottom() if flip else tc.top())
-	glVertex3f(x2, y2, z)
-	glTexCoord2f(tc.right() if flip else tc.left(), tc.top() if flip else tc.bottom())
-	glVertex3f(x2, y, z)
-	if begin:
-		end()
-
-
 ## Java overloads:
 ##   drawImage(BufferedImage|String image, x, y)
 ##   drawImage(BufferedImage|String image, x, y, float scale)
@@ -374,19 +288,6 @@ func _toTexture(image) -> GameTexture:
 		return GameTexture.new("", image)
 	push_error("Graphics.drawImage: unsupported image " + str(image))
 	return null
-
-
-## Java: drawTexture(GameTexture t, x, y[, size]) and
-## drawTexture(t, x, y, w, h, size, percent[, percentHigh]).
-func drawTexture(t: GameTexture, x: int, y: int, a = null, b = null, c = null, d = null, e = null) -> void:
-	if t == null:
-		return
-	if c == null:
-		t.draw(self, x, y, 1.0 if a == null else float(a))
-	elif e == null:
-		t.drawPart(self, x, y, a, b, c, d)
-	else:
-		t.drawPartRange(self, x, y, a, b, c, d, e)
 
 
 ## Java: drawCenteredImage(String name, int y) and (String name, int x, int y).
@@ -428,42 +329,32 @@ func getHeight(name: String) -> float:
 # modelview matrix or glColor; y is the baseline)
 # ===========================================================================
 
-static func getFont() -> Font:
-	_loadFonts()
-	return _fonts[_fontType]
-
-
 func _drawText(s: String, x: float, y: float, col: Color) -> void:
 	if s == null or s == "":
 		return
 	if backend == null:
 		return
-	var ci := backend.ci_2d(_blend_dst == GL_ONE, _effAlphaFunc(), _alpha_ref)
+	var ci := backend.ci_2d(state.blend_dst == GL_ONE, _effAlphaFunc(), state.alpha_ref)
 	backend.set_ci_transform(ci, Transform2D.IDENTITY)
-	getFont().draw_string(ci, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, _fontSize, col)
+	TextState.font().draw_string(ci, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, TextState.size, col)
 
 
 func _effAlphaFunc() -> int:
-	return _alpha_func if _caps.get(GL_ALPHA_TEST, false) else GL_ALWAYS
+	return state.alpha_func if state.alpha_test else GL_ALWAYS
 
 
 ## Java overloads: drawString(s, x, y) and drawString(s, x, y, alpha).
 func drawString(string, x, y, alpha: float = 1.0) -> void:
 	if string == null:
 		return
-	_drawText(str(string), x, y, Color(textColor[0], textColor[1], textColor[2], alpha))
+	_drawText(str(string), x, y, TextState.color_at(alpha))
 	setColor(color)
-
-
-func drawStringSetSize(string: String, x: int, y: int, size: int) -> void:
-	setFontSize(size)
-	drawString(string, x, y, 1)
 
 
 func drawMultiString(string, x: int, y: int) -> void:
 	if string == null:
 		return
-	_drawText(str(string), x, y, Color(textColor[0], textColor[1], textColor[2], _textAlpha))
+	_drawText(str(string), x, y, TextState.color_at(state.text_alpha))
 
 
 ## Java overloads: startText(), startText(alpha, color), startText(alpha, color, fontSize).
@@ -471,17 +362,17 @@ func startText(alpha = null, c = null, fontSize: int = -1) -> void:
 	if alpha == null:
 		alpha = -1.0
 		c = -1.0
-	if not textStarted:
-		setFontSize(fontSize)
-		setTextColor(float(c))
-		textStarted = true
+	if not state.text_started:
+		TextState.set_size(fontSize)
+		TextState.set_color(float(c))
+		state.text_started = true
 		if alpha <= -1:
 			alpha = Game.current_mode.fadeValue
-		_textAlpha = alpha
+		state.text_alpha = alpha
 
 
 func finishText() -> void:
-	textStarted = false
+	state.text_started = false
 	setColor(color)
 
 
@@ -507,7 +398,7 @@ func drawSingleCenteredText(string: String, y: int, a = null, b = null, c = null
 			center = d
 		elif c != null:
 			center = c
-	setFontSize(fontSize)
+	TextState.set_size(fontSize)
 	startText(alpha, col)
 	drawMultiCenteredText(string, y, center)
 	finishText()
@@ -516,89 +407,8 @@ func drawSingleCenteredText(string: String, y: int, a = null, b = null, c = null
 func drawMultiCenteredText(string: String, y: int, x = null) -> void:
 	if x == null:
 		x = Values.ORIGINAL_RESOLUTION[Values.X] / 2
-	var nx := calcAlignCenter(string, x)
+	var nx := TextState.align_center(string, x)
 	drawMultiString(string, nx, y)
-
-
-static func _stringWidth(string: String, size: int = -1) -> float:
-	if string == null:
-		return 0.0
-	return getFont().get_string_size(string, HORIZONTAL_ALIGNMENT_LEFT, -1,
-		_fontSize if size < 0 else size).x
-
-
-static func calcAlignRight(string: String, rightMostLimit: int) -> int:
-	return rightMostLimit - J.round(_stringWidth(string))
-
-
-static func calcAlignCenter(string: String, center: int, rend = null) -> int:
-	var halfWidth := J.round(_stringWidth(string) / 2.0)
-	return center - halfWidth
-
-
-static func calcAlignCenterTest(string: String, center: int, rend, scale: float) -> int:
-	var halfWidth := J.round((_stringWidth(string) * scale) / 2.0)
-	return center - halfWidth
-
-
-## JOGL TextRenderer.getBounds(string).getWidth(): the width of the glyphs'
-## ink (GlyphVector.getVisualBounds, so spaces do not count) plus a border of
-## max(1, 0.015 * size) pixels on each side. Not the advance width: Row adds
-## a space to every word, and the advance width spread the words too far.
-static func getStringWidth(string: String) -> int:
-	var key := "%d %d %s" % [_fontType, _fontSize, string]
-	var w = _boundsWidths.get(key)
-	if w != null:
-		return w
-	var ts := TextServerManager.get_primary_interface()
-	var shaped := ts.create_shaped_text()
-	ts.shaped_text_add_string(shaped, string, getFont().get_rids(), _fontSize)
-	var pen := 0.0
-	var minx := INF
-	var maxx := -INF
-	for gl in ts.shaped_text_get_glyphs(shaped):
-		var ink := _glyphInk(ts, gl.font_rid, gl.font_size, gl.index)
-		if ink.x <= ink.y:
-			minx = minf(minx, pen + gl.offset.x + ink.x)
-			maxx = maxf(maxx, pen + gl.offset.x + ink.y)
-		pen += gl.advance
-	ts.free_rid(shaped)
-	var inkWidth := maxx - minx if minx <= maxx else 0.0
-	w = ceili(inkWidth + 2 * maxi(1, int(0.015 * _fontSize)))
-	_boundsWidths[key] = w
-	return w
-
-
-static func _glyphInk(ts: TextServer, font: RID, size: int, index: int) -> Vector2:
-	var key := "%d %d %d" % [font.get_id(), size, index]
-	var ink = _glyphInks.get(key)
-	if ink == null:
-		ink = Vector2(INF, -INF)
-		var points: PackedVector3Array = ts.font_get_glyph_contours(font, size, index).get(
-				"points", PackedVector3Array())
-		for p in points:
-			ink.x = minf(ink.x, p.x)
-			ink.y = maxf(ink.y, p.x)
-		_glyphInks[key] = ink
-	return ink
-
-
-func drawStringRightWithReg(text: String, y: int) -> void:
-	drawString(text, calcAlignRight(text, 985), y)
-
-
-func drawStringRightAligned(text: String, y: int, rightLimit: int) -> void:
-	drawString(text, calcAlignRight(text, rightLimit), y)
-
-
-func drawValueWithShadow(value: int, x: int, y: int, c: Color) -> void:
-	setTextColor(JColor.black)
-	drawString(str(value), x + 1, y + 1)
-	if value > 0:
-		setTextColor(c)
-	else:
-		setTextColor(JColor.white)
-	drawString(str(value), x, y)
 
 
 ## Java overloads: drawWithShadow(String|int, x, y[, Color]).
@@ -606,60 +416,26 @@ func drawWithShadow(string, x: int, y: int, c = null) -> void:
 	if c == null:
 		c = JColor.white
 	var s := str(string)
-	setTextColor(JColor.black)
+	TextState.set_color(JColor.black)
 	drawString(s, x + 1, y + 1)
-	setTextColor(c)
+	TextState.set_color(c)
 	drawString(s, x, y)
-
-
-## Java overloads: setTextColor(Color), (float r, g, b), (Vector3f), (float i).
-static func setTextColor(a, g = null, b = null) -> void:
-	if a is Color:
-		textColor[0] = a.r
-		textColor[1] = a.g
-		textColor[2] = a.b
-	elif g != null:
-		textColor[0] = float(a)
-		textColor[1] = float(g)
-		textColor[2] = float(b)
-	elif a is Object and a.has_method("getX"):
-		textColor[0] = a.x
-		textColor[1] = a.y
-		textColor[2] = a.z
-	elif a is Vector3:
-		textColor[0] = a.x
-		textColor[1] = a.y
-		textColor[2] = a.z
-	else:
-		var i := float(a)
-		if i >= 0 and i <= 1:
-			textColor[0] = i
-			textColor[1] = i
-			textColor[2] = i
 
 
 ## Java overloads: setTextColorAndApply(Vector3f) and (float i, float alpha).
 func setTextColorAndApply(a, alpha: float = 1.0) -> void:
-	setTextColor(a)
-	_textAlpha = alpha
+	TextState.set_color(a)
+	state.text_alpha = alpha
 
 
+## Bridge (phase 5's UI part): TextState.set_size, for the 2D twins' g calls.
 static func setFontSize(size: int, bold = null) -> void:
-	if size > 0:
-		if size >= 20 and size <= 50 and size % 2 == 0:
-			_fontSize = size
-			if bold != null:
-				_fontType = Values.BOLD if bold else Values.PLAIN
-		else:
-			push_warning("Font size must be an even integer between 20 and 50, not " + str(size))
+	TextState.set_size(size, bold)
 
 
+## Bridge (phase 5's UI part): TextState.size, for the 2D twins' g calls.
 func getFontSize() -> int:
-	return _fontSize
-
-
-static func getCurrentFontSize() -> int:
-	return _fontSize
+	return TextState.size
 
 
 # ===========================================================================
@@ -667,7 +443,7 @@ static func getCurrentFontSize() -> int:
 # ===========================================================================
 
 func fade(fv: float) -> void:
-	if fadeMode == FADE_TO_WHITE:
+	if Fade.mode == Fade.TO_WHITE:
 		fv = 1 - fv
 	if fv < 1:
 		glColor3f(fv, fv, fv)
@@ -680,80 +456,33 @@ func dim(alpha: float) -> void:
 func fadeOldSchool(fadeindex: float) -> void:
 	fadeindex = 0.0 if fadeindex <= 0 else fadeindex
 	if fadeindex < 1:
-		glColor4f(_fadeColor[0], _fadeColor[1], _fadeColor[2], 1 - fadeindex)
-		match fadeMode:
-			FADE_TO_WHITE:
-				drawImage(whiteFadeImage, 0, 0, 8)
-			FADE_TO_BLACK:
-				drawImage(fadeImage, 0, 0, 8)
-			FADE_TO_IMAGE:
-				drawImage(fadeImageName, 0, 0, 1)
+		glColor4f(Fade.colour.r, Fade.colour.g, Fade.colour.b, 1 - fadeindex)
+		match Fade.mode:
+			Fade.TO_WHITE:
+				drawImage(Fade.white_image(), 0, 0, 8)
+			Fade.TO_BLACK:
+				drawImage(Fade.black_image(), 0, 0, 8)
+			Fade.TO_IMAGE:
+				drawImage(Fade.image_name, 0, 0, 1)
 
 
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): fadeOldSchool
-## without the drawing: the same state changes (the current colour, the
-## image's texture), and the Transition layer's Fade node draws the quad in
-## the frame's order (show_ui): a colour (the fade image's black or white
-## times the colour) or the image of setFadeImage, at 1 - fadeindex. A dim
-## that UI nodes are drawn over in the same frame (a store's confirm box and
-## its list: phase 4.2, section 14) is a Fade node on the UI layer.
-func show_fade(fadeindex: float, layer: int = TRANSITION_LAYER) -> void:
-	fadeindex = 0.0 if fadeindex <= 0 else fadeindex
-	if fadeindex >= 1:
-		return
-	glColor4f(_fadeColor[0], _fadeColor[1], _fadeColor[2], 1 - fadeindex)
-	var image = null
-	match fadeMode:
-		FADE_TO_WHITE:
-			image = whiteFadeImage
-		FADE_TO_BLACK:
-			image = fadeImage
-		FADE_TO_IMAGE:
-			image = fadeImageName
-		_:
-			return
-	var t := skip_image(image)
-	if t == null:
-		return
-	var fade = show_ui(FADE_VIEW, layer)
-	if fade == null:
-		return
-	if fadeMode == FADE_TO_IMAGE:
-		fade.show_image(t.getGodotTexture(), _cur_color, canvas_material())
-	else:
-		var white := 1.0 if fadeMode == FADE_TO_WHITE else 0.0
-		fade.show_colour(Color(_cur_color.r * white, _cur_color.g * white, _cur_color.b * white,
-				_cur_color.a), canvas_material())
-
-
-func fadeOldSchoolColor(r: float, g: float, b: float, a: float) -> void:
-	glColor4f(r, g, b, a)
-	drawImage(fadeImage, 0, 0, 8)
-	glColor4f(1, 1, 1, 1)
-
-
-func fadeOldSchoolColorWhite(r: float, g: float, b: float, a: float) -> void:
-	glColor4f(r, g, b, a)
-	drawImage(whiteFadeImage, 0, 0, 8)
-	glColor4f(1, 1, 1, 1)
-
-
-## Java overloads: setFadeImage(int mode) and setFadeImage(String image).
-static func setFadeImage(image) -> void:
-	if image is String:
-		fadeMode = FADE_TO_IMAGE
-		fadeImageName = image
-	else:
-		fadeMode = int(image)
+## without the drawing, on the drawing state (DrawState.show_fade): the Fade
+## node on the layer (UiOrder.TRANSITION, or UiOrder.UI for a dim that UI
+## nodes are drawn over in the same frame: a store's confirm box and its
+## list, phase 4.2, section 14) shows the quad.
+func show_fade(fadeindex: float, layer: int = UiOrder.TRANSITION) -> void:
+	state.show_fade(fadeindex, layer)
 
 
 func setImageColor(r: float, g: float, b: float, a: float) -> void:
 	glColor4f(r, g, b, a)
 
 
+## The fade's colour (Fade.colour), and the current colour.
 func setFadeColor(r: float, g: float, b: float, a: float) -> void:
 	glColor4f(r, g, b, a)
-	_fadeColor = [r, g, b, a]
+	Fade.colour = Color(r, g, b, a)
 
 
 ## Java overloads: setColor(float i) [all four components = i],
@@ -773,18 +502,6 @@ func setColor(a, g = null, b = null, alpha = null) -> void:
 		glColor4f(a, g, b, alpha)
 
 
-func setColor3(c: Array) -> void:
-	glColor3f(c[0], c[1], c[2])
-
-
-func setColor4(c: Array, alpha: float) -> void:
-	glColor4f(c[0], c[1], c[2], alpha)
-
-
-func setColorv(colors: Array, index: int) -> void:
-	glColor4f(colors[index], colors[index + 1], colors[index + 2], colors[index + 3])
-
-
 # ===========================================================================
 # Matrix helpers / state helpers of the Java class
 # ===========================================================================
@@ -801,30 +518,12 @@ func translate(x, y = null, z = null) -> void:
 		glTranslatef(x, y, z)
 
 
-func translateBack(pos) -> void:
-	glTranslatef(-pos.x, -pos.y, -pos.z)
-
-
 func loadIdentity() -> void:
 	glLoadIdentity()
 
 
 func setBlendFunc(glMode: int) -> void:
 	glBlendFunc(GL_SRC_ALPHA, glMode)
-
-
-func beginBlend(disableDepth: bool) -> void:
-	glEnable(GL_BLEND)
-	glAlphaFunc(GL_LEQUAL, 1)
-	if disableDepth:
-		glDisable(GL_DEPTH_TEST)
-		glDepthMask(false)
-
-
-func endBlend() -> void:
-	glEnable(GL_DEPTH_TEST)
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-	glAlphaFunc(GL_GEQUAL, 0.01)
 
 
 func beginQuads() -> void:
@@ -843,50 +542,6 @@ func pop() -> void:
 	glPopMatrix()
 
 
-## Java overloads: drawCenteredCurrent2D(Vector3f pos, size) and (pos, w, h).
-func drawCenteredCurrent2D(pos, width: float, height = null) -> void:
-	var hw: float
-	var hh: float
-	if height == null:
-		hw = width
-		hh = width
-	else:
-		hw = width * 0.5
-		hh = float(height) * 0.5
-	glTexCoord2f(0, 1)
-	glVertex3f(pos.x - hw, pos.y - hh, pos.z)
-	glTexCoord2f(1, 1)
-	glVertex3f(pos.x + hw, pos.y - hh, pos.z)
-	glTexCoord2f(1, 0)
-	glVertex3f(pos.x + hw, pos.y + hh, pos.z)
-	glTexCoord2f(0, 0)
-	glVertex3f(pos.x - hw, pos.y + hh, pos.z)
-
-
-func rotate(angle: float, x: float, y: float, z: float) -> void:
-	glRotatef(angle, x, y, z)
-
-
-func setTextureEnabled(enable: bool) -> void:
-	_setCap(GL_TEXTURE_2D, enable)
-
-
-func setAlphaTestEnabled(enable: bool) -> void:
-	_setCap(GL_ALPHA_TEST, enable)
-
-
-func setLightEnabled(enable: bool) -> void:
-	_setCap(GL_LIGHTING, enable)
-
-
-func setDepthTestEnabled(enable: bool) -> void:
-	_setCap(GL_DEPTH_TEST, enable)
-
-
-func setCullFaceEnabled(enable: bool) -> void:
-	_setCap(GL_CULL_FACE, enable)
-
-
 func setAlphaFunc(f: float) -> void:
 	glAlphaFunc(GL_GREATER, f)
 
@@ -897,48 +552,15 @@ func setAlphaFunc(f: float) -> void:
 ## every fragment passes.
 func alpha_threshold() -> float:
 	var fn := _effAlphaFunc()
-	if LegacyMaterials.alpha_passes_all(fn, _alpha_ref):
+	if LegacyMaterials.alpha_passes_all(fn, state.alpha_ref):
 		return -1.0
 	match fn:
 		GL_GREATER:
-			return _alpha_ref
+			return state.alpha_ref
 		GL_GEQUAL:
-			return _alpha_ref - 0.5 / 255.0
+			return state.alpha_ref - 0.5 / 255.0
 	push_warning("Graphics.alpha_threshold: alpha function 0x%x has no threshold" % fn)
 	return -1.0
-
-
-func drawGradient(c, topAlpha: float, bottomAlpha: float, xRight: float,
-		xLeft: float, yBottom: float, yTop: float, popPush: bool, beginQuadsFlag: bool) -> void:
-	if popPush:
-		push()
-		loadIdentity()
-		translate(0, 0, BattleValues.STANDARD_Z_DEPTH)
-	if beginQuadsFlag:
-		setTextureEnabled(false)
-		beginQuads()
-	setColor(c, topAlpha)
-	glVertex3f(xRight, yTop, 0)
-	glVertex3f(xLeft, yTop, 0)
-	setColor(c, bottomAlpha)
-	glVertex3f(xLeft, yBottom, 0)
-	glVertex3f(xRight, yBottom, 0)
-	if beginQuadsFlag:
-		end()
-		setTextureEnabled(true)
-	if popPush:
-		setColor(1, 1, 1)
-		pop()
-
-
-func setNormal(x: float, y: float, z: float) -> void:
-	glNormal3f(x, y, z)
-
-
-func pushTranslateRotatez(x: float, y: float, z: float, angle: float) -> void:
-	push()
-	translate(x, y, z)
-	rotate(-angle, 0, 0, 1)
 
 
 func checkError() -> void:
@@ -963,155 +585,78 @@ func glEnable(cap: int) -> void:
 	_setCap(cap, true)
 
 
-func glDisable(cap: int) -> void:
-	_setCap(cap, false)
-
-
-func glIsEnabled(cap: int) -> bool:
-	return _caps.get(cap, false)
-
-
 func _setCap(cap: int, on: bool) -> void:
-	_caps[cap] = on
+	match cap:
+		GL_TEXTURE_2D:
+			state.texture_on = on
+		GL_BLEND:
+			state.blend = on
+		GL_ALPHA_TEST:
+			state.alpha_test = on
+		GL_DEPTH_TEST:
+			state.depth_test = on
+		GL_CULL_FACE:
+			state.cull_face = on
+		GL_LIGHTING:
+			state.lit = on
+		GL_FOG:
+			state.fog = on
 
 
 func glBlendFunc(src: int, dst: int) -> void:
-	_blend_dst = dst
+	state.blend_dst = dst
 
 
 func glAlphaFunc(fn: int, ref: float) -> void:
-	_alpha_func = fn
-	_alpha_ref = ref
-
-
-func glDepthMask(flag: bool) -> void:
-	_depth_mask = flag
-
-
-func glDepthFunc(fn: int) -> void:
-	pass
-
-
-func glCullFace(mode: int) -> void:
-	_cull_mode = mode
-
-
-func glShadeModel(mode: int) -> void:
-	pass
-
-
-func glHint(target: int, mode: int) -> void:
-	pass
-
-
-func glClearDepth(d: float) -> void:
-	pass
-
-
-func glViewport(x: int, y: int, w: int, h: int) -> void:
-	pass
-
-
-func glLineWidth(w: float) -> void:
-	pass
-
-
-func glClear(mask: int) -> void:
-	if backend == null:
-		return
-	if mask & GL_COLOR_BUFFER_BIT:
-		backend.clear_frame()
-	elif mask & GL_DEPTH_BUFFER_BIT:
-		backend.break_3d()
-
-
-func glGetError() -> int:
-	return GL_NO_ERROR
+	state.alpha_func = fn
+	state.alpha_ref = ref
 
 
 # --- Colors, texture coordinates, normals ---
 
 func glColor3f(r: float, g: float, b: float) -> void:
-	_cur_color = Color(r, g, b, 1.0)
+	state.color = Color(r, g, b, 1.0)
 
 
 func glColor4f(r: float, g: float, b: float, a: float) -> void:
-	_cur_color = Color(r, g, b, a)
-
-
-func glColor4fv(v: Array, offset: int = 0) -> void:
-	_cur_color = Color(v[offset], v[offset + 1], v[offset + 2], v[offset + 3])
-
-
-func glColor3fv(v: Array, offset: int = 0) -> void:
-	_cur_color = Color(v[offset], v[offset + 1], v[offset + 2], 1.0)
+	state.color = Color(r, g, b, a)
 
 
 func getCurrentColor() -> Color:
-	return _cur_color
+	return state.color
 
 
 func glTexCoord2f(u: float, v: float) -> void:
-	_cur_uv = Vector2(u, v)
-
-
-func glTexCoord2i(u: int, v: int) -> void:
-	_cur_uv = Vector2(u, v)
+	state.uv = Vector2(u, v)
 
 
 func glNormal3f(x: float, y: float, z: float) -> void:
-	_cur_normal = Vector3(x, y, z)
+	state.normal = Vector3(x, y, z)
 
 
 # --- Matrices ---
 
-func glMatrixMode(mode: int) -> void:
-	_matrix_mode = mode
-
-
 func glLoadIdentity() -> void:
-	if _matrix_mode == GL_MODELVIEW:
-		_mv = Transform3D.IDENTITY
+	state.view = Transform3D.IDENTITY
 
 
 func glPushMatrix() -> void:
-	if _matrix_mode == GL_MODELVIEW:
-		_mv_stack.append(_mv)
+	_mv_stack.append(state.view)
 
 
 func glPopMatrix() -> void:
-	if _matrix_mode == GL_MODELVIEW:
-		if _mv_stack.is_empty():
-			push_warning("glPopMatrix: stack underflow")
-		else:
-			_mv = _mv_stack.pop_back()
+	if _mv_stack.is_empty():
+		push_warning("glPopMatrix: stack underflow")
+	else:
+		state.view = _mv_stack.pop_back()
 
 
 func glTranslatef(x: float, y: float, z: float) -> void:
-	if _matrix_mode == GL_MODELVIEW:
-		_mv = _mv * Transform3D(Basis.IDENTITY, Vector3(x, y, z))
-
-
-func glRotatef(angle: float, x: float, y: float, z: float) -> void:
-	if _matrix_mode != GL_MODELVIEW:
-		return
-	var axis := Vector3(x, y, z)
-	if axis.length_squared() == 0.0:
-		return
-	_mv = _mv * Transform3D(Basis(axis.normalized(), deg_to_rad(angle)), Vector3.ZERO)
+	state.view = state.view * Transform3D(Basis.IDENTITY, Vector3(x, y, z))
 
 
 func glScalef(x: float, y: float, z: float) -> void:
-	if _matrix_mode == GL_MODELVIEW:
-		_mv = _mv * Transform3D(Basis.from_scale(Vector3(x, y, z)), Vector3.ZERO)
-
-
-func gluPerspective(fovy: float, aspect: float, zNear: float, zFar: float) -> void:
-	pass # The 3D camera always uses the game's single perspective.
-
-
-func gluOrtho2D(l: float, r: float, b: float, t: float) -> void:
-	pass
+	state.view = state.view * Transform3D(Basis.from_scale(Vector3(x, y, z)), Vector3.ZERO)
 
 
 # --- Immediate mode ---
@@ -1126,13 +671,9 @@ func glBegin(mode: int) -> void:
 
 func glVertex3f(x: float, y: float, z: float) -> void:
 	_im_v.append(Vector3(x, y, z))
-	_im_uv.append(_cur_uv)
-	_im_c.append(_cur_color)
-	_im_n.append(_cur_normal)
-
-
-func glVertex2f(x: float, y: float) -> void:
-	glVertex3f(x, y, 0.0)
+	_im_uv.append(state.uv)
+	_im_c.append(state.color)
+	_im_n.append(state.normal)
 
 
 func glVertex2i(x: int, y: int) -> void:
@@ -1189,49 +730,49 @@ static func _triangulate(mode: int, count: int) -> PackedInt32Array:
 
 ## Current texture used by glBegin/glEnd primitives.
 func bindTexture(t: GameTexture) -> void:
-	_bound = t
+	state.texture = t
 
 
 func _texForDraw() -> Texture2D:
-	if not _caps.get(GL_TEXTURE_2D, true) or _bound == null:
+	if not state.texture_on or state.texture == null:
 		return null
-	return _bound.getGodotTexture()
+	return state.texture.getGodotTexture()
 
 
 func _emitTriangles(v: PackedVector3Array, uv: PackedVector2Array, c: PackedColorArray,
 		n: PackedVector3Array) -> void:
 	if backend == null:
 		return
-	if _proj3d:
+	if state.proj_3d:
 		var m := _material3D()
 		var ev := PackedVector3Array()
 		ev.resize(v.size())
 		var en := PackedVector3Array()
 		en.resize(n.size())
 		for i in v.size():
-			ev[i] = _mv * v[i]
-			en[i] = _mv.basis * n[i]
+			ev[i] = state.view * v[i]
+			en[i] = state.view.basis * n[i]
 		backend.vp_3d().add_triangles(m, ev, uv, c, en)
 	else:
 		_emit2D(v, uv, c)
 
 
 func _emit2D(v: PackedVector3Array, uv: PackedVector2Array, c: PackedColorArray) -> void:
-	var cull: bool = _caps.get(GL_CULL_FACE, false)
+	var cull: bool = state.cull_face
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var uvs := PackedVector2Array()
 	var count := v.size() - v.size() % 3
 	for t in range(0, count, 3):
-		var a := _mv * v[t]
-		var b := _mv * v[t + 1]
-		var d := _mv * v[t + 2]
-		if cull and _cull_mode != GL_FRONT_AND_BACK:
+		var a := state.view * v[t]
+		var b := state.view * v[t + 1]
+		var d := state.view * v[t + 2]
+		if cull and state.cull_mode != GL_FRONT_AND_BACK:
 			# Screen space is y down, so GL's counter clockwise front faces
 			# have a negative cross product here.
 			var cross := (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x)
 			var front := cross < 0.0
-			if (_cull_mode == GL_BACK and not front) or (_cull_mode == GL_FRONT and front):
+			if (state.cull_mode == GL_BACK and not front) or (state.cull_mode == GL_FRONT and front):
 				continue
 		elif cull:
 			continue
@@ -1246,7 +787,7 @@ func _emit2D(v: PackedVector3Array, uv: PackedVector2Array, c: PackedColorArray)
 		uvs.append(uv[t + 2])
 	if pts.is_empty():
 		return
-	var ci := backend.ci_2d(_blend_dst == GL_ONE, _effAlphaFunc(), _alpha_ref)
+	var ci := backend.ci_2d(state.blend_dst == GL_ONE, _effAlphaFunc(), state.alpha_ref)
 	backend.set_ci_transform(ci, Transform2D.IDENTITY)
 	var tex := _texForDraw()
 	var indices := PackedInt32Array()
@@ -1268,86 +809,31 @@ func _material3D() -> ShaderMaterial:
 func render_state_3d() -> Dictionary:
 	var tex := _texForDraw()
 	var cull := 0
-	if _caps.get(GL_CULL_FACE, false):
-		cull = 2 if _cull_mode == GL_FRONT else 1
+	if state.cull_face:
+		cull = 2 if state.cull_mode == GL_FRONT else 1
 	return {
 		"tex_id": tex.get_instance_id() if tex else 0,
 		"texture": tex,
 		"use_tex": tex != null,
-		"additive": _blend_dst == GL_ONE,
-		"opaque": not _caps.get(GL_BLEND, true),
-		"depth_test": _caps.get(GL_DEPTH_TEST, false),
-		"depth_write": _depth_mask,
+		"additive": state.blend_dst == GL_ONE,
+		"opaque": not state.blend,
+		"depth_test": state.depth_test,
+		"depth_write": state.depth_write,
 		"cull": cull,
-		"lit": _caps.get(GL_LIGHTING, false),
-		"fog": _caps.get(GL_FOG, false),
+		"lit": state.lit,
+		"fog": state.fog,
 		"alpha_func": _effAlphaFunc(),
-		"alpha_ref": _alpha_ref,
+		"alpha_ref": state.alpha_ref,
 	}
-
-
-## Bridge (phase 5's battle and dungeon parts, docs/ARCHITECTURE.md sections
-## 10 and 15): the GL state a scene's own drawing takes over from the legacy
-## drawing before it (BattleDrawState.from: a floor's and a boss area's 3D
-## at their frame's start, a battle's top layer among the starter's 2D),
-## and hands back after it (state_from_scene): the modelview and the
-## projection, the colours, the texture coordinate and normal, the bound
-## texture, the caps, blending, the alpha test, the depth write, the cull
-## mode and startText's state.
-func state_for_scene() -> Dictionary:
-	return {"view": _mv, "proj_3d": _proj3d, "color": _cur_color, "grey": color, "uv": _cur_uv,
-		"normal": _cur_normal, "texture": _bound, "texture_on": _caps.get(GL_TEXTURE_2D, true),
-		"blend": _caps.get(GL_BLEND, true), "blend_dst": _blend_dst,
-		"alpha_test": _caps.get(GL_ALPHA_TEST, false), "alpha_func": _alpha_func,
-		"alpha_ref": _alpha_ref, "depth_test": _caps.get(GL_DEPTH_TEST, false),
-		"depth_write": _depth_mask, "cull_face": _caps.get(GL_CULL_FACE, false),
-		"cull_mode": _cull_mode, "lit": _caps.get(GL_LIGHTING, false), "fog": _caps.get(GL_FOG, false),
-		"text_started": textStarted, "text_alpha": _textAlpha, "fade_color": _fadeColor}
-
-
-## Bridge (phase 5's battle and dungeon parts): the state a scene's own
-## drawing leaves (state_for_scene's keys but the modelview and the
-## projection), for the legacy drawing after it (a floor's and a boss
-## area's 2D).
-func state_from_scene(st: Dictionary) -> void:
-	_cur_color = st.color
-	color = st.grey
-	_cur_uv = st.uv
-	_cur_normal = st.normal
-	_bound = st.texture
-	_caps[GL_TEXTURE_2D] = st.texture_on
-	_caps[GL_BLEND] = st.blend
-	_blend_dst = st.blend_dst
-	_caps[GL_ALPHA_TEST] = st.alpha_test
-	_alpha_func = st.alpha_func
-	_alpha_ref = st.alpha_ref
-	_caps[GL_DEPTH_TEST] = st.depth_test
-	_depth_mask = st.depth_write
-	_caps[GL_CULL_FACE] = st.cull_face
-	_cull_mode = st.cull_mode
-	_caps[GL_LIGHTING] = st.lit
-	_caps[GL_FOG] = st.fog
-	textStarted = st.text_started
-	_textAlpha = st.text_alpha
-
-
-## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): the node of new
-## code (the scene at path, on UI_LAYER or TRANSITION_LAYER) that draws in
-## the frame's 2D where the legacy drawing would draw now (GLBackend.show_ui:
-## what is drawn after it is drawn over it); null without a backend.
-func show_ui(path: String, layer: int) -> CanvasItem:
-	if backend == null:
-		return null
-	return backend.show_ui(path, layer)
 
 
 ## Bridge (phase 3 step B): the material 2D drawing would be drawn with now
 ## (the blending and the alpha test; null: the canvas default), for a node of
-## show_ui.
+## UiOrder.
 func canvas_material() -> Material:
 	if backend == null:
 		return null
-	return backend.canvas_material(_blend_dst == GL_ONE, _effAlphaFunc(), _alpha_ref)
+	return backend.canvas_material(state.blend_dst == GL_ONE, _effAlphaFunc(), state.alpha_ref)
 
 
 ## Bridge (phase 3 step B): drawImage's state changes without the drawing:
@@ -1374,7 +860,7 @@ func skip_image(image) -> GameTexture:
 ## pixels, GameTexture.drawPart), tint (the current colour)], or [] when
 ## drawImage would draw nothing.
 func place_image(image, x, y, scale: float = 1.0) -> Array:
-	var tint := _cur_color
+	var tint := state.color
 	var t := skip_image(image)
 	if t == null:
 		return []
@@ -1394,7 +880,7 @@ func place_image(image, x, y, scale: float = 1.0) -> Array:
 ## right, v top, v bottom]: u from 0 to percent or from low to high), tint
 ## (the current colour)], or [] when drawImage would draw nothing.
 func place_image_part(image, x, y, w, h, scale: float, low: float, high = null) -> Array:
-	var tint := _cur_color
+	var tint := state.color
 	var t := skip_image(image)
 	if t == null:
 		return []
@@ -1430,21 +916,17 @@ func place_centered_image(name: String, x: int, y: int) -> Array:
 	return place_image(name, x - J.round(t.getWidth() / 2.0), y)
 
 
-## Bridge (phase 3 step B): the colour text drawn now has (setTextColor) with
-## the given alpha; text_alpha is drawMultiString's (startText's).
-static func text_color(alpha: float) -> Color:
-	return Color(textColor[0], textColor[1], textColor[2], alpha)
-
-
+## Bridge (phase 3 step B): drawMultiString's alpha (startText's), for the
+## text colour (TextState.color_at).
 func text_alpha() -> float:
-	return _textAlpha
+	return state.text_alpha
 
 
 ## Bridge (phase 3 step B): the modelview as the 2D transform it applies to
 ## 2D drawing (a cutscene's zoom), for a node that draws under it.
 func modelview_2d() -> Transform2D:
-	return Transform2D(Vector2(_mv.basis.x.x, _mv.basis.x.y), Vector2(_mv.basis.y.x, _mv.basis.y.y),
-			Vector2(_mv.origin.x, _mv.origin.y))
+	return Transform2D(Vector2(state.view.basis.x.x, state.view.basis.x.y), Vector2(state.view.basis.y.x, state.view.basis.y.y),
+			Vector2(state.view.origin.x, state.view.origin.y))
 
 
 ## Bridge (phase 3 step B): the screen positions of 2D vertices, transformed
@@ -1453,15 +935,9 @@ func modelview_2d() -> Transform2D:
 func screen_points(points: PackedVector2Array) -> PackedVector2Array:
 	var screen := PackedVector2Array()
 	for p in points:
-		var a := _mv * Vector3(p.x, p.y, 0.0)
+		var a := state.view * Vector3(p.x, p.y, 0.0)
 		screen.append(Vector2(a.x, a.y))
 	return screen
-
-
-## Bridge (phase 3 step B): true when text is drawn in the bold font
-## (setFontSize(size, true)).
-static func font_bold() -> bool:
-	return _fontType == Values.BOLD
 
 
 ## Bridge (phase 4.2 step B, docs/ARCHITECTURE.md section 14): drawWithShadow
@@ -1471,10 +947,10 @@ static func font_bold() -> bool:
 func place_with_shadow(c = null) -> Array[Color]:
 	if c == null:
 		c = JColor.white
-	setTextColor(JColor.black)
-	var shadow := text_color(1.0)
+	TextState.set_color(JColor.black)
+	var shadow := TextState.color_at(1.0)
 	setColor(color)
-	setTextColor(c)
-	var line := text_color(1.0)
+	TextState.set_color(c)
+	var line := TextState.color_at(1.0)
 	setColor(color)
 	return [shadow, line]

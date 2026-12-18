@@ -9,6 +9,7 @@ extends GameMode
 
 var dialog = null
 var card = null
+var _draw_state: DrawState = null
 var bm = null
 var subGameModeInitiated: bool = false
 
@@ -94,29 +95,37 @@ func exit(next = null, fadeBattleMusic = null):
 		super.exit(Values.EXIT)
 
 
-## Draws the battle and the dialog. Phase 5's dungeon part: the battle's 3D
-## in the area's drawing state (BattleDrawState: the area draws nothing else
-## in 3D), from what the frame's start, the area's 2D of the frame before and
-## the modes before left (still g's: the area's 2D, the dialog and the
-## battle's top layer, is drawn through g, from the state the battle leaves).
+## Draws the battle and the dialog. Phase 5's dungeon and UI parts: the
+## battle's 3D (the area draws nothing else in 3D), then the area's 2D (the
+## dialog, the card's info, the battle's top layer), in the area's drawing
+## state (draw_state).
 func draw(g, alpha = null):
-	var st := BattleDrawState.from(g.state_for_scene())
+	var st := draw_state()
+	assert(g.state == st, "BossBattleArea: the frame's drawing state is the area's")
 	if not subGameModeInitiated:
 		bm.init_draw(st)
 		subGameModeInitiated = true
 	bm.draw_with(st)
-	g.state_from_scene(st.to_dict())
 
-	GameEventListener.set2DNow(g)
+	# The 2D projection (Java's GameEventListener.setRenderModeNow).
+	st.view = Transform3D.IDENTITY
+	st.set_projection(false)
 	if dialog != null:
-		g.setColor(1)
-		Dialog.getDialog().draw(g)
+		st.set_grey(1)
+		Dialog.getDialog().draw(st)
 		if card != null:
-			DeckPage.drawCardInfo(g, card, 530)
-	g.push()
-	bm.drawTopLayer(g)
-	g.pop()
+			DeckPage.drawCardInfo(st, card, 530)
+	bm.drawTopLayer(st)
 	super.draw(g)
+
+
+## The area's drawing state (phase 5's UI part, decision 4): the battle's and
+## the area's 2D draw in it, and so does what g draws in its frames
+## (g.state); it lives from frame to frame.
+func draw_state() -> DrawState:
+	if _draw_state == null:
+		_draw_state = DrawState.new()
+	return _draw_state
 
 
 func setNextPlace(next):

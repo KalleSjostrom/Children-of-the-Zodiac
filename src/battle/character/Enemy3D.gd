@@ -23,7 +23,7 @@ func setInfo():
 	info[1] = stat[Bestiary.Stats.HP]
 
 
-func draw_at(st: BattleDrawState, mv: Transform3D) -> Transform3D:
+func draw_at(st: DrawState, mv: Transform3D) -> Transform3D:
 	if isVisible():
 		super.draw_at(st, mv)
 	return mv
@@ -51,5 +51,5 @@ func drawInfo(g):
 
 
 ## Not used for enemies.
-func initCreature(st: BattleDrawState):
+func initCreature(st: DrawState):
 	pass

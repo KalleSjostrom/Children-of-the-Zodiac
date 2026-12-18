@@ -11,17 +11,17 @@ func init(info):
 		setStatus(0)
 	addTriggers(info)
 
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
-	g.startText()
+func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
+	st.start_text()
 	super.update()
-	g.setFontSize(40)
-	Graphics.setTextColor(1)
+	TextState.set_size(40)
+	TextState.set_color(1)
 	var status: int = getStatus()
 	if isFinished(status):
-		show_line(g, "Mission done!", int(800 + getXtrans() * 300))
+		show_line(st, "Mission done!", int(800 + getXtrans() * 300))
 	else:
-		show_line(g, string + str(status) + "/" + str(DONE_CRITERION), int(700 + getXtrans() * 350))
-	g.finishText()
+		show_line(st, string + str(status) + "/" + str(DONE_CRITERION), int(700 + getXtrans() * 350))
+	st.finish_text()
 
 func initDraw(g: Graphics):
 	pass

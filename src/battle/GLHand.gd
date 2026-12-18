@@ -85,9 +85,9 @@ func initDraw(st):
 ## PanelQuad in its batch's slot (show_tex).
 func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 	if showing and not done:
-		var mv := BattleDrawState.at(pos[currentPos][0], pos[currentPos][1], -2)
+		var mv := DrawState.at(pos[currentPos][0], pos[currentPos][1], -2)
 		if not isEnemySelected():
-			mv = BattleDrawState.turned(mv, -90, 0, 0, 1)
+			mv = DrawState.turned(mv, -90, 0, 0, 1)
 		show_tex(st, mv, [get_instance_id(), &"hand"], 0, 0)
 
 

@@ -328,7 +328,7 @@ func draw3D(g3D):
 		var cs = Load.getCharacters()
 		_show_bless(g, cs, active, barDist, barX, costX)
 		g.setFontSize(26)
-		activeNode.show_all_children(g, Graphics.UI_LAYER)
+		activeNode.show_all_children(g, UiOrder.UI)
 		g.setFontSize(MenuValues.MENU_FONT_SIZE)
 
 		AbstractPage.show_pieces(g, AbstractPage.place_menu_background_static(g, 3))
@@ -336,18 +336,18 @@ func draw3D(g3D):
 		StartPage.draw_info(g)
 		AbstractPage.draw_help(g, drawHelp)
 	else:
-		activeNode.show_all_children(g, Graphics.UI_LAYER)
+		activeNode.show_all_children(g, UiOrder.UI)
 		if activeNode.getName() == "Save":
 			SaveSlots.show_dates_under(g, activeNode, MenuValues.MENU_FONT_SIZE)
 	var n = activeNode.getParent()
 	if n != null and activeNode.getName() == "Bless":
-		n.show_children(g, Graphics.UI_LAYER)
+		n.show_children(g, UiOrder.UI)
 	var title = activeNode.getName()
 	AbstractPage.draw_title(g, title)
 	if levelTutorial != null:
-		levelTutorial.drawTopLayer(g)
+		levelTutorial.drawTopLayer(g.state)
 	if blessTutorial != null:
-		blessTutorial.drawTopLayer(g)
+		blessTutorial.drawTopLayer(g.state)
 
 
 ## Bridge (phase 4.2 step B, docs/ARCHITECTURE.md section 14): the bless
@@ -357,7 +357,7 @@ func draw3D(g3D):
 ## reads it), the markers' positions, LevelUpBar.place_static's colours and
 ## binds, drawHand's colours, the help text's sizes, colours, startText and
 ## finishText: HelpText.place_top_layer), and the frame's next BlessPage node
-## shows them where they would have been drawn (Graphics.show_ui).
+## shows them where they would have been drawn (UiOrder.show).
 func _show_bless(g, cs, active, barDist, barX, costX) -> void:
 	var mat = g.canvas_material()
 	g.setFontSize(30)
@@ -390,12 +390,12 @@ func _show_bless(g, cs, active, barDist, barX, costX) -> void:
 	var help: Dictionary = text.place_top_layer(g)
 	var words := []
 	for word: Array in help.words:
-		words.append([word[0], word[1], g.getFontSize(), word[2], Graphics.font_bold()])
+		words.append([word[0], word[1], g.getFontSize(), word[2], TextState.bold()])
 
 	var ty: int = BLESS_NAME_Y + (cs.size() + 1) * BLESS_NAME_DISTANCE
 	var total := [_place_line(g, "Total cost: ", Vector2i(costX - 120, ty)),
 			_place_line(g, str(totalCost) + " gp", Vector2i(costX, ty))]
-	var view = g.show_ui(BLESS_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(BLESS_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_page(cost, rows, words, help.icons, total, mat)
 
@@ -403,7 +403,7 @@ func _show_bless(g, cs, active, barDist, barX, costX) -> void:
 ## drawString without the drawing (for _show_bless): the line, [text,
 ## position, font size, colour, bold], and drawString's setColor(color).
 static func _place_line(g, line: String, at: Vector2i) -> Array:
-	var placed := [line, at, g.getFontSize(), Graphics.text_color(1.0), Graphics.font_bold()]
+	var placed := [line, at, g.getFontSize(), TextState.color_at(1.0), TextState.bold()]
 	g.setColor(g.color)
 	return placed
 

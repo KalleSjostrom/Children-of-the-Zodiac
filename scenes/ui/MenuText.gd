@@ -3,7 +3,7 @@ extends Control
 ## Lines of text a menu page draws at places it computes (phase 4.2 step B,
 ## docs/ARCHITECTURE.md section 14): the deck page's deck titles, the help
 ## page's difficulty text, the map page's "Explored". Each frame the page's
-## twin hands this node the lines it would have drawn (Graphics.show_ui).
+## twin hands this node the lines it would have drawn (UiOrder.show).
 
 ## The game's theme, whose roles role() looks up.
 const GAME_THEME: Theme = preload("res://resources/theme/game_theme.tres")

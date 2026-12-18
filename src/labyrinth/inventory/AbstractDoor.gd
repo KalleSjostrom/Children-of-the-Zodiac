@@ -68,7 +68,7 @@ func getMapImageWhenClosed():
 	return LabyrinthMap.doorClosed[(dir + 2) % 4]
 
 
-func place_in_map(st: BattleDrawState, mv: Transform3D, x, y, angle, out: Array):
+func place_in_map(st: DrawState, mv: Transform3D, x, y, angle, out: Array):
 	if mapImageMoveWithMap():
 		var s = getMapImage()
 		if s != null:

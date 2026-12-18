@@ -33,14 +33,14 @@ func init(boss):
 		creatures3D.append(creature)
 
 
-func initDraw(st: BattleDrawState):
+func initDraw(st: DrawState):
 	for i in creatures3D.size():
 		creatures3D[i].initDraw(st)
 
 
 ## Draws the row's gradient and its creatures, each moved from the one
 ## before (translateCreature).
-func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
+func draw(st: DrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
 	var mv := placed()
 	drawBack(st, mv)
 	for i in creatures3D.size():
@@ -73,7 +73,7 @@ func size():
 
 
 ## Abstract: the row's gradient at mv.
-func drawBack(st: BattleDrawState, mv: Transform3D):
+func drawBack(st: DrawState, mv: Transform3D):
 	pass
 
 

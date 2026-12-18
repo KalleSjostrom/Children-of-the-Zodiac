@@ -45,11 +45,11 @@ func update():
 ## (Rain or Snow), "seed", "running" (updated since the last frame; both
 ## passes take the back pass's value, so they run in step), "shown" (not
 ## --hide-particles), "location" (x, z) and "facing" (the player's integer
-## angle) for the view test, and the "state" (BattleDrawState.render_state:
+## angle) for the view test, and the "state" (DrawState.render_state:
 ## the alpha test, fog). The same state changes in the floor's drawing state
 ## st as the drawing, with the colour and texture coordinate its last quad
 ## leaves (a pass draws some of its 10 000 particles in every frame).
-func place_particles(st: BattleDrawState, player, front) -> Dictionary:
+func place_particles(st: DrawState, player, front) -> Dictionary:
 	if not hasInited:
 		tex = ImageHandler.getTexture(particleTexture).getTexture()
 		hasInited = true
@@ -75,7 +75,7 @@ func place_particles(st: BattleDrawState, player, front) -> Dictionary:
 		"facing": d, "state": state}
 
 
-func setup(_st: BattleDrawState):
+func setup(_st: DrawState):
 	pass # Override to implement effect.
 
 

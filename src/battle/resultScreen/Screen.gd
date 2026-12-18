@@ -42,12 +42,12 @@ func _setValues(p_back, x, y, p_scale, p_alpha) -> void:
 
 # The result and spoils screens are drawn as nodes of the battle's top layer
 # (BattleLayers.show_top, in the frame's order), their state changes in the
-# same order on the battle's drawing state (BattleDrawState, phase 5's
+# same order on the battle's drawing state (DrawState, phase 5's
 # battle part, docs/ARCHITECTURE.md section 15).
 
 ## The nodes of the screens: the background (a LevelBar: the scaled image as
 ## its legacy quad) and the played cards; the lines are MenuText nodes
-## (show_lines), the dim a Fade node (BattleDrawState.show_fade).
+## (show_lines), the dim a Fade node (DrawState.show_fade).
 const BACK_VIEW := "res://scenes/ui/LevelBar.tscn"
 const CARD_VIEW := "res://scenes/ui/CardView.tscn"
 
@@ -57,8 +57,8 @@ const CARD_VIEW := "res://scenes/ui/CardView.tscn"
 ## bind; the next LevelBar shows the background at its scale as the legacy
 ## quad (place_image_part with percent 1: a TextureRect of an image scaled up
 ## is 1/255 off on a few pixels, plan 12).
-func show_background(st: BattleDrawState) -> void:
-	st.show_fade(alpha)
+func show_background(st: DrawState) -> void:
+	st.show_top_fade(alpha)
 	st.set_grey(1)
 	var t: GameTexture = ImageHandler.getTexture(background)
 	var placed: Array = [] if t == null \
@@ -67,24 +67,24 @@ func show_background(st: BattleDrawState) -> void:
 
 
 ## The next MenuText of the top layer shows lines (AbstractPage.show_lines').
-static func show_lines(st: BattleDrawState, lines: Array) -> void:
+static func show_lines(st: DrawState, lines: Array) -> void:
 	BattleLayers.show_top(AbstractPage.MENU_TEXT_VIEW).show_lines(lines, st.canvas_material())
 
 
 ## drawWithShadow(text, x, y[, c]) placed (its text colours and drawString's
 ## setColor(color)): its two lines for show_lines, the shadow (1 px down and
 ## to the right) first.
-static func shadow_lines(st: BattleDrawState, text, x: int, y: int, c = null) -> Array:
+static func shadow_lines(st: DrawState, text, x: int, y: int, c = null) -> Array:
 	return _pair(str(text), x, y, st.place_with_shadow(c))
 
 
 ## drawValueWithShadow(value, x, y, c) placed: its two lines, the shadow first.
-static func value_lines(st: BattleDrawState, value: int, x: int, y: int, c: Color) -> Array:
+static func value_lines(st: DrawState, value: int, x: int, y: int, c: Color) -> Array:
 	return _pair(str(value), x, y, st.place_value_with_shadow(value, c))
 
 
 static func _pair(text: String, x: int, y: int, colors: Array[Color]) -> Array:
-	var size: int = Graphics.getCurrentFontSize()
-	var bold := Graphics.font_bold()
+	var size: int = TextState.size
+	var bold := TextState.bold()
 	return [[text, Vector2i(x + 1, y + 1), size, colors[0], bold, HORIZONTAL_ALIGNMENT_LEFT],
 			[text, Vector2i(x, y), size, colors[1], bold, HORIZONTAL_ALIGNMENT_LEFT]]

@@ -79,7 +79,7 @@ static func note_saved(slot: String) -> void:
 ## font size set back to font_size (phase 4.2 step B, docs/ARCHITECTURE.md
 ## section 14): the drawing's state changes (the font sizes, drawString's
 ## setColor(color)), and the frame's next SlotDates node on the UI layer shows
-## the dates where they were drawn (Graphics.show_ui).
+## the dates where they were drawn (UiOrder.show).
 static func show_dates_beside(g: Graphics, node: MenuNode, x: int, font_size: int) -> void:
 	_show_dates(g, node, Vector2i(x - node.Xpos, 0))
 	g.setFontSize(font_size)
@@ -104,10 +104,10 @@ static func _show_dates(g: Graphics, node: MenuNode, offset: Vector2i) -> void:
 		var slot: String = node.children[i].getName()
 		if slot == AUTOSAVE or MANUAL.has(slot):
 			dates.append([saved_at(slot), Vector2i(node.Xpos + offset.x,
-					node.Ypos + i * node.distance + offset.y), Graphics.text_color(1.0)])
+					node.Ypos + i * node.distance + offset.y), TextState.color_at(1.0)])
 			g.setColor(g.color)
 	if dates.is_empty():
 		return
-	var view = g.show_ui(SLOT_DATES_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(SLOT_DATES_VIEW, UiOrder.UI)
 	if view != null:
-		view.show_dates(dates, Graphics.font_bold(), g.canvas_material())
+		view.show_dates(dates, TextState.bold(), g.canvas_material())

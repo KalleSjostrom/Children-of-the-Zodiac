@@ -11,7 +11,7 @@ func _init() -> void:
 	instantHide()
 
 
-func initDraw(st: BattleDrawState):
+func initDraw(st: DrawState):
 	setPos(BattleValues.ENEMY_POSITION)
 	var att: String = Values.Cards + "monsterattack.png"
 	var mneutral: String = Values.Cards + "monsterneutral.png"
@@ -49,7 +49,7 @@ func createCoords(saveW = null, saveH = null, handW = null, handH = null):
 ## Draws the card of the enemy's attack at its slide (every frame: off the
 ## screen while it is hidden): a PanelQuad in its batch's slot
 ## (Object2D.show_tex).
-func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
+func draw(st: DrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
 	show_tex(st, placed(), [get_instance_id(), &"card"], currentList, 0, true)
 
 

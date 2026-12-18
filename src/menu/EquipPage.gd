@@ -124,10 +124,10 @@ func draw3D(g):
 	show_equip(g, ae)
 	var p = activeNode.getParent()
 	if p != null:
-		p.show_children_freely(g, false, false, false, true, true, Graphics.UI_LAYER)
-		activeNode.show_children_freely(g, false, false, true, false, false, Graphics.UI_LAYER)
+		p.show_children_freely(g, false, false, false, true, true, UiOrder.UI)
+		activeNode.show_children_freely(g, false, false, true, false, false, UiOrder.UI)
 	else:
-		activeNode.show_children_freely(g, false, false, false, true, true, Graphics.UI_LAYER)
+		activeNode.show_children_freely(g, false, false, false, true, true, UiOrder.UI)
 	AbstractPage.draw_title(g, activeNode.getName().replace(":", ""))
 	StartPage.draw_info(g)
 	AbstractPage.draw_help(g, drawHelp)
@@ -138,7 +138,7 @@ func draw3D(g):
 ## colours, StatusPage.place_top's and place_attributes', drawChange's
 ## setColor(color) after each line), and the frame's next EquipStatus node on
 ## the UI layer shows the status where it would have been drawn
-## (Graphics.show_ui).
+## (UiOrder.show).
 static func show_status(g, p_c, ae, p_mode):
 	if p_c == null:
 		return
@@ -152,11 +152,11 @@ static func show_status(g, p_c, ae, p_mode):
 		equipped = p_c.getArmor()
 	var change = AbstractEquipment.getChange(p_c, ae, equipped)
 
-	Graphics.setTextColor(JColor.BLACK)
+	TextState.set_color(JColor.BLACK)
 	if ae == equipped:
 		ae = null
 	var size: int = g.getFontSize()
-	var bold: bool = Graphics.font_bold()
+	var bold: bool = TextState.bold()
 	var top: Dictionary = StatusPage.place_top(g, p_c, 0, ae)
 	var attributes: Array = StatusPage.place_attributes(g, p_c)
 	var changes := []
@@ -166,7 +166,7 @@ static func show_status(g, p_c, ae, p_mode):
 				var nr: int = i * 4 + j
 				var index: int = Values.ATTRIBUTE_MAP[nr]
 				_place_change(p_c.get_(index), nr, change[index], g, changes)
-	var view = g.show_ui(EQUIP_STATUS_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(EQUIP_STATUS_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_status(top, attributes, changes, size, bold, mat)
 
@@ -185,12 +185,12 @@ static func _place_change(line, attribute: int, change, g, changes: Array) -> vo
 	else:
 		text = str(line) + " +" + str(change)
 		color = JColor.GREEN
-	changes.append([attribute, text, 0, Graphics.text_color(1.0)])
+	changes.append([attribute, text, 0, TextState.color_at(1.0)])
 	g.setColor(g.color)
-	Graphics.setTextColor(color)
-	changes.append([attribute, text, -1, Graphics.text_color(1.0)])
+	TextState.set_color(color)
+	changes.append([attribute, text, -1, TextState.color_at(1.0)])
 	g.setColor(g.color)
-	Graphics.setTextColor(JColor.BLACK)
+	TextState.set_color(JColor.BLACK)
 
 
 ## Bridge (phase 4.2 step B): drawEquip without the drawing

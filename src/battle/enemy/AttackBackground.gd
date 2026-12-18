@@ -16,7 +16,7 @@ func _init() -> void:
 ## Loads the texture and draws it once (a stray quad at the modelview of the
 ## moment, the starter's, as the original): a PanelQuad in its batch's slot
 ## (Object2D.show_tex).
-func initDraw(st: BattleDrawState):
+func initDraw(st: DrawState):
 	var tex: String = Values.BattleImages + "attackBack.png"
 	loadTexture(tex, 0)
 	setSize(0, BattleValues.CARD_SCALE)
@@ -35,5 +35,5 @@ func createCoords(saveW = null, saveH = null, handW = null, handH = null):
 
 ## Draws the background at its slide (every frame: off the screen while it is
 ## hidden): a PanelQuad in its batch's slot (Object2D.show_tex).
-func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
+func draw(st: DrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
 	show_tex(st, placed(), [get_instance_id(), &"back"], 0, 0, true)

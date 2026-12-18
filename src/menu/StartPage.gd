@@ -216,9 +216,9 @@ func fillMenu(list, dist = null, x = null, y = null):
 func draw3D(g):
 	drawStandard(g)
 	if displayParent:
-		parentNode.show_all_children(g, Graphics.UI_LAYER)
+		parentNode.show_all_children(g, UiOrder.UI)
 	else:
-		activeNode.show_children_freely(g, false, true, true, false, false, Graphics.UI_LAYER)
+		activeNode.show_children_freely(g, false, true, true, false, false, UiOrder.UI)
 	var title = activeNode.getName()
 	AbstractPage.draw_title(g, title)
 	if not displayParent and activeNode.getName() == "Save":
@@ -237,17 +237,17 @@ func draw3D(g):
 ## Bridge (phase 4.2 step B): drawConfirmBuyDialog (the saving box) without
 ## the drawing (the piece's bind, drawString's setColor(color)), and the
 ## frame's next MenuBox node on the UI layer shows the saving box
-## (Graphics.show_ui).
+## (UiOrder.show).
 func _show_saving_box(g) -> void:
 	var mat = g.canvas_material()
 	var piece: Array = g.place_centered_image(Values.MenuImages + "Pieces/1.png",
 			Values.ORIGINAL_RESOLUTION[Values.X] / 2, 300)
 	var lines := []
 	if savingString != "":
-		lines.append([savingString, Vector2i(470, 347), g.getFontSize(), Graphics.text_color(1.0),
-				Graphics.font_bold()])
+		lines.append([savingString, Vector2i(470, 347), g.getFontSize(), TextState.color_at(1.0),
+				TextState.bold()])
 	g.setColor(g.color)
-	var view = g.show_ui(MENU_BOX_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(MENU_BOX_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_box(piece, lines, mat)
 
@@ -255,12 +255,12 @@ func _show_saving_box(g) -> void:
 ## Bridge (phase 4.2 step B): drawScreenShot (the screen shot miniature and
 ## its frame) without the drawing: the binds, and the frame's next
 ## MenuThumbnail node on the UI layer shows the thumbnail and its frame
-## (Graphics.show_ui). The menu's pages call this.
+## (UiOrder.show). The menu's pages call this.
 static func draw_screen_shot(g) -> void:
 	var mat = g.canvas_material()
 	var shot: Array = g.place_image(miniScreenShot, MenuValues.MENU_TEXT_X, 428)
 	var framed: Array = g.place_image(frame, MenuValues.MENU_TEXT_X, 428)
-	var view = g.show_ui(THUMBNAIL_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(THUMBNAIL_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_thumbnail(shot, framed, mat)
 
@@ -279,13 +279,13 @@ static func draw_info(g) -> void:
 
 ## Bridge (phase 4.2 step B): three lines drawn at drawInfo's places
 ## without the drawing (drawString's setColor(color) after each), shown by
-## the frame's next MenuInfo node on the UI layer (Graphics.show_ui):
+## the frame's next MenuInfo node on the UI layer (UiOrder.show):
 ## drawInfo's, and the stores' own (WeaponStore.drawInfo, CardStore.drawInfo).
 static func show_info(g, lines: PackedStringArray) -> void:
 	var colors: Array[Color] = []
 	for i in lines.size():
-		colors.append(Graphics.text_color(1.0))
+		colors.append(TextState.color_at(1.0))
 		g.setColor(g.color)
-	var view = g.show_ui(INFO_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(INFO_VIEW, UiOrder.UI)
 	if view != null:
-		view.show_info(lines, colors, g.getFontSize(), Graphics.font_bold(), g.canvas_material())
+		view.show_info(lines, colors, g.getFontSize(), TextState.bold(), g.canvas_material())

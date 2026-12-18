@@ -8,7 +8,7 @@ extends Control
 ## bounding box, the scroll bar. The legacy MenuNode stays in charge of the
 ## choices, the cursor, the scroll and the key repeat; each frame its twin
 ## (MenuNode.show_children_freely) hands this node what it would have drawn
-## (Graphics.show_ui), on the title, the game pad lost overlay and the menu
+## (UiOrder.show), on the title, the game pad lost overlay and the menu
 ## pages; the stores later. A list with an active child whose own list is
 ## drawn too (the start page's character select) is shown by several of
 ## these nodes, in the legacy order.

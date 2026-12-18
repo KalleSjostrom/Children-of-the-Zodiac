@@ -94,7 +94,7 @@ func selectPressed():
 func draw3D(g):
 	drawStandard(g)
 	AbstractPage.draw_title(g, activeNode.getName())
-	activeNode.show_children(g, Graphics.UI_LAYER)
+	activeNode.show_children(g, UiOrder.UI)
 	_show_difficulty(g)
 	StartPage.draw_info(g)
 	AbstractPage.draw_help(g, drawHelp)
@@ -119,8 +119,8 @@ func _show_difficulty(g) -> void:
 	var shown := []
 	for line in lines:
 		if line != "":
-			shown.append([line, Vector2i(x, y), g.getFontSize(), Graphics.text_color(1.0),
-					Graphics.font_bold(), HORIZONTAL_ALIGNMENT_LEFT])
+			shown.append([line, Vector2i(x, y), g.getFontSize(), TextState.color_at(1.0),
+					TextState.bold(), HORIZONTAL_ALIGNMENT_LEFT])
 		g.setColor(g.color)
 		y += 40
 	AbstractPage.show_lines(g, shown)
@@ -132,7 +132,7 @@ static func wrapText(text: String, width: float) -> PackedStringArray:
 	var line := ""
 	for word in text.split(" ", false):
 		var tried: String = word if line == "" else line + " " + word
-		if line != "" and Graphics._stringWidth(tried) > width:
+		if line != "" and TextState.width(tried) > width:
 			lines.append(line)
 			line = word
 		else:

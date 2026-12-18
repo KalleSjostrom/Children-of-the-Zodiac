@@ -4,7 +4,7 @@ extends Control
 ## deck's order; the current card last, larger), then the deck's hand (when
 ## the deck is active). The legacy Deck stays in charge of the cards, the
 ## cursor and the lines shown; each frame its twin (Deck.show_deck) hands this
-## node what it would have drawn (Graphics.show_ui). The deck page shows the
+## node what it would have drawn (UiOrder.show). The deck page shows the
 ## character's deck and the party's (the passive one at alpha .5 while
 ## editing); the card store its stock later.
 

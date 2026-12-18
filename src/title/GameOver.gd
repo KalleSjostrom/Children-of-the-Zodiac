@@ -67,7 +67,7 @@ func draw(g, alpha = null):
 ## the image in the current colour, with the material of the 2D state.
 func _show_image(g) -> void:
 	var t = g.skip_image(background)
-	var view = g.show_ui(GAME_OVER_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(GAME_OVER_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_image(t.getGodotTexture() if t != null else null, g.getCurrentColor(),
 				g.canvas_material())

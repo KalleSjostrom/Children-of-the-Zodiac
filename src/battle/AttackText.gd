@@ -55,8 +55,8 @@ func run_in(scene: BattleScene) -> void:
 ## Draws the stored texts. Loads identity and translates 2 units into the
 ## screen: an AttackTexts node of the battle's 2D (_show_texts: the same
 ## state changes).
-func draw(st: BattleDrawState):
-	_show_texts(st, BattleDrawState.scaled(BattleDrawState.at(0, 0, BattleValues.STANDARD_Z_DEPTH), 0.8))
+func draw(st: DrawState):
+	_show_texts(st, DrawState.scaled(DrawState.at(0, 0, BattleValues.STANDARD_Z_DEPTH), 0.8))
 
 
 ## The texts' drawing at mv (each AttackTextText's draw in the Java: its
@@ -66,7 +66,7 @@ func draw(st: BattleDrawState):
 ## texts drawn in another material (a canvas item of their own in the legacy
 ## drawing) go to a node of their own, in order. Nothing is shown when no
 ## text is drawn.
-func _show_texts(st: BattleDrawState, mv: Transform3D) -> void:
+func _show_texts(st: DrawState, mv: Transform3D) -> void:
 	var texts: Array = []
 	var mat: Material = null
 	for i in range(textToDraw.size()):
@@ -190,8 +190,7 @@ static func calcAlignCenterTest(string: String, center: int, rend, p_scale: floa
 
 
 static func _getFont(rend) -> Font:
-	Graphics.getFont() # makes sure the fonts are loaded
-	return Graphics._fonts[Values.BOLD if rend[1] else Values.PLAIN]
+	return TextState.font(Values.BOLD if rend[1] else Values.PLAIN)
 
 
 ## Where the Java's TextRenderer.draw3D drew the text at mv: [text, the
@@ -260,7 +259,7 @@ class AttackTextText extends RefCounted:
 	## at mv: the colour at its life and alpha blending, and the text where
 	## it would be drawn (AttackText.place_3d_text; [] when it would draw
 	## nothing).
-	func place_text(st: BattleDrawState, mv: Transform3D) -> Array:
+	func place_text(st: DrawState, mv: Transform3D) -> Array:
 		var l: float = getLife()
 		st.color = Color(color[0], color[1], color[2], l)
 		st.set_additive(false)

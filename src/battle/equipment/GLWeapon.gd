@@ -74,7 +74,7 @@ func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 
 
 ## Draws all the cards in the given deck.
-func drawDeck(st: BattleDrawState, deck, a = null):
+func drawDeck(st: DrawState, deck, a = null):
 	for i in deck.size():
 		deck[i].draw(st, getYtrans())
 

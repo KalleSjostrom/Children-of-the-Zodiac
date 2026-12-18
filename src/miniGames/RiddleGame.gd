@@ -108,7 +108,7 @@ func draw(g, alpha = null):
 
 ## Bridge (phase 4.2 step B, docs/ARCHITECTURE.md section 14, "The riddles"):
 ## the riddle's parts are UI nodes in the frame's order, after the
-## labyrinth's dialog (Graphics.show_ui): the dim (fadeOldSchool(1 - fos): the
+## labyrinth's dialog (UiOrder.show): the dim (fadeOldSchool(1 - fos): the
 ## current fade mode's image at alpha fos) a Fade node on the UI layer, before
 ## the riddle's nodes (Graphics.show_fade, as the stores' confirm dims), the
 ## image a LevelBar node (its legacy quad: RiddleLoaderImage.place), the kinds'
@@ -119,10 +119,10 @@ func draw(g, alpha = null):
 ## menu_frame) is removed (closing phase 4.2, plan 9.2).
 func drawTopLayer(g):
 	var fos: float = fade * image.getAlpha()
-	g.show_fade(1 - fos, Graphics.UI_LAYER)
+	g.show_fade(1 - fos, UiOrder.UI)
 	g.setColor(1, 1, 1, fade)
 	var placed: Array = image.place(g)
-	var view = g.show_ui(IMAGE_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(IMAGE_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_parts([placed], g.canvas_material())
 
@@ -131,13 +131,13 @@ func drawTopLayer(g):
 ## now, for AbstractPage.show_lines: [text, position (the baseline's start),
 ## font size, colour (the text colour at startText's alpha), bold, alignment].
 static func multi_line(g, text, x: int, y: int) -> Array:
-	return [str(text), Vector2i(x, y), g.getFontSize(), Graphics.text_color(g.text_alpha()),
-			Graphics.font_bold(), HORIZONTAL_ALIGNMENT_LEFT]
+	return [str(text), Vector2i(x, y), g.getFontSize(), TextState.color_at(g.text_alpha()),
+			TextState.bold(), HORIZONTAL_ALIGNMENT_LEFT]
 
 
 ## Bridge (phase 4.2 step B): a line drawMultiCenteredText(text, y) would draw
-## now (centred on the screen's middle, as Graphics.calcAlignCenter), for
+## now (centred on the screen's middle, as TextState.align_center), for
 ## AbstractPage.show_lines.
 static func multi_centered_line(g, text: String, y: int) -> Array:
 	return [text, Vector2i(Values.ORIGINAL_RESOLUTION[Values.X] / 2, y), g.getFontSize(),
-			Graphics.text_color(g.text_alpha()), Graphics.font_bold(), HORIZONTAL_ALIGNMENT_CENTER]
+			TextState.color_at(g.text_alpha()), TextState.bold(), HORIZONTAL_ALIGNMENT_CENTER]

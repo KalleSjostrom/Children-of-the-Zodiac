@@ -630,9 +630,9 @@ func fillInnStore(n):
 func draw(g, alpha = null):
 	g.setColor(1)
 	g.loadIdentity()
-	Graphics.setTextColor(JColor.RED)
+	TextState.set_color(JColor.RED)
 	g.setFontSize(26)
-	activeNode.show_children(g, Graphics.UI_LAYER)
+	activeNode.show_children(g, UiOrder.UI)
 
 
 ## Returns the mode chosen by the player (NO_MODE_IS_SELECTED until then).

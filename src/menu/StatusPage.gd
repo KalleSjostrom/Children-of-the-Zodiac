@@ -35,7 +35,7 @@ static func place_top(g, c, offset = null, compare = null) -> Dictionary:
 		yCopy = J.copyArray(y)
 		for i in range(y.size()):
 			y[i] += offset
-	var top := {"offset": offset, "size": g.getFontSize(), "bold": Graphics.font_bold(),
+	var top := {"offset": offset, "size": g.getFontSize(), "bold": TextState.bold(),
 			"texts": PackedStringArray(), "colors": []}
 	top.portrait = g.place_image(c.getImage(), x[0], y[0])
 	_place_text(g, str(c.getName()), top)
@@ -55,11 +55,11 @@ static func place_top(g, c, offset = null, compare = null) -> Dictionary:
 
 ## Bridge (phase 4.2 step B): drawTop without the drawing (place_top), and the
 ## frame's next StatusLine node on the UI layer shows the line where it would
-## have been drawn (Graphics.show_ui).
+## have been drawn (UiOrder.show).
 static func show_top(g, c, offset = null, compare = null) -> void:
 	var mat = g.canvas_material()
 	var top := place_top(g, c, offset, compare)
-	var view = g.show_ui(STATUS_LINE_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(STATUS_LINE_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_line(top.offset, top.portrait, top.texts, Array(top.colors, TYPE_COLOR, "", null),
 				top.size, top.bold, top.slots, mat)
@@ -69,7 +69,7 @@ static func show_top(g, c, offset = null, compare = null) -> void:
 ## drawString's setColor(color).
 static func _place_text(g, text: String, into: Dictionary) -> void:
 	into.texts.append(text)
-	into.colors.append(Graphics.text_color(1.0))
+	into.colors.append(TextState.color_at(1.0))
 	g.setColor(g.color)
 
 
@@ -81,7 +81,7 @@ static func place_attributes(g, c) -> Array:
 	for attribute in [Creature.ATTACK, Creature.MAGIC_ATTACK, Creature.SUPPORT_ATTACK,
 			Creature.AGILITY, Creature.DEFENSE, Creature.MAGIC_DEFENSE, Creature.HIT, Creature.EVADE,
 			Creature.EXPERIANCE, Creature.EXP_LEFT_TO_NEXT_LEVEL, Creature.LEVEL, Creature.DECK_SIZE]:
-		values.append([str(c.get_(attribute)), Graphics.text_color(1.0)])
+		values.append([str(c.get_(attribute)), TextState.color_at(1.0)])
 		g.setColor(g.color)
 	return values
 
@@ -150,7 +150,7 @@ static func _place_character_slots(g, c, compare) -> Array:
 ## changes (the offset added to the static y and y replaced by its copy, the
 ## images' binds, drawString's setColor(color) after every text, the slots'
 ## image colour), and the frame's next EquipItem node on the UI layer shows
-## the item where it would have been drawn (Graphics.show_ui).
+## the item where it would have been drawn (UiOrder.show).
 static func show_equip(g, ae, offset) -> void:
 	var mat = g.canvas_material()
 	var yCopy = null
@@ -160,7 +160,7 @@ static func show_equip(g, ae, offset) -> void:
 			y[i] += offset
 	var item := {"texts": PackedStringArray(), "colors": []}
 	var size: int = g.getFontSize()
-	var bold: bool = Graphics.font_bold()
+	var bold: bool = TextState.bold()
 	var picture: Array = g.place_image(ae.getImage(), x[0] + 25, y[0])
 	_place_text(g, str(ae.getName()), item)
 	var weapon: bool = ae is Weapon
@@ -178,7 +178,7 @@ static func show_equip(g, ae, offset) -> void:
 	EquipPage.drawInformation(g, ae, MenuValues.EQUIP_TEXT_Y + offset)
 	if yCopy != null:
 		y = yCopy
-	var view = g.show_ui(EQUIP_ITEM_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(EQUIP_ITEM_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_item(offset, picture, item.texts, Array(item.colors, TYPE_COLOR, "", null), size,
 				bold, weapon, slots, mat)

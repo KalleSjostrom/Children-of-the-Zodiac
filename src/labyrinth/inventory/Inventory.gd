@@ -88,9 +88,9 @@ func setSize(index, scale):
 ## drawing state st (the texture it binds; its quad, recorded by
 ## DungeonQuads, leaves the same normal and texture coordinate), and what it
 ## would draw: "visible", "frame" (the index of the texture), "state" (the
-## render state, BattleDrawState.render_state) and "quad" (its vertices in
+## render state, DrawState.render_state) and "quad" (its vertices in
 ## eye space). DungeonScene.show_object shows it.
-func place_view(st: BattleDrawState, dir = null):
+func place_view(st: DrawState, dir = null):
 	if currentTex == Object2D.INVISIBLE:
 		return {"visible": false}
 	if currentTex < texture.size() and texture[currentTex] != null:
@@ -478,13 +478,13 @@ func drawTopLayer(g):
 ## The legacy drawInMap as a twin (LabyrinthNode.place_in_small_map): the
 ## object's map image at (x, y) under mv, turned back by the minimap's angle,
 ## joined to the batches out.
-func place_in_map(st: BattleDrawState, mv: Transform3D, x, y, angle, out: Array):
+func place_in_map(st: DrawState, mv: Transform3D, x, y, angle, out: Array):
 	var s = getMapImage()
 	if s != null:
 		var gt = ImageHandler.getTexture(s)
 		var tex = gt.getTexture() if gt != null else null
 		if tex != null:
-			var m := BattleDrawState.turned(BattleDrawState.moved(mv, x, y, 0), -angle, 0, 0, 1)
+			var m := DrawState.turned(DrawState.moved(mv, x, y, 0), -angle, 0, 0, 1)
 			MapRenderer.add_square(out, st, m, tex, 0, 0, 0, 0.1)
 
 

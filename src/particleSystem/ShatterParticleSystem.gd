@@ -13,10 +13,10 @@ func createParticle(c = null, p_settings = null):
 		return super.createParticle()
 	return Particle.new(c, p_settings, self)
 
-func start(st: BattleDrawState):
+func start(st: DrawState):
 	pass
 
-func end(st: BattleDrawState):
+func end(st: DrawState):
 	pass
 
 func draw(st, t = null, pPos = null):

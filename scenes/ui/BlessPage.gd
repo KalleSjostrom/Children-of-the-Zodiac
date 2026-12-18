@@ -7,7 +7,7 @@ extends Control
 ## over a black shadow, then the rows' icons) and the total cost. The legacy
 ## Church keeps the pairs, the markers, the total and the blessing's swing;
 ## its twin (Church._show_bless) hands this node what it would have drawn
-## (Graphics.show_ui).
+## (UiOrder.show).
 
 const BLESS_ROW := preload("res://scenes/ui/BlessRow.tscn")
 

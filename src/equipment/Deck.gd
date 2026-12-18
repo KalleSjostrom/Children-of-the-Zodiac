@@ -235,9 +235,9 @@ func place_deck(g, gold = null, large = null, currentCard = null, map = null) ->
 						var info = map.get(c.getSortingValue())
 						enabled = info.isEnabled()
 						var card := {"images": _place_card(g, large, x, y, c, enabled), "index": []}
-						Graphics.setTextColor(0)
+						TextState.set_color(0)
 						_place_index(g, str(info.getIndex()), Vector2i(x + 118, y + 171), card.index)
-						Graphics.setTextColor(1)
+						TextState.set_color(1)
 						_place_index(g, str(info.getIndex()), Vector2i(x + 116, y + 169), card.index)
 						cards.append(card)
 					else:
@@ -258,9 +258,9 @@ func place_deck(g, gold = null, large = null, currentCard = null, map = null) ->
 			enabled = info.isEnabled()
 			card.images = currentCard.place_at(g, x - 15, y - 20, size,
 					AbstractCard.NORMAL if enabled else AbstractCard.GRAY)
-			Graphics.setTextColor(0)
+			TextState.set_color(0)
 			_place_index(g, str(info.getIndex()), Vector2i(x + 128, y + 186), card.index)
-			Graphics.setTextColor(1)
+			TextState.set_color(1)
 			_place_index(g, str(info.getIndex()), Vector2i(x + 126, y + 184), card.index)
 		else:
 			card.images = currentCard.place_at(g, x - 15, y - 20, size,
@@ -269,7 +269,7 @@ func place_deck(g, gold = null, large = null, currentCard = null, map = null) ->
 	var placed := {"cards": cards, "hand": []}
 	if active:
 		placed.hand = hand.place_hand(g)
-	Graphics.setTextColor(0)
+	TextState.set_color(0)
 	g.setFontSize(fs, false)
 	return placed
 
@@ -283,17 +283,17 @@ func _place_card(g, large, x, y, c, enabled) -> Array:
 ## drawStringRightAligned of a card's number without the drawing: the line
 ## and drawString's setColor(color).
 static func _place_index(g, text: String, end: Vector2i, into: Array) -> void:
-	into.append([text, end, g.getFontSize(), Graphics.text_color(1.0), Graphics.font_bold()])
+	into.append([text, end, g.getFontSize(), TextState.color_at(1.0), TextState.bold()])
 	g.setColor(g.color)
 
 
 ## Bridge (phase 4.2 step B): drawDeck without the drawing (place_deck), and
 ## the frame's next DeckView node on the UI layer shows the deck where it
-## would have been drawn (Graphics.show_ui).
+## would have been drawn (UiOrder.show).
 func show_deck(g, gold = null, large = null, currentCard = null, map = null) -> void:
 	var mat = g.canvas_material()
 	var placed := place_deck(g, gold, large, currentCard, map)
-	var view = g.show_ui(VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(VIEW, UiOrder.UI)
 	if view == null:
 		return
 	var hand_view := []

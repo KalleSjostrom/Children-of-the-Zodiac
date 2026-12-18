@@ -219,7 +219,7 @@ func place_in_map(g, x, y, onThis, dir, isOnFloor, drawAll, images: Array) -> vo
 
 ## The legacy drawInSmallMap as a twin (LabyrinthMap.place2): the cell's
 ## images in the minimap at (x, y) under mv, joined to the batches out.
-func place_in_small_map(st: BattleDrawState, mv: Transform3D, x, y, angle, out: Array) -> void:
+func place_in_small_map(st: DrawState, mv: Transform3D, x, y, angle, out: Array) -> void:
 	var drawAnyway: bool = false
 	if isSeen():
 		if hasInventory():

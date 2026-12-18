@@ -52,13 +52,13 @@ func calcResult(hitElements):
 ## frame's order: the background (show_background), a MenuText with every
 ## line over its shadow, a CardView per played card (AbstractCard.place_at
 ## at the Java drawCard's 0.7).
-func drawResult(st: BattleDrawState):
+func drawResult(st: DrawState):
 	show_background(st)
 
 	var x: Array = X_POS
 	var y: Array = Y_POS
 
-	Graphics.setFontSize(26)
+	TextState.set_size(26)
 	var lines := []
 	lines += shadow_lines(st, "Result", x[0], y[0])
 	lines += shadow_lines(st, "Attack", x[0], y[1])

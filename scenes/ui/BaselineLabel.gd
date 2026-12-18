@@ -30,7 +30,7 @@ extends Control
 ## Where the node's position is on the line: its start (left), its centre or
 ## its end (right). Centred and right-aligned text starts at the position
 ## minus half or all of the line's advance width rounded half up, as the
-## legacy Graphics.calcAlignCenter and calcAlignRight place it.
+## legacy calcAlignCenter and calcAlignRight (TextState) place it.
 @export var alignment := HORIZONTAL_ALIGNMENT_LEFT:
 	set(value):
 		if alignment != value:

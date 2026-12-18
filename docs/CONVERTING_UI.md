@@ -184,7 +184,7 @@ In the legacy draw method, behind `Main.is_legacy("<overlay>")`:
 
 ```gdscript
 func drawThing(g):
-	g.setFontSize(26)                     # state changes before the drawing stay
+	TextState.set_size(26)                # state changes before the drawing stay
 	if not Main.is_legacy("thing"):
 		_show_thing(g)
 		return
@@ -197,16 +197,17 @@ func _show_thing(g) -> void:
 	var mat = g.canvas_material()
 	g.skip_image(IMAGE)                    # drawImage's bind
 	g.startText()
-	var color: Color = Graphics.text_color(g.text_alpha())
+	var color: Color = TextState.color_at(g.text_alpha())
 	g.finishText()
-	var view = g.show_ui(THING_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(THING_VIEW, UiOrder.UI)
 	if view != null:
-		view.show_thing(..., color, tint, mat, Graphics.font_bold())
+		view.show_thing(..., color, tint, mat, TextState.bold())
 ```
 
-`show_ui` returns the frame's next node of that scene on that layer (pooled
-per scene, layer and occurrence in the frame) in the slot of the frame's
-order; call it once per drawing it replaces. Leave the modes' call sites as
+`UiOrder.show` returns the frame's next node of that scene on that layer
+(pooled per scene, layer and occurrence in the frame), drawn over what the
+frame showed before it on that layer (`Graphics.show_ui` until phase 5's UI
+part); call it once per drawing it replaces. Leave the modes' call sites as
 they are. Add the flag to the table of ARCHITECTURE section 7. A drawing that
 stands in for a legacy drawing of another overlay can reuse its node: the
 pause's dim is `Graphics.show_fade(0.5)`. A twin keeps every state change of
@@ -243,7 +244,7 @@ way, part by part; ARCHITECTURE section 14 has the conventions and the
 reasons. What it adds to sections 1–4:
 
 * **The place.** Every converted drawing is a UI node in the frame's order
-  (`Graphics.show_ui`), not a scene of the mode under `World`: the stores
+  (`UiOrder.show`), not a scene of the mode under `World`: the stores
   and the menu pages draw legacy parts and phase 3's nodes (the keeper's
   dialog, the card info, the tutorials) between their own parts, and
   `World` is under all of it. Parts drawn one right after the other with

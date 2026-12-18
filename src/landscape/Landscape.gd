@@ -234,7 +234,7 @@ func draw(g, alpha = null):
 	if scene_root is WorldMapScene:
 		draw_scene(g)
 	if message:
-		Dialog.getDialog().draw(g, true, "Kin", "We can't enter now!", "", false)
+		Dialog.getDialog().draw(g.state, true, "Kin", "We can't enter now!", "", false)
 	super.checkMenu()
 	super.draw(g)
 
@@ -325,7 +325,7 @@ static func scene_top(g, scene, bg) -> void:
 ## of plate at y 10 (its bind) and, with_name, drawSingleCenteredText of name
 ## at y 60 (startText(1, 0) and finishText: the text colour, alpha and the
 ## current colour it leaves); the UI node scenes/ui/NamePlate.tscn shows
-## them where they would be drawn (Graphics.show_ui), in the colour, font
+## them where they would be drawn (UiOrder.show), in the colour, font
 ## and material of the legacy drawing.
 static func show_name_plate(g, plate, name: String, with_name: bool) -> void:
 	var tint: Color = g.getCurrentColor()
@@ -338,10 +338,10 @@ static func show_name_plate(g, plate, name: String, with_name: bool) -> void:
 	var bold := false
 	if with_name:
 		g.startText(1, 0)
-		color = Graphics.text_color(g.text_alpha())
-		bold = Graphics.font_bold()
+		color = TextState.color_at(g.text_alpha())
+		bold = TextState.bold()
 		g.finishText()
-	var view = g.show_ui(NAME_PLATE_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(NAME_PLATE_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_plate(t != null, at, tint, name if with_name else "", color, mat, bold)
 

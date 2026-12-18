@@ -37,7 +37,7 @@ func getRowPos():
 
 
 func translateCreature(mv: Transform3D) -> Transform3D:
-	return BattleDrawState.moved(mv, BattleValues.DISTANCE_BETWEEN_CHARACTERS_X, 0, 0)
+	return DrawState.moved(mv, BattleValues.DISTANCE_BETWEEN_CHARACTERS_X, 0, 0)
 
 
 ## Sets the index of the character the enemy is hitting.
@@ -48,20 +48,20 @@ func setTarget(newTarget, supportMode = null):
 
 ## Draws the characters; the targeted one(s) are moved up into view.
 ## A member's red screen puts the later ones at the identity (Character3D).
-func draw(st: BattleDrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
+func draw(st: DrawState, alpha = null, angle = null, origin = null, lastOrigin = null):
 	if not boss:
-		drawBack(st, BattleDrawState.at(0, getYtrans(), -2))
+		drawBack(st, DrawState.at(0, getYtrans(), -2))
 	st.set_grey(1)
 	var mv := placed()
 	if target == ON_ALL:
-		mv = BattleDrawState.moved(mv, 0, -getTrans(Y), 0)
+		mv = DrawState.moved(mv, 0, -getTrans(Y), 0)
 	for i in creatures3D.size():
 		if i == target:
-			mv = BattleDrawState.moved(mv, 0, -getTrans(Y), 0)
+			mv = DrawState.moved(mv, 0, -getTrans(Y), 0)
 		creatures3D[i].setSupport(supportMode and i == target)
 		mv = creatures3D[i].draw_at(st, mv)
 		if i == target:
-			mv = BattleDrawState.moved(mv, 0, getTrans(Y), 0)
+			mv = DrawState.moved(mv, 0, getTrans(Y), 0)
 		mv = translateCreature(mv)
 		st.color = Color(1, 1, 1, 1)
 
@@ -74,8 +74,8 @@ func testHideCharacters():
 
 
 ## The row's gradient (the Java's drawGradient) at mv: a PanelQuad in its
-## batch's slot (BattleDrawState.gradient).
-func drawBack(st: BattleDrawState, mv: Transform3D):
+## batch's slot (DrawState.gradient).
+func drawBack(st: DrawState, mv: Transform3D):
 	var x: float = 1.08
 	BattleLayers.show_quad([get_instance_id(), &"back"], st.gradient(mv,
 			Vector3f.ZERO, BACK_ALPHA_TOP, BACK_ALPHA_BOTTOM,

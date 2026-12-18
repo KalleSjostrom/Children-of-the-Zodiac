@@ -80,9 +80,10 @@ func activate(labyrinth):
 				Dialog.getDialog().resetDialog()
 
 
-func drawTopLayer(g):
+## The door's tutorial over the floor, on the floor's drawing state st.
+func drawTopLayer(st):
 	if tutorial != null:
-		tutorial.drawTopLayer(g)
+		tutorial.drawTopLayer(st)
 
 
 class TriggerLoader extends AbstractMapLoader:

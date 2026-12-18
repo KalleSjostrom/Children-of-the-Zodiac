@@ -5,7 +5,7 @@ extends Control
 ## The logo fades in through its colour's alpha (TitleScreen.index). The
 ## legacy TitleScreen stays in charge of the fade-in, the menus and the
 ## input; each frame its drawing hands this node what it would have drawn
-## (Graphics.show_ui). The menu, the difficulty's description and the slots'
+## (UiOrder.show). The menu, the difficulty's description and the slots'
 ## dates are nodes of their own after it (MenuList, ShadowText, SlotDates).
 
 @onready var _background: TextureRect = $Background

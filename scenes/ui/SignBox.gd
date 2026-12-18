@@ -2,7 +2,7 @@ extends Control
 ## The message box (phase 3 step B, docs/ARCHITECTURE.md section 12): a sign's
 ## text, a loot's message or a gift line without a speaker, on the dialog's
 ## first paper, as the legacy Dialog.drawMessages draws it. The legacy drawing
-## hands it the text where it would have drawn it (Graphics.show_ui).
+## hands it the text where it would have drawn it (UiOrder.show).
 
 ## How far down the first line moves when there is no second line (it is
 ## centred on the paper).

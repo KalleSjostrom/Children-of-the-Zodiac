@@ -109,7 +109,7 @@ func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 ## draw's slots (the Java's draw3D calls) at mv: the quads of the hand's
 ## slots (transball.png each: one batch, BattleLayers.show_quad joins them)
 ## and of the save slot, each batch a PanelQuad in its slot.
-func _show_slots(st: BattleDrawState, mv: Transform3D) -> void:
+func _show_slots(st: DrawState, mv: Transform3D) -> void:
 	var cl: Array = J.array2d(3, 2, 0.0)
 	cl[X][0] = coordList[0][X][0]
 	cl[X][1] = coordList[0][X][1]
@@ -126,7 +126,7 @@ func _show_slots(st: BattleDrawState, mv: Transform3D) -> void:
 
 ## Draws all the cards in the given deck (Array of GLCard). The selected card
 ## is drawn a units above the rest.
-func drawDeck(st: BattleDrawState, deck, a = null):
+func drawDeck(st: DrawState, deck, a = null):
 	var add: float = 0.0 if a == null else float(a)
 	for i in deck.size():
 		if i == selectedCard:
@@ -139,16 +139,16 @@ func drawDeck(st: BattleDrawState, deck, a = null):
 
 ## Draws the pointer hand at the position xs[index] + offset: a PanelQuad in
 ## its batch's slot.
-func drawHand(st: BattleDrawState, index, offset):
+func drawHand(st: DrawState, index, offset):
 	if isShown():
 		BattleLayers.show_quad([get_instance_id(), &"pointer"], st.tex_quad(
-				BattleDrawState.at(xs[index] + offset + 0.01, 0, BattleValues.STANDARD_Z_DEPTH),
+				DrawState.at(xs[index] + offset + 0.01, 0, BattleValues.STANDARD_Z_DEPTH),
 				texture[2].getTexture(), coordList[2]))
 
 
 ## Draws only the first card of the given deck (the Java's drawTopCard(g,
 ## deck)).
-func show_top_card(st: BattleDrawState, deck) -> void:
+func show_top_card(st: DrawState, deck) -> void:
 	if deck != null and deck.size() > 0:
 		deck[0].draw(st, getYtrans())
 

@@ -102,7 +102,7 @@ func selectPressed():
 func draw3D(g):
 	drawStandard(g)
 	AbstractPage.draw_title(g, activeNode.getName())
-	activeNode.show_children(g, Graphics.UI_LAYER)
+	activeNode.show_children(g, UiOrder.UI)
 
 	for i in range(Load.getCharacters().size()):
 		var d: int = MenuValues.CHARACTER_DISTANCE * i
@@ -112,7 +112,7 @@ func draw3D(g):
 	StartPage.draw_info(g)
 
 	if mode == TUTORIAL:
-		tutorial.drawTopLayer(g)
+		tutorial.drawTopLayer(g.state)
 
 
 func drawHelp(g, drawAll = null):

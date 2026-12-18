@@ -94,7 +94,7 @@ func checkDirectionalButtons():
 
 func crossPressed():
 	if currentNode != null:
-		Graphics.setFadeImage(Graphics.FADE_TO_BLACK)
+		Fade.set_image(Fade.TO_BLACK)
 		Database.addStatus("Landscape", currentNode.getZone())
 		nextPlace = String(currentNode.getName()).replace(" ", "_").to_lower()
 		mode = Values.EXIT

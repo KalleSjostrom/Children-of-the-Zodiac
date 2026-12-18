@@ -492,7 +492,7 @@ func executeCommand(info):
 			var newBack = null if index < 0 else images[index]
 			village.setBackground(newBack)
 		TimeLineEvent.KIND_SET_FADE_IMAGE:
-			Graphics.setFadeImage(event.getInfo(TimeLineEvent.FADE_IMAGE))
+			Fade.set_image(event.getInfo(TimeLineEvent.FADE_IMAGE))
 		TimeLineEvent.KIND_SET_DRAW_PAUSE:
 			drawPause = index == 1
 		TimeLineEvent.KIND_REMOVE:
@@ -707,17 +707,17 @@ func image_entry(scroll: Vector2i, c: Color, a: float) -> Array:
 ## and ScrollableTexts' nodes.
 func drawTop(g, sprites = null):
 	if imageMode == COVERALL_MODE:
-		show_image(g, Graphics.UI_LAYER, false)
+		show_image(g, UiOrder.UI, false)
 	if imageMode == STORY_MODE:
-		show_image(g, Graphics.UI_LAYER, true)
+		show_image(g, UiOrder.UI, true)
 	g.setFontSize(30)
 	if imageMode == VILLAGE_MODE and currentImage != null:
 		g.setColor(1)
-		show_image(g, Graphics.UI_LAYER, false)
+		show_image(g, UiOrder.UI, false)
 		g.setColor(1)
 	if compareMode(DIALOG) or compareMode(WAITING_FOR_INPUT):
 		g.loadIdentity()
-		dialog.draw(g)
+		dialog.draw(g.state)
 	if fadeValue < 1 and imageMode != TRANSLUCENT_MODE_OVER_ACTOR \
 			and imageMode != TRANSLUCENT_MODE_UNDER_ACTOR:
 		# Bridge (phase 3 step B): the Transition layer's Fade node; the
@@ -729,13 +729,13 @@ func drawTop(g, sprites = null):
 		scrollText.draw(g)
 	if imageMode == TRANSLUCENT_MODE_OVER_ACTOR:
 		g.setColor(1, 1, 1, fadeValue)
-		show_image(g, Graphics.TRANSITION_LAYER, false)
+		show_image(g, UiOrder.TRANSITION, false)
 		g.setColor(1)
 
 ## Bridge (phase 3 step B): currentImage.draw (and drawTextBack when
 ## textBack) without the drawing (ImageSettings.place_image,
 ## place_text_back), and the UI node scenes/ui/CutsceneImage.tscn on layer
-## shows the image where it would have been drawn (Graphics.show_ui): in the
+## shows the image where it would have been drawn (UiOrder.show): in the
 ## current colour, through the current modelview (the zoom of draw), with
 ## the material of the 2D state.
 func show_image(g, layer: int, textBack: bool):
@@ -745,7 +745,7 @@ func show_image(g, layer: int, textBack: bool):
 	var quad: Array = currentImage.place_image(g)
 	if textBack:
 		currentImage.place_text_back(g)
-	var view = g.show_ui(IMAGE_VIEW, layer)
+	var view = UiOrder.show(IMAGE_VIEW, layer)
 	if view == null:
 		return
 	var texture: Texture2D = null

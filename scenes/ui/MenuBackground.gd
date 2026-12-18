@@ -5,7 +5,7 @@ extends Control
 ## (res/Menu/Pieces/<n>.png at AbstractPage.pos[n], in the layout's order:
 ## pieces overlap, the later over the earlier). The legacy page keeps its
 ## layout (AbstractPage.page); each frame its twin hands this node what it
-## would have drawn (Graphics.show_ui). The stores show it with their own
+## would have drawn (UiOrder.show). The stores show it with their own
 ## pieces (their mask over Building.store) and no back.jpg.
 
 @onready var _back: TextureRect = $Back

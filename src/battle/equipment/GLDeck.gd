@@ -85,7 +85,7 @@ func setWeaponDeck(deck):
 ## Draws the weapon, the slots, the cards, the pointer and, while cards are
 ## shown, the gradient and the texts: the 3D parts are PanelQuads in their
 ## batches' slots (GLSlot, AbstractDeck, GLCard; the gradient
-## BattleDrawState.gradient), the texts a MenuText node of the battle's 2D
+## DrawState.gradient), the texts a MenuText node of the battle's 2D
 ## (_show_lines).
 func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 	weaponDeck.draw(st)
@@ -120,7 +120,7 @@ func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 ## their order (startText, setTextColorAndApply, finishText), shown by the
 ## battle's next MenuText in the order they were drawn, in the material of
 ## the state here (BattleLayers.show_lines).
-func _show_lines(st: BattleDrawState, c) -> void:
+func _show_lines(st: DrawState, c) -> void:
 	var lines: Array = []
 	var x: int = 760
 	st.start_text(-1, 0, 34)
@@ -158,12 +158,12 @@ func _show_lines(st: BattleDrawState, c) -> void:
 		BattleLayers.show_lines(lines, st.canvas_material())
 
 
-func initCards(st: BattleDrawState):
+func initCards(st: DrawState):
 	for i in allCards.size():
 		allCards[i].initDraw(st)
 
 
-func drawSavedCard(st: BattleDrawState):
+func drawSavedCard(st: DrawState):
 	if savedCard != null:
 		if selectedCard == -1:
 			savedCard.draw(st, getYtrans() + BattleValues.CARD_SELECTED_OFFSET)

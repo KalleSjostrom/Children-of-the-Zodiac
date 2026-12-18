@@ -5,7 +5,7 @@ extends RefCounted
 ## Graphics in the legacy geometry code (Inventory._drawQuad,
 ## LabyrinthNode.drawOneWall and drawOneFloor), takes the vertices with the
 ## current texture coordinate, normal and colour as GL did, and sets the
-## floor's drawing state (BattleDrawState: phase 5's dungeon part) as the GL
+## floor's drawing state (DrawState: phase 5's dungeon part) as the GL
 ## calls did, so that the state they leave is the legacy drawing's.
 ## eye_space gives the vertices as the legacy drawing transformed them (by
 ## the view, on the CPU), so that a mesh at the camera's origin draws them to
@@ -15,10 +15,10 @@ var vertices := PackedVector3Array()
 var uvs := PackedVector2Array()
 var normals := PackedVector3Array()
 var colors := PackedColorArray()
-var _st: BattleDrawState
+var _st: DrawState
 
 
-func _init(st: BattleDrawState) -> void:
+func _init(st: DrawState) -> void:
 	_st = st
 
 

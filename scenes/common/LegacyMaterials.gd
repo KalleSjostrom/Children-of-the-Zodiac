@@ -4,7 +4,7 @@ extends RefCounted
 ## emulation's spatial shader in the render-mode variant of a render state,
 ## and the canvas materials of 2D blending and the alpha test. Nodes that
 ## draw what the legacy drawing drew take them (the battle's nodes from its
-## state, BattleDrawState; the 3D bridge's chunks, GLBackend): one cache, so
+## state, DrawState; the 3D bridge's chunks, GLBackend): one cache, so
 ## a render state is one material wherever it is drawn.
 ##
 ## A render state (material_3d's key): the texture ("tex_id", "texture",

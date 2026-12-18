@@ -6,7 +6,7 @@ extends Control
 ## there (AttackText.place_3d_text: the 3D text of JOGL's TextRenderer, drawn
 ## in screen space), in its colour at its life. The legacy AttackText keeps
 ## the texts, their life and their rise; its twin hands this node the texts
-## of one AttackText.draw where they would have been drawn (Graphics.show_ui).
+## of one AttackText.draw where they would have been drawn (UiOrder.show).
 ##
 ## A text is drawn as the legacy drawing drew it (Font.draw_string at the
 ## projected point, which is not a whole pixel, and the scaled size, which is

@@ -2,7 +2,7 @@ class_name Attack
 extends RefCounted
 ## Port of battle.enemy.Attack: the name of an enemy attack, sliding in at the
 ## bottom of the screen on top of an AttackBackground.
-## Port note: the text width uses Graphics._stringWidth(name, 50) in place of
+## Port note: the text width uses TextState.width(name, 50) in place of
 ## TextManager.createRenderer(50).getBounds(name).
 ##
 ## Step C of the battle, part 3 (docs/ARCHITECTURE.md section 15): in a battle
@@ -31,7 +31,7 @@ func _init() -> void:
 
 func setAttackName(name):
 	self.name = name
-	var w: float = Graphics._stringWidth(str(name), 50)
+	var w: float = TextState.width(str(name), 50)
 	var width: int = J.round(w / 2)
 	startPos = -width
 	pos = startPos
@@ -58,7 +58,7 @@ func _nameEnded() -> void:
 	name_slide = null
 
 
-func initDraw(st: BattleDrawState):
+func initDraw(st: DrawState):
 	ab.initDraw(st)
 
 
@@ -84,11 +84,11 @@ func hide():
 ## step, NameSlide.step: 60 px a draw at 60 draws a second). Each
 ## drawWithShadow is a ShadowText node in the battle's 2D
 ## (_show_with_shadow).
-func draw(st: BattleDrawState):
+func draw(st: DrawState):
 	ab.draw(st)
 	assert(name_slide != null, "Attack: a battle's attack name slides on its node")
 	if name_slide != null and name_slide.shown:
-		Graphics.setFontSize(46)
+		TextState.set_size(46)
 		name_slide.step()
 		var x: int = int(name_slide.pos)
 		var shadowX: int = dest + absi(x - dest)
@@ -96,13 +96,13 @@ func draw(st: BattleDrawState):
 		_show_with_shadow(st, x, Y_POS)
 
 
-## drawWithShadow(name, x, y, c) (BattleDrawState.place_with_shadow: the
+## drawWithShadow(name, x, y, c) (DrawState.place_with_shadow: the
 ## text colours and drawString's grey colour after each line), shown by the
 ## battle's next ShadowText (BattleLayers.show_ui) at the size and in the
 ## font set now, in the material of the state here (the alpha test
 ## BattleEnemy.draw sets: GREATER .1). Nothing is shown for an empty name
 ## (the legacy drawing draws nothing then).
-func _show_with_shadow(st: BattleDrawState, x: int, y: int, c = null) -> void:
+func _show_with_shadow(st: DrawState, x: int, y: int, c = null) -> void:
 	var mat: Material = st.canvas_material()
 	var colours: Array[Color] = st.place_with_shadow(c)
 	var text := str(name)
@@ -110,5 +110,5 @@ func _show_with_shadow(st: BattleDrawState, x: int, y: int, c = null) -> void:
 		return
 	var view = BattleLayers.show_ui(SHADOW_TEXT)
 	if view != null:
-		view.show_text(text, Vector2i(x, y), MenuText.role(Graphics.getCurrentFontSize()), colours[0], colours[1],
-				Graphics.font_bold(), mat)
+		view.show_text(text, Vector2i(x, y), MenuText.role(TextState.size), colours[0], colours[1],
+				TextState.bold(), mat)

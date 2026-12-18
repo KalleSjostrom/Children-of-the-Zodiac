@@ -101,11 +101,11 @@ func place_map(g, currentNode, currentDir, pos, drawAll, calcPercent) -> Diction
 	var floor := {"names": [], "images": [], "modelview": g.modelview_2d()}
 	if pos != null:
 		if isOnFloor:
-			Graphics.setTextColor(0, 0, 0)
+			TextState.set_color(0, 0, 0)
 			_place_centered(g, self.getName(), pos[1] * 330 + 86, 1, 0, 24, pos[0] * 215 + 171, floor.names)
-			Graphics.setTextColor(0.2, 0.8, 0.2)
+			TextState.set_color(0.2, 0.8, 0.2)
 			_place_centered(g, self.getName(), pos[1] * 330 + 85, 1, -1, 24, pos[0] * 215 + 170, floor.names)
-			Graphics.setTextColor(0, 0, 0)
+			TextState.set_color(0, 0, 0)
 		else:
 			_place_centered(g, self.getName(), pos[1] * 330 + 85, 1, -1, 24, pos[0] * 215 + 170, floor.names)
 	else:
@@ -129,15 +129,15 @@ func place_map(g, currentNode, currentDir, pos, drawAll, calcPercent) -> Diction
 static func _place_centered(g, string, y, alpha, c, fontSize, center, into: Array) -> void:
 	g.setFontSize(fontSize)
 	g.startText(alpha, c)
-	into.append([str(string), Vector2i(center, y), g.getFontSize(), Graphics.text_color(g.text_alpha()),
-			Graphics.font_bold(), HORIZONTAL_ALIGNMENT_CENTER])
+	into.append([str(string), Vector2i(center, y), g.getFontSize(), TextState.color_at(g.text_alpha()),
+			TextState.bold(), HORIZONTAL_ALIGNMENT_CENTER])
 	g.finishText()
 
 
 ## The legacy draw2 as a twin (MapRenderer.place): the cells within 4 of the
 ## interpolated origin, faded with their distance, joined to the batches out
 ## under mv in the floor's drawing state st.
-func place2(st: BattleDrawState, mv: Transform3D, f, orig, lastOrig, angle, out: Array):
+func place2(st: DrawState, mv: Transform3D, f, orig, lastOrig, angle, out: Array):
 	var address: int
 	var x: float
 	var y: float

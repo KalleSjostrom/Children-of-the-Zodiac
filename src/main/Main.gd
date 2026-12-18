@@ -76,12 +76,13 @@ static var _legacy: PackedStringArray = []
 ## Parent of GLBackend's canvas items (CanvasLayer 1, above World).
 @onready var legacy_canvas: Node2D = $LegacyLayer/Canvas
 ## The layers of new code over it (CanvasLayer 2 and 3): the dialog boxes
-## and the fades, shown in the legacy frame's order (Graphics.show_ui).
+## and the fades, shown in the frame's drawing order (UiOrder).
 @onready var ui_layer: CanvasLayer = $UI
 @onready var transition_layer: CanvasLayer = $Transition
 
 var graphics: Graphics
 var backend: GLBackend
+var ui_order: UiOrder
 var audio: Node
 var _zero_time := 0
 var _args := {}
@@ -131,8 +132,8 @@ func _ready() -> void:
 	add_child(audio)
 	SoundPlayer.audioParent = audio
 
-	var layers: Array[CanvasLayer] = [ui_layer, transition_layer]
-	backend = GLBackend.new(self, legacy_canvas, layers)
+	backend = GLBackend.new(self, legacy_canvas)
+	ui_order = UiOrder.new(ui_layer, transition_layer)
 	graphics = Graphics.new(backend)
 	GameEventListener.g = graphics
 	GameCore.screen = self
@@ -270,8 +271,10 @@ func _process(delta: float) -> void:
 
 	# GameEventListener.display()
 	backend.begin_frame()
-	graphics.beginFrame(GameEventListener.is3D())
+	ui_order.begin_frame()
+	graphics.beginFrame(GameEventListener.is3D(), Game.draw_state())
 	Game.draw(graphics)
+	ui_order.end_frame()
 	backend.end_frame()
 	_sync_world()
 
@@ -373,6 +376,8 @@ func _exit_tree() -> void:
 	# tasks at quit crashed the engine at exit (plan 12, "Pending callbacks
 	# at quit").
 	Scheduler.clear()
+	if ui_order != null:
+		ui_order.release()
 	if backend != null:
 		backend.free_all()
 	# The modes' scenes are out of the tree by now (Main's children exit

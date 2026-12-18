@@ -133,8 +133,7 @@ func drawString(text: String, x: float, y: float) -> void:
 
 
 static func _font(type: int) -> Font:
-	Graphics._loadFonts()
-	return Graphics._fonts[type]
+	return TextState.font(type)
 
 
 func _blitGlyph(atlas: Image, src: Rect2i, dst: Vector2i) -> void:

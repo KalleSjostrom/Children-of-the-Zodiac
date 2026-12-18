@@ -14,11 +14,11 @@ func init(info):
 		setStatus(150)
 	addTriggers(info)
 
-func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
-	g.startText()
+func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
+	st.start_text()
 	super.update()
-	g.setFontSize(40)
-	Graphics.setTextColor(1)
+	TextState.set_size(40)
+	TextState.set_color(1)
 	var status: int = getStatus()
 	time += Values.INTERVAL
 	if time > 1000:
@@ -26,7 +26,7 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 		status -= 1
 		setStatus(status)
 	if isFinished(status):
-		show_line(g, "Time's up!", int(800 + getXtrans() * 300))
+		show_line(st, "Time's up!", int(800 + getXtrans() * 300))
 		if not gameOver:
 			var m = Game.current_mode
 			var l: Labyrinth = m as Labyrinth
@@ -39,8 +39,8 @@ func draw(g, alpha = null, angle = null, origin = null, lastOrigin = null):
 	else:
 		sec = status % 60
 		min = status / 60
-		show_line(g, string + str(min) + ":" + ("0" if sec < 10 else "") + str(sec), int(800 + getXtrans() * 300))
-	g.finishText()
+		show_line(st, string + str(min) + ":" + ("0" if sec < 10 else "") + str(sec), int(800 + getXtrans() * 300))
+	st.finish_text()
 
 func initDraw(g: Graphics):
 	pass

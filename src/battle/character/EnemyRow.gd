@@ -31,7 +31,7 @@ func getRowPos():
 
 
 func translateCreature(mv: Transform3D) -> Transform3D:
-	return BattleDrawState.moved(mv, 0, BattleValues.DISTANCE_BETWEEN_ENEMIES, 0)
+	return DrawState.moved(mv, 0, BattleValues.DISTANCE_BETWEEN_ENEMIES, 0)
 
 
 ## Removes the dead enemies from this row.
@@ -55,7 +55,7 @@ func checkDead():
 				SoundPlayer.playSound(Values.BattleSoundEffects + "Monster/" + sound + ".wav")
 
 
-func drawBack(st: BattleDrawState, mv: Transform3D):
+func drawBack(st: DrawState, mv: Transform3D):
 	var yBottom: float = -0.89
 	var yTop: float = 0.16
 	var xRight: float = 0.18

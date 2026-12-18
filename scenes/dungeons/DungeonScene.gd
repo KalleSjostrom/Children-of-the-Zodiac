@@ -37,7 +37,7 @@ extends Node3D
 ## would have been compiled in. The scene keeps no reference to the
 ## Labyrinth (it is freed with it); legacy objects are named by their
 ## database names. Phase 5's dungeon part: the twins hand it what they place
-## from the floor's drawing state (BattleDrawState), and the floor's 3D after
+## from the floor's drawing state (DrawState), and the floor's 3D after
 ## its objects (the minimap's parts, the weather's front pass over a riddle)
 ## takes the scene's slots after its own instances (begin_after,
 ## after_slot, show_after, end_after), under the node After; a battle's

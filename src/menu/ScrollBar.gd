@@ -52,11 +52,11 @@ func place_bar(g, current, total) -> Array:
 
 ## Bridge (phase 4.2 step B): draw without the drawing (place_bar), and the
 ## frame's next PageScrollBar node on the UI layer shows the bar where it
-## would have been drawn (Graphics.show_ui): for the bars a page or store
+## would have been drawn (UiOrder.show): for the bars a page or store
 ## draws itself (DeckPage's two; a list's bar is part of its MenuList).
 func show_bar(g, current, total) -> void:
 	var images := place_bar(g, current, total)
-	var view = g.show_ui(VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(VIEW, UiOrder.UI)
 	if view != null:
 		view.show_bar(images, g.canvas_material())
 

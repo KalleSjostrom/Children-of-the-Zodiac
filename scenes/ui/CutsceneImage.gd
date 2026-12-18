@@ -8,7 +8,7 @@ extends Control
 ## bottom. The images under the actors are the village scene's StoryImage.
 ## The legacy timeline stays in charge of the image, its scroll, its fade and
 ## the zoom; each frame its drawing hands this node what it would have drawn
-## (Graphics.show_ui).
+## (UiOrder.show).
 
 @onready var _zoom: Node2D = $Zoom
 @onready var _image: TextureRect = $Zoom/Image

@@ -40,8 +40,8 @@ func add(i = null, system = null, delay = null):
 		systems.insert(int(i), system)
 		delays[system] = int(delay)
 
-## Draws the systems (in a battle, from the identity: BattleDrawState st).
-func draw(st: BattleDrawState):
+## Draws the systems (in a battle, from the identity: DrawState st).
+func draw(st: DrawState):
 	# TODO (original): called when systems.size() == 0...
 	if systems.size() > 0: # Shouldn't be needed.
 		if useStartStop:

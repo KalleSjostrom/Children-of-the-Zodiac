@@ -79,7 +79,7 @@ func initDraw(st):
 ## The Java makeCardDrawList at mv: a PanelQuad per batch (the picture; the
 ## level's balls, one batch of one to three quads of one texture:
 ## BattleLayers.show_quad joins them).
-func _show_card_draw_list(st: BattleDrawState, mv: Transform3D, base, ball) -> void:
+func _show_card_draw_list(st: DrawState, mv: Transform3D, base, ball) -> void:
 	var id := get_instance_id()
 	var pic: GameTexture = texture[base].getTexture()
 	var b: GameTexture = texture[ball].getTexture()
@@ -106,7 +106,7 @@ func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 	if alpha == null:
 		return
 	var y: float = alpha
-	_show_card(st, BattleDrawState.turned(BattleDrawState.at(getX(), y + getYOffset(),
+	_show_card(st, DrawState.turned(DrawState.at(getX(), y + getYOffset(),
 			BattleValues.STANDARD_Z_DEPTH), getRotation(), 0, 1, 0))
 
 
@@ -114,7 +114,7 @@ func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 ## drawTex) at mv, in the drawing's order: both sides while it turns or lies
 ## on the pile (the front then the back; a gray card the back then its gray
 ## front, as the original), else the front, in colour or gray.
-func _show_card(st: BattleDrawState, mv: Transform3D) -> void:
+func _show_card(st: DrawState, mv: Transform3D) -> void:
 	if is_same(currentSide, BOTH_SIDES):
 		for i in currentSide.size():
 			var side: int = currentSide[i] + (0 if enabled else 1)

@@ -6,7 +6,7 @@ extends RefCounted
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): the dialog box
 ## and the message box are UI nodes (scenes/ui/Dialog.tscn, SignBox.tscn).
 ## Each draw method hands its node what it would have drawn, where it would
-## have drawn it (Graphics.show_ui), with the state changes its drawing made
+## have drawn it (UiOrder.show), with the state changes its drawing made
 ## (the font size, the colours, the bound textures; the shown image's alpha
 ## still steps here). The legacy drawing (--legacy=dialog, the layout tables
 ## xs, ys, handX and handY) is removed (closing phase 3, plan 8.4).
@@ -137,28 +137,28 @@ func setDS(ds, responses = null):
 ## draw(g, boolean first, String name, String fl, String sl, boolean small).
 ## (The private draw(g, String name, String fl, String sl, int pos, boolean
 ## small) drew the latter's lines; it went with the legacy drawing.)
-func draw(g, first = null, name = null, fl = null, sl = null, small = null):
+func draw(st, first = null, name = null, fl = null, sl = null, small = null):
 	if first == null and name == null and fl == null:
-		_drawCurrent(g)
+		_drawCurrent(st)
 	else:
-		_drawDialog(g, first, name, fl, sl, small)
+		_drawDialog(st, first, name, fl, sl, small)
 
 
 ## Java: draw(Graphics g).
-func _drawCurrent(g) -> void:
+func _drawCurrent(st) -> void:
 	var DS = dialogSec[index]
 	if DS.inputQ:
-		drawInputQuestion(g, DS)
+		drawInputQuestion(st, DS)
 		questionNumer = DS.questionNr
 	elif DS.question and not end:
-		_drawQuestion(g, DS.first, DS.alternatives)
+		_drawQuestion(st, DS.first, DS.alternatives)
 		questionNumer = DS.questionNr
 	elif DS.getGift() != null:
-		drawGift(g, DS)
+		drawGift(st, DS)
 	elif DS.image:
-		g.setColor(1, 1, 1, alpha)
+		st.color = Color(1, 1, 1, alpha)
 		# Drawn above the screen (y -384 to -192): nothing shows.
-		g.skip_image(Graphics.fadeImage)
+		st.skip_image(Fade.black_image())
 		if speed > 0 and alpha <= 2:
 			alpha += speed
 		elif speed < 0 and alpha >= 0:
@@ -166,74 +166,74 @@ func _drawCurrent(g) -> void:
 			if alpha <= 0:
 				alpha = 0.0
 				isFinished()
-		g.setColor(1, 1, 1, alpha - 1)
-		_show_image(g, DS.getImage())
+		st.color = Color(1, 1, 1, alpha - 1)
+		_show_image(st, DS.getImage())
 	else:
-		_drawDialog(g, DS.first, DS.name, DS.firstLine, DS.secondLine, DS.whisper)
+		_drawDialog(st, DS.first, DS.name, DS.firstLine, DS.secondLine, DS.whisper)
 
 
-func drawInputQuestion(g, ds):
+func drawInputQuestion(st, ds):
 	input = inputNr[0] * 1000 + inputNr[1] * 100 + inputNr[2] * 10 + inputNr[3]
 	xChoice = -1
-	g.setFontSize(26)
-	_show_input_question(g, ds)
+	TextState.set_size(26)
+	_show_input_question(st, ds)
 
 
 ## Draws the current dialog in the sequence as a message.
-func drawAsMessage(g):
+func drawAsMessage(st):
 	var DS = dialogSec[index]
-	drawMessages(g, DS.firstLine, DS.secondLine, true)
+	drawMessages(st, DS.firstLine, DS.secondLine, true)
 
 
 ## Java: draw(Graphics g, boolean first, String name, String fl, String sl, boolean small).
-func _drawDialog(g, first: bool, name, fl, sl, small) -> void:
-	var fontSize: int = g.getFontSize()
+func _drawDialog(st, first: bool, name, fl, sl, small) -> void:
+	var fontSize: int = TextState.size
 	if fontSize != 30:
-		g.setFontSize(30)
-	Graphics.setTextColor(JColor.black)
-	_show_dialog(g, first, name, fl, sl, small)
+		TextState.set_size(30)
+	TextState.set_color(JColor.black)
+	_show_dialog(st, first, name, fl, sl, small)
 	if fontSize != 30:
-		g.setFontSize(fontSize)
+		TextState.set_size(fontSize)
 
 
 ## Draws a message, like "The door is closed". If the second line equals ""
 ## the first line is centered in height.
-func drawMessages(g, fl, sl, loadIdent):
+func drawMessages(st, fl, sl, loadIdent):
 	if loadIdent:
-		g.loadIdentity()
-		g.setBlendFunc(Graphics.GL_ONE_MINUS_SRC_ALPHA)
-		g.setAlphaFunc(0.1)
-	Graphics.setTextColor(JColor.black)
-	_show_messages(g, fl, sl)
+		st.view = Transform3D.IDENTITY
+		st.set_additive(false)
+		st.set_alpha_greater(0.1)
+	TextState.set_color(JColor.black)
+	_show_messages(st, fl, sl)
 
 
-func drawGift(g, ds):
+func drawGift(st, ds):
 	if ds.getName() != null and ds.getName().strip_edges() != "":
-		Dialog.getDialog().draw(g, ds.first, ds.name, ds.firstLine, ds.secondLine, ds.whisper)
+		Dialog.getDialog().draw(st, ds.first, ds.name, ds.firstLine, ds.secondLine, ds.whisper)
 	else:
-		Dialog.getDialog().drawMessages(g, ds.firstLine, ds.secondLine, true)
+		Dialog.getDialog().drawMessages(st, ds.firstLine, ds.secondLine, true)
 	var content = ds.getGift().getContent()
 	if content != null:
 		if content is Card:
-			DeckPage.drawCardInfo(g, content, 530)
+			DeckPage.drawCardInfo(st, content, 530)
 
 
 ## Java: static drawGift(Graphics g, String first, String second, Loot l).
-static func drawGiftStatic(g, first, second, l):
-	Dialog.getDialog().drawMessages(g, first, second, true)
+static func drawGiftStatic(st, first, second, l):
+	Dialog.getDialog().drawMessages(st, first, second, true)
 	var content = l.getContent()
 	if content != null:
 		if content is Card:
-			DeckPage.drawCardInfo(g, content, 530)
+			DeckPage.drawCardInfo(st, content, 530)
 
 
 ## Java: private drawQuestion(Graphics g, boolean first, String[] alt). (The
 ## public drawQuestion with a title had no caller; it went with the legacy
 ## drawing.)
-func _drawQuestion(g, first, alt) -> void:
+func _drawQuestion(st, first, alt) -> void:
 	alternatives = alt
-	g.setFontSize(26)
-	_show_question(g, alt)
+	TextState.set_size(26)
+	_show_question(st, alt)
 
 
 func shouldTrigger():
@@ -299,70 +299,71 @@ func getCurrentAlternative():
 	return null if alternatives == null else alternatives[xChoice + yChoice * 2]
 
 
-# Bridge (phase 3 step B): the draw methods without the drawing. Each makes
-# the state changes of the drawing it replaces in the same order (drawImage
-# binds its texture: Graphics.skip_image; drawString leaves setColor(color);
-# startText and finishText run) and hands the UI node what it would have
-# drawn: the colours (images take the current colour, text the text colour;
-# drawMultiString's alpha is startText's), the material of the 2D state and
-# the font.
+# Bridge (phase 3 step B): the draw methods without the drawing, on the
+# drawing state st (phase 5's UI part: a floor's or a boss area's own, g.state
+# in every other mode). Each makes the state changes of the drawing it
+# replaces in the same order (drawImage binds its texture: DrawState.skip_image;
+# drawString leaves setColor(color); startText and finishText run) and hands
+# the UI node what it would have drawn: the colours (images take the current
+# colour, text the text colour; drawMultiString's alpha is startText's), the
+# material of the 2D state and the font.
 
 ## _drawDialog without the legacy drawing (of its lines too): a speech on the paper
 ## of its side.
-func _show_dialog(g, first: bool, name, fl, sl, small) -> void:
-	var tint: Color = g.getCurrentColor()
-	var mat = g.canvas_material()
+func _show_dialog(st, first: bool, name, fl, sl, small) -> void:
+	var tint: Color = st.color
+	var mat = st.canvas_material()
 	if first:
 		if secondHasBeenShown:
-			g.skip_image(DIALOG_2)
-		g.skip_image(DIALOG_1)
+			st.skip_image(DIALOG_2)
+		st.skip_image(DIALOG_1)
 	else:
-		g.skip_image(DIALOG_1)
-		g.skip_image(DIALOG_2)
+		st.skip_image(DIALOG_1)
+		st.skip_image(DIALOG_2)
 	var pos: int = FIRST if first else SECOND
 	var speaker := ""
-	var speakerColor: Color = Graphics.text_color(1.0)
+	var speakerColor: Color = TextState.color_at(1.0)
 	if name != null and name != "":
 		speaker = str(name) + ":"
-		g.setColor(g.color)
+		st.set_grey(st.grey)
 	var size: int = 24
-	g.setFontSize(size if small else size + 6)
+	TextState.set_size(size if small else size + 6)
 	var lines := PackedStringArray([_text(fl), _text(sl)])
 	var lineColor: Color
 	if sl == "" and (name == null or name == ""):
-		lineColor = Graphics.text_color(1.0)
+		lineColor = TextState.color_at(1.0)
 		lines[1] = ""
 		if fl != null:
-			g.setColor(g.color)
+			st.set_grey(st.grey)
 	else:
-		g.startText()
-		lineColor = Graphics.text_color(g.text_alpha())
-		g.finishText()
-	var view = g.show_ui(DIALOG_VIEW, Graphics.UI_LAYER)
+		st.start_text()
+		lineColor = TextState.color_at(st.text_alpha)
+		st.finish_text()
+	var view = UiOrder.show(DIALOG_VIEW, UiOrder.UI)
 	if view == null:
 		return
-	view.begin(mat, Graphics.font_bold())
+	view.begin(mat, TextState.bold())
 	view.show_papers(pos, secondHasBeenShown or not first, tint)
 	view.show_speech(pos, speaker, speakerColor, lines, lineColor, true if small else false)
 
 
 ## _drawQuestion without the drawing: the alternatives on paper 1, the hand
 ## at the choice.
-func _show_question(g, alt) -> void:
-	var tint: Color = g.getCurrentColor()
-	var mat = g.canvas_material()
+func _show_question(st, alt) -> void:
+	var tint: Color = st.color
+	var mat = st.canvas_material()
 	if secondHasBeenShown:
-		g.skip_image(DIALOG_2)
-	g.skip_image(DIALOG_1)
-	g.startText()
-	var color: Color = Graphics.text_color(g.text_alpha())
-	g.finishText()
-	var handTint: Color = g.getCurrentColor()
-	g.skip_image(hand)
-	var view = g.show_ui(DIALOG_VIEW, Graphics.UI_LAYER)
+		st.skip_image(DIALOG_2)
+	st.skip_image(DIALOG_1)
+	st.start_text()
+	var color: Color = TextState.color_at(st.text_alpha)
+	st.finish_text()
+	var handTint: Color = st.color
+	st.skip_image(hand)
+	var view = UiOrder.show(DIALOG_VIEW, UiOrder.UI)
 	if view == null:
 		return
-	view.begin(mat, Graphics.font_bold())
+	view.begin(mat, TextState.bold())
 	view.show_papers(FIRST, secondHasBeenShown, tint)
 	view.show_question(PackedStringArray([_text(alt[0]), _text(alt[1]), _text(alt[2]),
 			_text(alt[3])]), color, Vector2i(xChoice, yChoice), handTint)
@@ -370,53 +371,53 @@ func _show_question(g, alt) -> void:
 
 ## drawInputQuestion without the drawing (after its state changes): the
 ## title, the digits, the hand at the current digit.
-func _show_input_question(g, ds) -> void:
-	var tint: Color = g.getCurrentColor()
-	var mat = g.canvas_material()
+func _show_input_question(st, ds) -> void:
+	var tint: Color = st.color
+	var mat = st.canvas_material()
 	if secondHasBeenShown:
-		g.skip_image(DIALOG_2)
-	g.skip_image(DIALOG_1)
-	g.startText()
-	var color: Color = Graphics.text_color(g.text_alpha())
-	g.finishText()
-	var handTint: Color = g.getCurrentColor()
-	g.skip_image(hand)
-	var view = g.show_ui(DIALOG_VIEW, Graphics.UI_LAYER)
+		st.skip_image(DIALOG_2)
+	st.skip_image(DIALOG_1)
+	st.start_text()
+	var color: Color = TextState.color_at(st.text_alpha)
+	st.finish_text()
+	var handTint: Color = st.color
+	st.skip_image(hand)
+	var view = UiOrder.show(DIALOG_VIEW, UiOrder.UI)
 	if view == null:
 		return
-	view.begin(mat, Graphics.font_bold())
+	view.begin(mat, TextState.bold())
 	view.show_papers(FIRST, secondHasBeenShown, tint)
 	view.show_input(_text(ds.name), PackedInt32Array(inputNr), color, current, handTint)
 
 
 ## drawCenteredImage(name, 0) without the drawing: the shown image.
-func _show_image(g, name) -> void:
-	var tint: Color = g.getCurrentColor()
-	var mat = g.canvas_material()
-	var t = g.skip_image(name)
+func _show_image(st, name) -> void:
+	var tint: Color = st.color
+	var mat = st.canvas_material()
+	var t = st.skip_image(name)
 	if t == null:
 		return
-	var view = g.show_ui(DIALOG_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(DIALOG_VIEW, UiOrder.UI)
 	if view == null:
 		return
-	view.begin(mat, Graphics.font_bold())
+	view.begin(mat, TextState.bold())
 	view.show_image(t.getGodotTexture(), tint)
 
 
 ## drawMessages without the drawing (after its state changes): the message
 ## box.
-func _show_messages(g, fl, sl) -> void:
-	var tint: Color = g.getCurrentColor()
-	var mat = g.canvas_material()
-	g.skip_image(DIALOG_1)
-	g.setFontSize(MenuValues.MENU_FONT_SIZE_LARGE)
-	g.startText()
-	var color: Color = Graphics.text_color(g.text_alpha())
-	g.finishText()
-	var view = g.show_ui(SIGN_VIEW, Graphics.UI_LAYER)
+func _show_messages(st, fl, sl) -> void:
+	var tint: Color = st.color
+	var mat = st.canvas_material()
+	st.skip_image(DIALOG_1)
+	TextState.set_size(MenuValues.MENU_FONT_SIZE_LARGE)
+	st.start_text()
+	var color: Color = TextState.color_at(st.text_alpha)
+	st.finish_text()
+	var view = UiOrder.show(SIGN_VIEW, UiOrder.UI)
 	if view == null:
 		return
-	view.show_message(_text(fl), _text(sl), sl == "", color, tint, mat, Graphics.font_bold())
+	view.show_message(_text(fl), _text(sl), sl == "", color, tint, mat, TextState.bold())
 
 
 ## A drawn string as the node shows it: drawString and drawMultiString draw

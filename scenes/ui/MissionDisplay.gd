@@ -5,7 +5,7 @@ extends Control
 ## labyrinth.mission classes draw it. The legacy Mission stays in charge of
 ## the status, the timer and the slide in and out (it slides out while a
 ## dialog shows); each frame its drawing hands this node the line where it
-## would have drawn it (Graphics.show_ui).
+## would have drawn it (UiOrder.show).
 
 @onready var _line: BaselineLabel = $Line
 

@@ -8,7 +8,7 @@ extends Control
 ## the floor's modelview (AutomapFloor), in the floors' order. The legacy
 ## LabyrinthMap and its nodes stay in charge of what is visited and seen;
 ## each frame the map page's twin hands this node what it would have drawn
-## (Graphics.show_ui).
+## (UiOrder.show).
 
 const FLOOR_VIEW := preload("res://scenes/ui/AutomapFloor.tscn")
 

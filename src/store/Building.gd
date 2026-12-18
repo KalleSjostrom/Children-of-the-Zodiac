@@ -141,15 +141,15 @@ func drawStandard(g):
 ## binds), the background in one MenuBackground node, the keeper's dialog in
 ## its own slot (phase 3's node), then the keeper and the store's pieces (its
 ## mask over Building.store) in a second MenuBackground node
-## (Graphics.show_ui).
+## (UiOrder.show).
 func show_standard(g) -> void:
 	var mat = g.canvas_material()
 	var back: Array = g.place_image(background, 0, 0)
-	var view = g.show_ui(AbstractPage.MENU_BACKGROUND_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(AbstractPage.MENU_BACKGROUND_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_background(back, [], mat)
 	if dialogIsShowing:
-		Dialog.getDialog().draw(g, true, name, dialog[0], dialog[1], false)
+		Dialog.getDialog().draw(g.state, true, name, dialog[0], dialog[1], false)
 	var pieces := [g.place_centered_image(keeper, Values.ORIGINAL_RESOLUTION[Values.X] / 2,
 			keeperHeight())]
 	pieces.append_array(AbstractPage.place_menu_background_static(g, store, menusUsed))
@@ -165,7 +165,7 @@ func draw(g, alpha = null):
 	g.setColor(1)
 	g.setFontSize(MenuValues.MENU_FONT_SIZE)
 	g.setAlphaFunc(0.02)
-	Graphics.setTextColor(0, 0, 0)
+	TextState.set_color(0, 0, 0)
 	drawStandard(g)
 	draw3D(g)
 	super.draw(g)

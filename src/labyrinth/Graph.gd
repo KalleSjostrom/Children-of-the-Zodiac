@@ -119,7 +119,7 @@ func initDrawInventory():
 ## 10): the legacy drawInventory (removed, plan 7.9) for the floor's scene:
 ## each object's draw as a twin (place_view) in the floor's drawing state, in
 ## the same order, handed to the scene.
-func show_inventory(st: BattleDrawState, scene: DungeonScene):
+func show_inventory(st: DrawState, scene: DungeonScene):
 	scene.begin_objects()
 	for i in range(inventories.size()):
 		var inv = inventories[i]

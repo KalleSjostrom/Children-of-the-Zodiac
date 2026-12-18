@@ -3,7 +3,7 @@ extends Hideable
 ## Port of labyrinth.MapRenderer: the small rotating mini map in the corner.
 ##
 ## Phase 5's dungeon part (docs/ARCHITECTURE.md section 10): the legacy draw
-## is a twin, place: in the floor's drawing state (BattleDrawState) it makes
+## is a twin, place: in the floor's drawing state (DrawState) it makes
 ## the batches the legacy drawing's 3D primitives were (the two dark disks,
 ## the compass, the visited cells of one image, the yellow arrow: triangles in
 ## eye space, one material each, consecutive ones of the same material one
@@ -31,27 +31,27 @@ func initDraw(_st):
 ## ({"mat", "v", "uv", "c", "n"} each, triangles in eye space), and the state
 ## changes in st (the colour, the texture, the normal and texture coordinate
 ## its last vertices leave).
-func place(st: BattleDrawState, alpha, angle, origin, lastOrigin) -> Array:
+func place(st: DrawState, alpha, angle, origin, lastOrigin) -> Array:
 	var out: Array = []
 	var a: int = angle
 	var mv := placed()
 	_place_background(out, st, mv, 0.25)
 
 	st.set_grey(1)
-	mv = BattleDrawState.scaled(mv, 0.5)
+	mv = DrawState.scaled(mv, 0.5)
 	var saved := mv
-	mv = BattleDrawState.moved(mv, -0.45, 0.45, 0)
+	mv = DrawState.moved(mv, -0.45, 0.45, 0)
 	_place_background(out, st, mv, 0.1)
 
 	st.set_grey(1)
 	var n: GameTexture = ImageHandler.getTexture(LabyrinthMap.directions[0])
 	a += 450
-	mv = BattleDrawState.turned(mv, a, 0, 0, 1)
+	mv = DrawState.turned(mv, a, 0, 0, 1)
 	_place_with_hw(out, st, mv, n.getTexture(), 0, 0, 0, 0.00035)
 	mv = saved
 
 	a += 360
-	mv = BattleDrawState.turned(mv, a, 0, 0, 1)
+	mv = DrawState.turned(mv, a, 0, 0, 1)
 
 	map.place2(st, mv, alpha, origin, lastOrigin, a, out)
 
@@ -65,7 +65,7 @@ func place(st: BattleDrawState, alpha, angle, origin, lastOrigin) -> Array:
 ## floor's scene after its own instances (DungeonScene.show_after), or over a
 ## battle (battle: its BattleManager) in the battle's last layer
 ## (BattleManager.show_after).
-func show_map(st: BattleDrawState, alpha, angle, origin, lastOrigin, scene: DungeonScene,
+func show_map(st: DrawState, alpha, angle, origin, lastOrigin, scene: DungeonScene,
 		battle = null) -> void:
 	var batches := place(st, alpha, angle, origin, lastOrigin)
 	var make := func() -> GeometryInstance3D: return MinimapPart.new()
@@ -77,7 +77,7 @@ func show_map(st: BattleDrawState, alpha, angle, origin, lastOrigin, scene: Dung
 			part.show_batch(b.mat, b.v, b.uv, b.c, b.n)
 
 ## drawBackground: the untextured dark disk (gluDisk(0, size, 50, 1)).
-static func _place_background(out: Array, st: BattleDrawState, mv: Transform3D, size: float) -> void:
+static func _place_background(out: Array, st: DrawState, mv: Transform3D, size: float) -> void:
 	st.texture_on = false
 	st.color = Color(0, 0, 0, 0.5)
 	var slices := 50
@@ -110,7 +110,7 @@ static func _place_background(out: Array, st: BattleDrawState, mv: Transform3D, 
 
 ## The texture's quad of its width and height scaled by size around (x, y, z)
 ## (the legacy Utils3D.draw3DwithHW).
-static func _place_with_hw(out: Array, st: BattleDrawState, mv: Transform3D, tex: GameTexture,
+static func _place_with_hw(out: Array, st: DrawState, mv: Transform3D, tex: GameTexture,
 		x: float, y: float, z: float, size: float) -> void:
 	var tc := tex.getImageTexCoords()
 	var h := tex.getHeight() * size * tc.bottom()
@@ -119,12 +119,12 @@ static func _place_with_hw(out: Array, st: BattleDrawState, mv: Transform3D, tex
 
 ## The texture's square of the size around (x, y, z) under mv (the legacy
 ## Utils3D.draw3D(g, tex, x, y, z, size)), joined to the batches out.
-static func add_square(out: Array, st: BattleDrawState, mv: Transform3D, tex: GameTexture,
+static func add_square(out: Array, st: DrawState, mv: Transform3D, tex: GameTexture,
 		x: float, y: float, z: float, size: float) -> void:
 	var hs := size / 2.0
 	add_quad(out, st.tex_quad(mv, tex, [[x - hs, x + hs], [y - hs, y + hs], [z, z]]))
 
-## A quad of BattleDrawState.quad's as its two triangles, joined to the
+## A quad of DrawState.quad's as its two triangles, joined to the
 ## batches out.
 static func add_quad(out: Array, q: Dictionary) -> void:
 	var v := PackedVector3Array()

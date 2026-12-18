@@ -159,7 +159,7 @@ func update(elapsedTime):
 ## Draws the spoils of battle (and level ups) (the battle's top layer): the
 ## background's nodes (show_background), then the lines' and the bars'
 ## (_show_spoil).
-func drawSpoils(st: BattleDrawState):
+func drawSpoils(st: DrawState):
 	show_background(st)
 	_show_spoil(st)
 
@@ -169,8 +169,8 @@ func drawSpoils(st: BattleDrawState):
 ## their percent and LevelUpBar.place's colours and binds), and its nodes in
 ## the frame's order: the lines drawn before a character's bar (a MenuText),
 ## the bar (a LevelBar), the lines after it, and so on.
-func _show_spoil(st: BattleDrawState) -> void:
-	Graphics.setFontSize(26)
+func _show_spoil(st: DrawState) -> void:
+	TextState.set_size(26)
 	var lines := shadow_lines(st, "Result", 200, y[0])
 
 	var totalgold: int = Load.getPartyItems().getGold()
@@ -210,7 +210,7 @@ func _show_spoil(st: BattleDrawState) -> void:
 
 ## The Java drawBars placed: the bar's lazy creation and its percent, and the
 ## next LevelBar shows its parts (LevelUpBar.place).
-func _show_bar(st: BattleDrawState, barIndex, progress, canLevelUp) -> void:
+func _show_bar(st: DrawState, barIndex, progress, canLevelUp) -> void:
 	if bars[barIndex] == null:
 		bars[barIndex] = LevelUpBar.new()
 	bars[barIndex].update(progress)

@@ -55,9 +55,9 @@ func createCoordFor(bottomLeft: float, topRight: float, index: int, axle: int) -
 ## drawTex (Java: protected draw(Graphics g, int texIndex, int coordIndex[,
 ## boolean drawFront]): draw3D, or draw3DBackside for the back) in a battle:
 ## the texture's quad at mv (the front, or the back in the backside's order;
-## BattleDrawState.tex_quad, backside_quad) shown by the PanelQuad of key in
+## DrawState.tex_quad, backside_quad) shown by the PanelQuad of key in
 ## its slot (BattleLayers.show_quad); nothing when the texture is not loaded.
-func show_tex(st: BattleDrawState, mv: Transform3D, key: Array, texIndex: int, coordIndex: int,
+func show_tex(st: DrawState, mv: Transform3D, key: Array, texIndex: int, coordIndex: int,
 		drawFront = null) -> void:
 	if texture[texIndex] != null:
 		if drawFront == null or drawFront:

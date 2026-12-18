@@ -32,7 +32,7 @@ func init(name, lab = null, hinders = null):
 	setDrawPos(0)
 	setDrawPos(1)
 	createSpritesList()
-	Graphics.setTextColor(JColor.black)
+	TextState.set_color(JColor.black)
 	exitName = infoMap.get("landname")
 	var delay: int = 0
 	if info.has("delay"):
@@ -529,20 +529,20 @@ func drawOverlays(g, sprites = null):
 		show_emotions(g, sprites.values())
 
 	if talkmode:
-		dialog.draw(g)
+		dialog.draw(g.state)
 	elif showSignDialog:
-		Dialog.getDialog().drawMessages(g, sign.getText()[0], sign.getText()[1], true)
+		Dialog.getDialog().drawMessages(g.state, sign.getText()[0], sign.getText()[1], true)
 		var content = sign.getContent()
 		if content != null:
 			if content is Card:
-				DeckPage.drawCardInfo(g, content, 530)
+				DeckPage.drawCardInfo(g.state, content, 530)
 
 
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): drawEmotions of
 ## each of emotional (sprites or cutscene actors, in the legacy drawing's
 ## order) without the drawing (place_emotion: the shake steps, the image is
 ## bound), and a UI node (scenes/ui/EmotionBubble.tscn) shows each bubble
-## where it would have been drawn (Graphics.show_ui): the quad drawImage
+## where it would have been drawn (UiOrder.show): the quad drawImage
 ## draws (GameTexture.drawPart's corners) through the modelview (a cutscene's
 ## zoom; Graphics.screen_points), in the colour and with the material it
 ## would have been drawn with.
@@ -562,7 +562,7 @@ static func show_emotions(g, emotional: Array) -> void:
 		var yh: int = int(y + t.getHeight() * 1.0)
 		var corners: PackedVector2Array = g.screen_points(PackedVector2Array([Vector2(x, yh),
 				Vector2(xw, yh), Vector2(xw, y), Vector2(x, y)]))
-		var view = g.show_ui(EMOTION_VIEW, Graphics.UI_LAYER)
+		var view = UiOrder.show(EMOTION_VIEW, UiOrder.UI)
 		if view != null:
 			view.show_bubble(t.getGodotTexture(), corners, tint, mat)
 

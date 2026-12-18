@@ -211,7 +211,7 @@ func zoomOut():
 func draw3D(g):
 	super.drawStandard(g)
 	AbstractPage.draw_title(g, activeNode.getName())
-	activeNode.show_all_children(g, Graphics.UI_LAYER)
+	activeNode.show_all_children(g, UiOrder.UI)
 	var percent: int = 0
 	if isZoomedOut():
 		percent = _show_all(g)
@@ -228,7 +228,7 @@ func draw3D(g):
 ## (drawString's setColor(color)); a MenuText node shows it.
 func _show_explored(g, percent: int) -> void:
 	var line := ["Explored: " + str(percent) + " %", Vector2i(40, 50), g.getFontSize(),
-			Graphics.text_color(1.0), Graphics.font_bold(), HORIZONTAL_ALIGNMENT_LEFT]
+			TextState.color_at(1.0), TextState.bold(), HORIZONTAL_ALIGNMENT_LEFT]
 	g.setColor(g.color)
 	AbstractPage.show_lines(g, [line])
 
@@ -239,7 +239,7 @@ func isZoomedOut():
 
 ## Bridge (phase 4.2 step B): drawSingle without the drawing
 ## (LabyrinthMap.place_map), and the frame's next Automap node on the UI
-## layer shows the floor (Graphics.show_ui).
+## layer shows the floor (UiOrder.show).
 func _show_single(g) -> int:
 	var currentDir: int = -1
 	if lab != null:
@@ -253,7 +253,7 @@ func _show_single(g) -> int:
 ## Bridge (phase 4.2 step B): drawAll without the drawing: the same matrix
 ## calls (each floor's pieces placed through the modelview:
 ## LabyrinthMap.place_map), and the frame's next Automap node on the UI
-## layer shows every floor (Graphics.show_ui).
+## layer shows every floor (UiOrder.show).
 func _show_all(g) -> int:
 	var mat = g.canvas_material()
 	var floors := []
@@ -283,7 +283,7 @@ func _show_all(g) -> int:
 
 
 static func _show_automap(g, floors: Array, mat) -> void:
-	var view = g.show_ui(AUTOMAP_VIEW, Graphics.UI_LAYER)
+	var view = UiOrder.show(AUTOMAP_VIEW, UiOrder.UI)
 	if view != null:
 		view.show_map(floors, mat)
 

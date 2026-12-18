@@ -236,7 +236,7 @@ func updateFadeValue() -> void:
 	if fadein:
 		fadeIn()
 		if fadeValue >= 1:
-			Graphics.setFadeImage(Graphics.FADE_TO_BLACK)
+			Fade.set_image(Fade.TO_BLACK)
 	elif fadeout:
 		_fadeOutGameMode()
 
@@ -244,6 +244,14 @@ func updateFadeValue() -> void:
 ## Steps the fade and draws it, last in every mode's frame. Bridge (phase 3
 ## step B, docs/ARCHITECTURE.md section 12): the Transition layer's Fade node
 ## draws it (Graphics.show_fade).
+## The drawing state the mode's frames draw in (phase 5's UI part, decision
+## 4): a floor's and a boss area's own, which lives from frame to frame
+## (at a switch it takes what the mode before left: DrawState.take); null for
+## Graphics' own (every other mode's).
+func draw_state() -> DrawState:
+	return null
+
+
 func draw(g: Graphics) -> void:
 	updateFadeValue()
 	g.show_fade(fadeValue)

@@ -4,7 +4,7 @@ extends Control
 ## (res/Title/GameOver<names>.jpg, 1024 x 768) at (0, 0), as the legacy
 ## GameOver draws it. The legacy GameOver stays in charge of the fade, the
 ## 22 s timer and the input; each frame its drawing hands this node the image
-## (Graphics.show_ui).
+## (UiOrder.show).
 
 @onready var _image: TextureRect = $Image
 

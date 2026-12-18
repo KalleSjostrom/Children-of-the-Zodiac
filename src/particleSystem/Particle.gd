@@ -77,7 +77,7 @@ func getFade():
 ## quad leaves (drawCenteredCurrent2D's last corner), for a system the GPU
 ## draws (EffectParticles3D) or that draws nothing (--hide-particles,
 ## Main.hide_particles).
-func place_particle(st: BattleDrawState):
+func place_particle(st: DrawState):
 	if color != null:
 		st.color = Color(color.x, color.y, color.z, life * lifeMultiplier)
 	else:
@@ -85,9 +85,9 @@ func place_particle(st: BattleDrawState):
 	st.uv = Vector2(0, 0)
 
 ## drawParticle in its own beginQuads/end block (the image and slow systems'
-## draw) at mv: the colour, and the quad (BattleDrawState.centered_quad)
+## draw) at mv: the colour, and the quad (DrawState.centered_quad)
 ## shown by the PanelQuad of key in the slot of its batch.
-func show_particle(st: BattleDrawState, mv: Transform3D, key: Array) -> void:
+func show_particle(st: DrawState, mv: Transform3D, key: Array) -> void:
 	var pos = getPosition()
 	if color != null:
 		st.color = Color(color.x, color.y, color.z, life * lifeMultiplier)

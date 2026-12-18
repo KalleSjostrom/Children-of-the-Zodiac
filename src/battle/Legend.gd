@@ -30,10 +30,10 @@ func setSupport(p_support):
 
 ## Draws the gradient and the lines (every frame: off the screen while the
 ## legend is hidden): the gradient is a PanelQuad in its batch's slot
-## (BattleDrawState.gradient), the lines a MenuText node in the battle's 2D
+## (DrawState.gradient), the lines a MenuText node in the battle's 2D
 ## (_show_lines).
 func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
-	Graphics.setFontSize(40)
+	TextState.set_size(40)
 
 	var xl: float = -0.079 + getXtrans()
 	var xr: float = 0.26 + getXtrans()
@@ -52,7 +52,7 @@ func draw(st, alpha = null, angle = null, origin = null, lastOrigin = null):
 ## order (startText, setTextColorAndApply, finishText), shown by the battle's
 ## next MenuText in the order they were drawn, in the material of the state
 ## here (BattleLayers.show_lines).
-func _show_lines(st: BattleDrawState, x: int) -> void:
+func _show_lines(st: DrawState, x: int) -> void:
 	var lines: Array = []
 	st.start_text(-1, 0, 24)
 	for i in 6:
@@ -83,7 +83,7 @@ func drawTopLayer(st):
 ## placed at 1:1), shown by the top layer's next MenuBackground node at the x
 ## that slides with the legend (off the screen at -190 while it is hidden: it
 ## is drawn every frame).
-func _show_icons(st: BattleDrawState, x: int) -> void:
+func _show_icons(st: DrawState, x: int) -> void:
 	var pieces := [
 		st.place_image(AbstractPage.getExecuteButtonIcon(), x, IMAGE_HEIGHT),
 		st.place_image(AbstractPage.BUTTON_ICONS[GameMode.CROSS], x, IMAGE_HEIGHT + STEP),
