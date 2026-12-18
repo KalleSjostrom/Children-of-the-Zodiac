@@ -16,11 +16,16 @@ extends MenuStarter
 ##
 ## Phase 2 (docs/ARCHITECTURE.md section 10): a floor is built from its scene
 ## (MapLoader, step A) and drawn by it (create_scene, step B): draw hands the
-## scene what the display list, the objects and the weather would have drawn;
-## the battle, the minimap and the 2D overlays keep their legacy state and
-## draw through nodes in the legacy frame's order (phases 3 and 4.4; the
-## minimap's legacy drawing runs captured, MapRenderer.show_map). The legacy
-## drawing of the floor (init3D, the display list) is removed (plan 7.9).
+## scene what the display list, the objects and the weather would have drawn.
+## The legacy drawing of the floor (init3D, the display list) is removed
+## (plan 7.9). Phase 5's dungeon part: the floor's 3D draws without the GL
+## emulation, on the battle's pattern: its parts (the camera, the objects,
+## the weather, the save points, the minimap) are twins that set their
+## nodes' state from their own values and the floor's drawing state
+## (BattleDrawState), which the battle draws in too, and the scene shows
+## them. The floor's 2D (the mission, the dialog, the card's info, a riddle's
+## and a battle's top layer) is still drawn through g, from the state the 3D
+## leaves (decision 3: the UI's order is part 3's).
 
 var graph = null
 var player = null
@@ -141,70 +146,67 @@ func create_scene() -> Node:
 	return mapLoader.dungeon_scene_for(mapLoader.labyrinthName)
 
 
-## Bridge (phase 2 step B): the legacy init3D (removed, plan 7.9) without
-## the display list: the same GL state (lights, material, fog, the clear colour,
-## and what compiling the walls leaves: the current colour, normal, texture
-## coordinate and texture, the enabled caps), the same textures, objects and
-## minimap set up. The scene builds the walls in the GL state they would
-## have been compiled in (DungeonScene.show_floor).
-func init_scene_3d(g, scene):
-	renderer.addLight(g)
-	renderer.setMaterial(g)
-	renderer.addFog(g)
-	renderer.init(g)
-	g.setTextureEnabled(false)
-	g.setLightEnabled(false)
-	g.clearColor(0)
-	var st: Dictionary = g.render_state_3d()
-	var left: Dictionary = scene.show_floor({"color": g.getCurrentColor(), "normal": g.current_normal(),
-		"uv": g.current_tex_coord(), "additive": st.additive, "opaque": st.opaque,
-		"alpha_func": st.alpha_func, "alpha_ref": st.alpha_ref, "depth_test": st.depth_test,
-		"depth_write": st.depth_write, "cull": st.cull})
+## The legacy init3D (removed, plan 7.9) without the display list, at the
+## floor's first frame (phase 2 step B; phase 5's dungeon part: in the
+## floor's drawing state st): the lights, the material and the fog
+## (LabyrinthRenderer.set_lighting), the clear colour, the textures; the
+## scene builds the walls in the state they would have been compiled in
+## (DungeonScene.show_floor), and st takes what compiling them leaves (the
+## colour, normal, texture coordinate and texture, the caps); the objects
+## and the minimap are set up.
+func init_scene_3d(st: BattleDrawState, scene: DungeonScene) -> void:
+	st.fog = renderer.set_lighting()
+	renderer.init()
+	st.texture_on = false
+	st.lit = false
+	RenderingServer.set_default_clear_color(Color(0, 0, 0, 1))
+	var rs := st.render_state()
+	var left: Dictionary = scene.show_floor({"color": st.color, "normal": st.normal, "uv": st.uv,
+		"additive": rs.additive, "opaque": rs.opaque, "alpha_func": rs.alpha_func,
+		"alpha_ref": rs.alpha_ref, "depth_test": rs.depth_test, "depth_write": rs.depth_write,
+		"cull": rs.cull})
 	if renderer.getSetting(MapLoader.SKY):
 		# renderSky's state changes (its matrix push and pop leave none).
-		g.setDepthTestEnabled(true)
-		g.getGL().glEnable(Graphics.GL_CULL_FACE)
-	g.getGL().glColor4f(left.color.r, left.color.g, left.color.b, left.color.a)
-	g.setTextureEnabled(true)
-	g.setLightEnabled(true)
+		st.depth_test = true
+		st.cull_face = true
+	st.color = left.color
+	st.texture_on = true
+	st.lit = true
 	if left.slot >= 0:
-		renderer.textures[left.slot].getTexture().bind(g)
-	g.getGL().glNormal3f(left.normal.x, left.normal.y, left.normal.z)
-	g.getGL().glTexCoord2f(left.uv.x, left.uv.y)
-	renderer.setLight(g)
-	graph.initDrawInventory(g)
-	mapRenderer.initDraw(g)
+		st.texture = renderer.textures[left.slot].getTexture()
+	st.normal = left.normal
+	st.uv = left.uv
+	graph.initDrawInventory()
+	mapRenderer.initDraw(st)
 
 
-## Bridge (phase 2 step B): where the legacy draw called the display list
-## and Graph.drawInventory: the camera (the modelview LabyrinthPlayer.lookAt
-## set) and the objects, handed to the scene; this frame's legacy 3D drawing
-## goes into the scene's 3D world (Graphics.use_scene_3d).
-func show_scene(g, scene):
-	g.use_scene_3d(scene.legacy_root())
-	scene.show_view(g.getModelView())
-	graph.show_inventory(g, scene)
+## Where the legacy draw called the display list and Graph.drawInventory
+## (phase 2 step B): the camera (st.view: LabyrinthPlayer.view) and the
+## objects, handed to the scene.
+func show_scene(st: BattleDrawState, scene: DungeonScene) -> void:
+	scene.show_view(st.view)
+	graph.show_inventory(st, scene)
 
 
-## Bridge (phase 2 step B): a weather pass for the scene (WeatherSystem.draw
-## without the drawing).
-func show_weather(g, scene, front):
-	var q: Dictionary = weatherSystem.place_particles(g, player, front)
+## A weather pass for the scene (WeatherSystem.place_particles: the legacy
+## draw as a twin).
+func show_weather(st: BattleDrawState, scene: DungeonScene, front: bool) -> void:
+	var q: Dictionary = weatherSystem.place_particles(st, player, front)
 	scene.show_weather(&"front" if front else &"back", q)
 
 
-## The front pass over a battle or riddle on the GPU path. The legacy pass
-## drew after the battle's batches and before the minimap; the scene's pass
-## takes that place: over a battle the next slot of the battle's last layer
-## when that is the floor's world (BattleManager.after_slot: decision 2 of
-## phase 5's battle part), over a riddle among the frame's 3D chunk's
-## batches (Graphics.reserve_scene_slot); not with --hide-particles (which
-## draws nothing there).
-func show_weather_over(g, scene):
+## The front pass over a battle or riddle. The legacy pass drew after the
+## battle's batches and before the minimap; the scene's pass takes that
+## place: over a battle the next slot of the battle's last layer when that is
+## the floor's world (BattleManager.after_slot: decision 2 of phase 5's
+## battle part), over a riddle the scene's next slot after its own instances
+## (DungeonScene.after_slot); not with --hide-particles (which draws nothing
+## there).
+func show_weather_over(st: BattleDrawState, scene: DungeonScene, battle: BattleManager) -> void:
 	var slot: float = NAN
 	if not Main.hide_particles:
-		slot = labDrawable.after_slot() if labDrawable is BattleManager else g.reserve_scene_slot()
-	var q: Dictionary = weatherSystem.place_particles(g, player, true)
+		slot = battle.after_slot() if battle != null else scene.after_slot()
+	var q: Dictionary = weatherSystem.place_particles(st, player, true)
 	scene.show_weather(&"front", q, slot)
 
 
@@ -475,38 +477,43 @@ func draw(g, alpha = null):
 	assert(scene != null, "Labyrinth: no scene for " + str(name))
 	if scene == null:
 		return
+	# Phase 5's dungeon part: the floor's 3D (and a battle's) in the floor's
+	# drawing state, from what the frame's start, the floor's 2D of the frame
+	# before and the modes before left (still g's: _frame_state).
+	var st := _frame_state(g)
 	if not labyrinthInitiaded:
-		init_scene_3d(g, scene)
+		init_scene_3d(st, scene)
 		labyrinthInitiaded = true
 
-	player.lookAt(g)
-	show_scene(g, scene)
-	g.setLightEnabled(false)
+	st.view = player.view()
+	show_scene(st, scene)
+	st.lit = false
 
 	if weatherSystem != null:
-		show_weather(g, scene, false)
-	if runSubGameMode:
-		g.push()
-		drawExtra(g, false)
-		g.pop()
+		show_weather(st, scene, false)
+	var battle: BattleManager = labDrawable if runSubGameMode and labDrawable is BattleManager else null
+	if battle != null:
+		_draw_battle(st, battle)
 
+	scene.begin_after()
 	if weatherSystem != null:
 		# Over a battle or riddle the front pass takes the legacy pass's place
-		# among the battle's batches (show_weather_over).
+		# after the battle's drawing (show_weather_over).
 		if not runSubGameMode:
-			show_weather(g, scene, true)
+			show_weather(st, scene, true)
 		else:
-			show_weather_over(g, scene)
-	g.loadIdentity()
-	g.getGL().glDepthMask(false)
-	g.getGL().glDisable(Graphics.GL_DEPTH_TEST)
-	# The minimap's batches are MinimapPart nodes (MapRenderer.show_map: the
-	# default since phase 4.4's closing, docs/MODERNIZATION_PLAN.md 8.4); over
-	# a battle in the battle's last layer (BattleManager.show_after).
-	var battle = labDrawable if runSubGameMode and labDrawable is BattleManager else null
-	mapRenderer.show_map(g, player.get_(), player.getDirection(), currentNode.getAddress(), lastAddress,
-			battle)
+			show_weather_over(st, scene, battle)
+	st.depth_write = false
+	st.depth_test = false
+	# The minimap's parts, in the scene after its own instances; over a battle
+	# in the battle's last layer (BattleManager.show_after).
+	mapRenderer.show_map(st, player.get_(), player.getDirection(), currentNode.getAddress(), lastAddress,
+			scene, battle)
+	scene.end_after()
 
+	# The floor's 2D is drawn through g (decision 3), from the state the 3D
+	# leaves.
+	g.state_from_scene(st.to_dict())
 	g.loadIdentity()
 	GameEventListener.set2DNow(g)
 	if mission != null:
@@ -518,7 +525,7 @@ func draw(g, alpha = null):
 			DeckPage.drawCardInfo(g, card, 530)
 	if runSubGameMode:
 		g.push()
-		drawExtra(g, true)
+		_draw_sub_mode_top(g)
 		g.pop()
 	if not topLayer.is_empty():
 		g.push()
@@ -536,14 +543,35 @@ func addTopLayer(i):
 func removeFromTopLayer(i):
 	topLayer.erase(ClassRegistry.getClassName(i))
 
-func drawExtra(g, isTopLayer):
+## The floor's drawing state at the start of its frame (phase 5's dungeon
+## part): what the frame's start (the 3D projection: the depth test and
+## write, texturing), the floor's 2D of the frame before and the modes drawn
+## before it left, the GL emulation's state (Graphics.state_for_scene): the
+## floor's 2D is still drawn through g.
+func _frame_state(g) -> BattleDrawState:
+	return BattleDrawState.from(g.state_for_scene())
+
+
+## The battle's 3D in the floor's drawing state (its first frame's
+## initDraw, then its draw); the view and the projection are the floor's
+## again after it (the legacy push and pop).
+func _draw_battle(st: BattleDrawState, battle: BattleManager) -> void:
+	var view := st.view
+	if not subGameModeInitiated:
+		battle.init_draw(st)
+		subGameModeInitiated = true
+	battle.draw_with(st)
+	st.view = view
+
+
+## The battle's or the riddle's top layer, among the floor's 2D (a riddle's
+## initDraw, which is empty, the first time; its draw draws nothing either:
+## all of a riddle is its top layer's).
+func _draw_sub_mode_top(g) -> void:
 	if not subGameModeInitiated:
 		labDrawable.initDraw(g)
 		subGameModeInitiated = true
-	if isTopLayer:
-		labDrawable.drawTopLayer(g)
-	else:
-		labDrawable.draw(g)
+	labDrawable.drawTopLayer(g)
 
 func checkSteps():
 	if currentStepsToBattle == -1:

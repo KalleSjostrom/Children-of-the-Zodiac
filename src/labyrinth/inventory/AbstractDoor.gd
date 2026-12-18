@@ -68,16 +68,16 @@ func getMapImageWhenClosed():
 	return LabyrinthMap.doorClosed[(dir + 2) % 4]
 
 
-func drawInMap(g, x, y, angle):
+func place_in_map(st: BattleDrawState, mv: Transform3D, x, y, angle, out: Array):
 	if mapImageMoveWithMap():
 		var s = getMapImage()
 		if s != null:
 			var gt = ImageHandler.getTexture(s)
 			var tex = gt.getTexture() if gt != null else null
 			if tex != null:
-				Utils3D.draw3D(g, tex, x, y, 0, 0.1)
+				MapRenderer.add_square(out, st, mv, tex, x, y, 0, 0.1)
 	else:
-		super.drawInMap(g, x, y, angle)
+		super.place_in_map(st, mv, x, y, angle, out)
 
 
 func mapImageMoveWithMap():

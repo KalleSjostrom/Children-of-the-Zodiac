@@ -217,7 +217,9 @@ func place_in_map(g, x, y, onThis, dir, isOnFloor, drawAll, images: Array) -> vo
 		images.append(g.place_image(MapPage.mappiece, x, y, scale))
 
 
-func drawInSmallMap(g, x, y, angle) -> void:
+## The legacy drawInSmallMap as a twin (LabyrinthMap.place2): the cell's
+## images in the minimap at (x, y) under mv, joined to the batches out.
+func place_in_small_map(st: BattleDrawState, mv: Transform3D, x, y, angle, out: Array) -> void:
 	var drawAnyway: bool = false
 	if isSeen():
 		if hasInventory():
@@ -225,30 +227,13 @@ func drawInSmallMap(g, x, y, angle) -> void:
 			drawAnyway = inv.shouldDrawWhenOnlySeen()
 	if isVisited() or drawAnyway:
 		var t: GameTexture = ImageHandler.getTexture(MapPage.mappiece2)
-		Utils3D.draw3D(g, t.getTexture(), x, y, 0, 0.1)
+		MapRenderer.add_square(out, st, mv, t.getTexture(), x, y, 0, 0.1)
 		if hasInventory():
 			var inv = getInventory()
 			if inv.hasBeenIn():
 				t = ImageHandler.getTexture(LabyrinthMap.entrance[0])
-				Utils3D.draw3D(g, t.getTexture(), x, y, 0, 0.1)
-			inv.drawInMap(g, x, y, angle)
+				MapRenderer.add_square(out, st, mv, t.getTexture(), x, y, 0, 0.1)
+			inv.place_in_map(st, mv, x, y, angle, out)
 	elif isSeen():
 		var t: GameTexture = ImageHandler.getTexture(MapPage.mappiece)
-		Utils3D.draw3D(g, t.getTexture(), x, y, 0, 0.1)
-
-
-func test(g, x, y, start, angle) -> void:
-	var drawAnyway: bool = false
-	if isSeen():
-		if hasInventory():
-			var inv = getInventory()
-			drawAnyway = inv.shouldDrawWhenOnlySeen()
-	if isVisited() or drawAnyway:
-		var t: GameTexture = ImageHandler.getTexture(MapPage.mappiece2)
-		Utils3D.draw3D(g, t.getTexture(), x, y, 0, 0.1)
-		if hasInventory():
-			var inv = getInventory()
-			inv.drawInMap(g, x, y, angle)
-	elif isSeen():
-		var t: GameTexture = ImageHandler.getTexture(MapPage.mappiece)
-		Utils3D.draw3D(g, t.getTexture(), x, y, 0, 0.1)
+		MapRenderer.add_square(out, st, mv, t.getTexture(), x, y, 0, 0.1)

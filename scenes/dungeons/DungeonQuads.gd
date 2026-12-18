@@ -4,31 +4,28 @@ extends RefCounted
 ## its place (step B, docs/ARCHITECTURE.md section 10): it stands in for
 ## Graphics in the legacy geometry code (Inventory._drawQuad,
 ## LabyrinthNode.drawOneWall and drawOneFloor), takes the vertices with the
-## current texture coordinate, normal and colour as GL would, and passes the
-## state calls on to the real Graphics, so that the GL state they leave is
-## the legacy drawing's. eye_space gives the vertices as Graphics._emitTriangles
-## transforms them (by the modelview, on the CPU), so that a mesh at the
-## camera's origin draws them to the bit (DungeonWeather.set_quads).
+## current texture coordinate, normal and colour as GL did, and sets the
+## floor's drawing state (BattleDrawState: phase 5's dungeon part) as the GL
+## calls did, so that the state they leave is the legacy drawing's.
+## eye_space gives the vertices as the legacy drawing transformed them (by
+## the view, on the CPU), so that a mesh at the camera's origin draws them to
+## the bit (DungeonWeather.set_quads).
 
 var vertices := PackedVector3Array()
 var uvs := PackedVector2Array()
 var normals := PackedVector3Array()
 var colors := PackedColorArray()
-var _g: Graphics
-var _uv := Vector2.ZERO
-var _normal := Vector3(0, 0, 1)
+var _st: BattleDrawState
 
 
-func _init(g: Graphics) -> void:
-	_g = g
-	_uv = g.current_tex_coord()
-	_normal = g.current_normal()
+func _init(st: BattleDrawState) -> void:
+	_st = st
 
 
 ## The arrays in eye space: the vertices and normals transformed by the
-## current modelview as Graphics does it.
+## state's view as the legacy drawing did it.
 func eye_space() -> Dictionary:
-	var mv := _g.getModelView()
+	var mv := _st.view
 	var n := PackedVector3Array()
 	n.resize(normals.size())
 	for i in normals.size():
@@ -43,22 +40,19 @@ func getGL() -> DungeonQuads:
 
 
 func glNormal3f(x: float, y: float, z: float) -> void:
-	_normal = Vector3(x, y, z)
-	_g.glNormal3f(x, y, z)
+	_st.normal = Vector3(x, y, z)
 
 
 func glTexCoord2f(u: float, v: float) -> void:
-	_uv = Vector2(u, v)
-	_g.glTexCoord2f(u, v)
+	_st.uv = Vector2(u, v)
 
 
 func glTexCoord2i(u: int, v: int) -> void:
-	_uv = Vector2(u, v)
-	_g.glTexCoord2i(u, v)
+	_st.uv = Vector2(u, v)
 
 
 func glVertex3f(x: float, y: float, z: float) -> void:
 	vertices.append(Vector3(x, y, z))
-	uvs.append(_uv)
-	normals.append(_normal)
-	colors.append(_g.getCurrentColor())
+	uvs.append(_st.uv)
+	normals.append(_st.normal)
+	colors.append(_st.color)

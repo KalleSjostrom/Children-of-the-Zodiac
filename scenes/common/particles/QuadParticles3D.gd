@@ -101,7 +101,7 @@ func start(particle_seed: int, preprocess_s := 0.0) -> void:
 ## last frame: the particles run for the frame's time, else they stand
 ## still), "shown" (its draw draws them), "facing" (the player's integer
 ## angle, degrees) and "state", the GL render state its quads would be drawn
-## in (Graphics.render_state_3d: the alpha test, fog on or off; the fog's
+## in (BattleDrawState.render_state: the alpha test, fog on or off; the fog's
 ## values are the floor's style). An empty state: not drawn, standing still.
 func show_state(state: Dictionary, style: DungeonStyle) -> void:
 	var st: Dictionary = state.get("state", {})

@@ -195,7 +195,10 @@ func _init_deterministic(seed_value: int) -> void:
 	Values.rand.setSeed(J.nextSeed())
 	WeatherParticle.rand.setSeed(J.nextSeed())
 	SaveParticle.rand.setSeed(J.nextSeed())
-	BattleParticle.rand.setSeed(J.nextSeed())
+	# The boss areas' background weather's generator (battleBacks, never
+	# drawn; removed in phase 5's dungeon part): its seed is still drawn, so
+	# that every later generator's stays.
+	J.nextSeed()
 	BodiesParticleSystem.rand.setSeed(J.nextSeed())
 	ParticleSystem.rand.setSeed(J.nextSeed())
 	# Not from J's seed sequence: the GPU effects came after the goldens, and a

@@ -14,7 +14,7 @@ func _init(n = null, dir = null) -> void:
 	super(n, dir, 0, "", 0)
 
 
-func initDraw(gl):
+func initDraw():
 	save = SaveSystem.new(node.getPos().getX(), node.getPos().getZ())
 
 
@@ -29,17 +29,17 @@ func arrive(labyrinth):
 	Load.shuffleAllDecks()
 
 
-## Bridge (phase 2 step B): the legacy draw(g, dir) without the drawing
-## (Inventory.place_view): the particles move (SaveSystem.update) and the
-## state of their GPU node is placed (SaveSystem.place_particles), with
-## lighting off meanwhile; "particles" holds it.
-func place_view(g, dir = null):
+## Phase 2 step B and phase 5's dungeon part: the legacy draw(g, dir) as a
+## twin (Inventory.place_view): the particles move (SaveSystem.update) and
+## the state of their GPU node is placed (SaveSystem.place_particles), with
+## the floor's drawing state unlit meanwhile; "particles" holds it.
+func place_view(st: BattleDrawState, dir = null):
 	if dir == null:
-		return super.place_view(g)
-	g.setLightEnabled(false)
+		return super.place_view(st)
+	st.lit = false
 	save.update()
-	var particles: Dictionary = save.place_particles(g, dir)
-	g.setLightEnabled(true)
+	var particles: Dictionary = save.place_particles(st, dir)
+	st.lit = true
 	return {"visible": true, "particles": particles}
 
 

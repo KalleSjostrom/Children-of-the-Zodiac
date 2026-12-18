@@ -102,20 +102,18 @@ func gameOver():
 	starter.gameOver()
 
 
-## Initiates the drawing of the battle (its scene's first frame).
-func initDraw(g):
-	var st := BattleDrawState.from(g.state_for_scene())
+## Initiates the drawing of the battle (its scene's first frame) in the
+## starter's drawing state st (phase 5's dungeon part: the floor's or the
+## boss area's), which it carries on.
+func init_draw(st: BattleDrawState) -> void:
 	battleScene.init_draw(st, starter is Labyrinth)
-	g.state_from_scene(st.to_dict())
 
 
-## Draws the battle: its scene places and orders what its parts show, from
-## the GL state the starter's drawing left, and hands back what it leaves
-## (phase 5's battle part: the starter is still a twin).
-func draw(g, alpha = null):
-	var st := BattleDrawState.from(g.state_for_scene())
+## Draws the battle: its scene places and orders what its parts show, in the
+## starter's drawing state st, which it leaves as the parts leave it for the
+## starter's drawing after it.
+func draw_with(st: BattleDrawState) -> void:
 	battleScene.draw(st, starter is Labyrinth)
-	g.state_from_scene(st.to_dict())
 
 
 ## Decision 2: the starter's 3D after the battle (the weather's front pass,
@@ -148,6 +146,8 @@ func setDialog(dialog):
 		starter.drawDialog(dialog)
 
 
+## The battle's top layer, among the starter's 2D (still drawn through g:
+## its state is g's, and goes back to it).
 func drawTopLayer(g):
 	var st := BattleDrawState.from(g.state_for_scene())
 	battleScene.draw_top_layer(st)

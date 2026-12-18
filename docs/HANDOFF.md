@@ -1,4 +1,4 @@
-# Handoff: state of the Godot port (2026-12-09, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, parts 3 and 4, every other motion but the effects', part 5, the effects, part 6, the placement and the camera, and part 7, the logic's move: step C of the battle is done; phase 5's first part, the battle's drawing without the bridge)
+# Handoff: state of the Godot port (2026-12-11, after steps 1–3, modernization phase 0, phases 1, 2, 3, 4.1, 4.2 and 4.4 done and closed, the particles phases P and P2 and the character sprite sheets; phase 4.4: the pilot (the battle's 2D top layer), its rollout's five parts (the battle's enemy, info panels, deck and hand, the texts among its 3D chunks, the card effects that are not particles) and its closing; phase 4.3 done: the input wrapper (closed), the `Game` autoload, audio and saves; step C of the battle: part 1, the battle log and the slides, part 2, the texts, parts 3 and 4, every other motion but the effects', part 5, the effects, part 6, the placement and the camera, and part 7, the logic's move: step C of the battle is done; phase 5's first part, the battle's drawing without the bridge, and its second, the dungeons' 3D)
 
 Conventions: legacy (ported) code follows `docs/PORTING.md`; new code
 (scenes, resources, tools, bridge) follows `docs/ARCHITECTURE.md`. The
@@ -534,6 +534,47 @@ section 14, "The riddles"; the procedure in `docs/CONVERTING_UI.md` section
   Only `c42after` is kept in `tools/parity/out`.
 - Prepared (plan 9.3, 9.4): phases 4.3 and 4.4; recommended next: 4.4's
   pilot, the battle's 2D top layer (`docs/phase4_4_prompt.md`).
+
+**Modernization: phase 5's dungeon part, the dungeons' 3D: done**
+(2026-12-11; plan 10, "The facts of the dungeon part", "Results of phase
+5's dungeon part"; conventions in `docs/ARCHITECTURE.md` sections 10 and
+15, "Phase 5's dungeon part"; `docs/phase5_dungeons_prompt.md`):
+- Decided (in the prompt): the minimap's parts set from a drawing state, no
+  capture; the battle starts from the floor's and the boss area's drawing
+  state; the floor's 2D (the mission, the dialog and card info, a door's
+  tutorial) stays on `g` and `show_ui` until part 3.
+- A floor's and a boss area's 3D carry a `BattleDrawState`: the walls'
+  compile, the objects, the weather, the save points, the battle, the
+  minimap (`MapRenderer.place`, `show_map`). The fog and light globals are
+  `LegacyMaterials`' (set by a floor's first frame); the minimap's parts and
+  the weather over a riddle go after the scene's instances
+  (`DungeonScene.after_slot`, `show_after`). Deleted: `src/battleBacks/`,
+  `BossBattleArea`'s weather, the bridge's 3D entry points (`use_scene_3d`,
+  `reserve_scene_slot`, `show_node`, `begin_capture_3d`/`end_capture_3d`,
+  the scene chunk), `Graphics`' lights, fog, material and GLU,
+  `Utils3D.draw3D`.
+- Found: the floor's 2D on `g` leaves state the next frame's 3D starts
+  from, and a floor's first frame compiles its walls in the state the mode
+  before it left: a frame still starts from `g`'s state
+  (`Graphics.state_for_scene`) and hands it back at its 2D until part 3.
+- Parity (tolerance 0; 446 cases; the baseline `p5dbase`, the 285 floor
+  cases with `--battle-log` on c0bd07ba, equals `p5after`): the final run
+  (`p5dafter`, every case with `--battle-log`) has every one of the 11,656
+  shots identical to `p5after`, the same 2,621 battle-log events at the same
+  game times with the same draws, the script, error and exit leak lines the
+  same in every case (3, 2,421 and 16) and the same whole logs.
+  `tools/check.sh`: 519 scripts, 0 failed. Kept in `tools/parity/out`:
+  `p5dafter` (and `a2alog`, `c42after`). Scripts: `out/_work/p5d_work.sh`
+  (the 285 floor cases, `lab_cases_close.txt`), `p5d_final.sh`, the probe
+  `p5d_probe_patch.py` and `p5d_probe_report.py`.
+- Normal runs (`out/_work/p5_normal.sh`, `--verbose`): P5A, P5B, P5Ac,
+  P5Bc: exit 0, no script error, no node leaked; the B runs' exit leaks as
+  part 7's (7 objects and 4 resources; 10 and 5 with the cards cast).
+- Prepared: phase 5's UI part, the UI's order
+  (`docs/phase5_ui_order_prompt.md`), with five decisions to confirm (where
+  the order lives, the text and fade states' home, the frames the order's
+  reset changes, the drawing state between frames and modes,
+  `BattleDrawState`'s name).
 
 **Modernization: phase 5's battle part, the battle's drawing: done**
 (2026-12-09; plan 9.4, "The facts (phase 5's battle part)", "Results of

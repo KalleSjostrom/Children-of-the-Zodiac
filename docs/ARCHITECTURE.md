@@ -192,7 +192,8 @@ Main (Node, src/main/Main.gd)
 ├── Transition (CanvasLayer 3)      the fade, the cutscene texts and the image over the
 │                                   actors, "Paused", "game pad lost" and its menu (sections 12, 14)
 ├── Audio (Node, created by Main)   the sound effect players (SoundPlayer, SFX bus)
-└── SubViewport × n (GLBackend)     the legacy 3D chunks
+└── SubViewport × n (GLBackend)     the legacy 3D chunks (no mode draws 3D through `g` since
+                                    phase 5's dungeon part)
 ```
 
 The root's other children, before Main, are the autoloads `Game` (`main/Game.gd`,
@@ -260,14 +261,15 @@ legacy 2D drawn after it is drawn over it (section 12).
 * **A 3D scene** under `World` (a converted dungeon floor, section 10)
   renders in the main viewport with its own camera, below every
   `CanvasLayer`, so the legacy 2D overlays on `LegacyLayer` stay on top; the
-  canvas transform reset touches only 2D. The frame's legacy 3D drawing
-  that comes before any 2D drawing goes into that scene's 3D world instead
-  of a SubViewport chunk (`GLBackend.scene_3d`, section 10): it shares the
-  depth buffer and the blending with the scene, as it shared one chunk with
-  the legacy walls.
+  canvas transform reset touches only 2D. Since phase 5's dungeon part the
+  floor's twins place all of its 3D there (the walls, the objects, the
+  weather, the save points, the minimap) from a `BattleDrawState`, none of
+  it through `g` (section 10).
 * **A battle draws without the bridge** (phase 5's battle part, section 15):
-  its twins take a `BattleDrawState` from the starter's `g`
-  (`Graphics.state_for_scene`) and hand it back; its scene places its 3D
+  its twins take the starter's `BattleDrawState` (a floor's or a boss
+  area's, which takes it from `g` at its frame's start,
+  `Graphics.state_for_scene`, and hands it back at its 2D,
+  `state_from_scene`, while that 2D is drawn through `g`); its scene places its 3D
   layers, its canvas and its top layer itself, and the starter's 3D after
   it through the battle (`BattleManager.after_slot`, `show_after`).
 * The Organizer was unchanged in phase 0: the loading gate, exit-after-fade,
@@ -310,8 +312,7 @@ not rename legacy members to suit new code.
 **Legacy → new.** Legacy code calls only small, documented entry points:
 `GameMode.create_scene()`, `scene_root`, `shown_scene()`,
 `Main.is_legacy("<subsystem>")`, `Main.no_encounters`,
-`MapLoader.dungeon_scene_for`, `Graphics.use_scene_3d`, `Main.hide_particles`,
-`Graphics.reserve_scene_slot`, `Graphics.show_node`, `Graphics.show_ui`,
+`MapLoader.dungeon_scene_for`, `Main.hide_particles`, `Graphics.show_ui`,
 `Graphics.show_fade` (section 12), the battle's layers (`BattleLayers.show_node`,
 `show_quad`, `show_sphere`, `show_ui`, `show_lines`, `show_top`; the twins' state, a
 `BattleDrawState`: section 15), the snake_case
@@ -325,12 +326,11 @@ along. Bridge methods added to legacy classes so that new code can read
 their state are snake_case too (`Sprite.place_view`,
 `Graphics.alpha_threshold`, `Village.update_draw_state`,
 `Inventory.place_view`, `WeatherSystem.place_particles`,
-`Graphics.render_state_3d`, `BodiesParticleSystem.gpu_view`, `WeatherSystem.place_gpu`,
+`BodiesParticleSystem.gpu_view`, `WeatherSystem.place_gpu`,
 `SaveSystem.place_gpu`, `ParticleSystem.gpu_state`, `Graphics.canvas_material`,
 `Graphics.skip_image`, `Graphics.text_color`, `text_alpha`, `font_bold`,
 `AbstractCard.place_card`, `DeckPage.show_card_info`, the rollout's twins
-of section 12, `Graphics.modelview_2d`, `screen_points`, `begin_capture_3d`,
-`end_capture_3d`; phase 4.1's `LandscapeLoader.world_scene_for`, `place_index`,
+of section 12, `Graphics.modelview_2d`, `screen_points`; phase 4.1's `LandscapeLoader.world_scene_for`, `place_index`,
 `AirLandscapeLoader.airship_scene_for`, `WorldMapScene.load_into`, `show_*`,
 `LandPlayer.place_view`, `Landscape.draw_scene`, `scene_bottom`, `scene_player`,
 `scene_top`, `show_name_plate`: section 13; phase 4.2's `MenuNode.show_all_children`,
@@ -370,7 +370,8 @@ and `stopLife`), its part 6's `BattleLayers.begin_draw`, `end_draw`,
 (`BattleEnemy`, `EnemyLogic`), `close_dialog`, `kill_monster`,
 `check_if_enemies_are_dead`, `calc_damage` (the console) and
 `ParticleSystemPacket.startNode` with `EffectPacket`'s signals, and phase 5's battle
-part's `Graphics.state_for_scene`, `state_from_scene` (`BattleManager`),
+part's `Graphics.state_for_scene`, `state_from_scene` (`BattleManager.drawTopLayer`; since
+the dungeon part a floor's and a boss area's frame),
 `BattleManager.after_slot`, `show_after` (`Labyrinth.show_weather_over`,
 `MapRenderer.show_map`), `BattleLayers.begin_top`, `end_top`, `show_top`, `after_slot`,
 `show_after`, `Hideable.placed`, `Creature3D.draw_at`, `Tutorial.show_top_page`,
@@ -381,7 +382,18 @@ they called are deleted: `show_fade_colour_white`, `place_value_with_shadow`,
 `place_multi_string`, `place_multi_centered_text`, `place_centered_current_2d`,
 `scene_slot`, `continue_scene_chunk`, `continue_3d_in`, `show_canvas`,
 `ignore_depth_test`, `Utils3D.place_3d`, `place_3d_coords`, `place_3d_backside`,
-`place_3d_part`): section 15; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
+`place_3d_part`): section 15; phase 5's dungeon part's `Labyrinth.init_scene_3d`,
+`show_scene`, `show_weather`, `LabyrinthRenderer.set_lighting`, `LegacyMaterials.set_lighting`,
+`set_fog`, `Camera.view`, `LabyrinthPlayer.view`, `BattleManager.init_draw`, `draw_with`,
+`DungeonScene.after_root`, `begin_after`, `after_slot`, `show_after`, `end_after`,
+`MapRenderer.place`, `show_map`, `add_square`, `LabyrinthMap.place2`,
+`LabyrinthNode.place_in_small_map`, `Graph.initDrawInventory`, `show_inventory`, and
+`Inventory.place_view`, `place_in_map`, `SaveSystem.place_particles` and
+`WeatherSystem.place_particles` with a `BattleDrawState` (the `Graphics` entry points only
+they called are deleted: `use_scene_3d`, `reserve_scene_slot`, `show_node`,
+`begin_capture_3d`, `end_capture_3d`, `current_normal`, `current_tex_coord`, the fog, light
+and material calls, `gluDisk`, `clearColor`, `getModelView`; `GLBackend.scene_3d`):
+section 10; phase 4.3's `InputManager.BUTTON_ACTIONS`, `press_actions`,
 `Main.keys_reach_game` and `AutoPlay._send_action`: section 16; and the Game autoload's
 `Game.current_mode`, `previous_mode` (a villager's story sets it), `next_place`,
 `places.info_for`, `places.update_next_place_for`, `next_suspended_mode`, `delete_suspended`,
@@ -974,19 +986,28 @@ floor's first frame (`ensure_scene`), before Main adds it to `World`. Where
 `draw` drew, it now hands the scene what that drawing would have drawn:
 
 * the first frame: `init_scene_3d` (the legacy `init3D` without the display
-  list; `init3D` is removed): the same GL state
-  (lights, material, fog, the clear colour, the textures, and what the
-  display list's compile leaves: current colour, normal, texture coordinate
-  and texture, the enabled caps), the objects' and minimap's set-up; the
-  scene builds the walls in the GL state the list would have been compiled
-  in (`show_floor` → `DungeonFloor.build`). No display list.
-* every frame: `show_scene`: `Graphics.use_scene_3d` (the 3D bridge, below),
-  `show_view` with the legacy modelview (`Camera.lookAt`: the interpolated
-  position and angle, the battle's shake), and `Graph.show_inventory`: each
-  object's draw without the drawing (`place_view`: the same checks and GL
-  state changes; `HinderDoor` reads its status there, a save point moves its
-  particles there), handed to the scene in the legacy draw order. No
-  `Graph.drawInventory`.
+  list; `init3D` is removed): the floor's lights, material and fog
+  (`LabyrinthRenderer.set_lighting`: `LegacyMaterials`' global shader
+  parameters, which stay until the next floor's first frame), the clear
+  colour, the textures; the scene builds the walls in the drawing state the
+  list would have been compiled in (`show_floor` → `DungeonFloor.build`),
+  and what the compile leaves (current colour, normal, texture coordinate
+  and texture, the enabled caps) is set in that state; the objects' and
+  minimap's set-up. No display list.
+* every frame: `show_scene`: `show_view` with the floor's view
+  (`Camera.view`, a `Transform3D`: the interpolated position and angle, the
+  battle's shake), and `Graph.show_inventory`: each object's `place_view`
+  with the drawing state (the same checks and state changes; `HinderDoor`
+  reads its status there, a save point moves its particles there), handed
+  to the scene in the legacy draw order. No `Graph.drawInventory`.
+* the drawing state (phase 5's dungeon part, 2026-12-11): `Labyrinth.draw`
+  takes a `BattleDrawState` from `g` at the frame's start (`_frame_state`,
+  `Graphics.state_for_scene`: the floor's 2D of the frame before, and on
+  the first frame the mode drawn before, leave state its 3D starts from),
+  and the floor's 3D (the walls' compile, the objects, the weather, the
+  save points, the battle, the minimap) carries it on as the legacy GL
+  state was carried on; its 2D, still drawn through `g`, gets it back
+  (`state_from_scene`). None of the floor's 3D goes through `g`.
 * the weather: `WeatherSystem.place_particles` for the back pass and the
   front pass (on the GPU path its state, `place_gpu`; see "Dungeon particles"
   below); over a battle or riddle the front pass takes its place after the
@@ -1027,7 +1048,8 @@ plan 7.8):
   instance of its own, drawn first, and the walls are drawn at alpha 1.
 * Objects draw the legacy quads: `DungeonQuads` stands in for Graphics in
   the legacy geometry code (`Inventory._drawQuad`, `LabyrinthNode.drawOneWall`
-  and `drawOneFloor`), records the vertices and passes the state on; their
+  and `drawOneFloor`), records the vertices with the drawing state's colour,
+  normal and texture coordinate and sets them in it as GL did; their
   eye-space vertices are drawn at the origin. A hinder door lies in its
   wall's plane, and which shows is decided by depth rounding: Sprite3D's
   own vertices lost that z-fight in some turns (the door vanished). The
@@ -1059,21 +1081,17 @@ current glColor and baked the sky into the walls' world space):
   0.2 is missing), and the black streaks while turning in the rain (not
   explained).
 
-**The 3D bridge.** While a dungeon scene is shown, `GLBackend.scene_3d` (set
-by `Graphics.use_scene_3d`, cleared every frame) makes the frame's first 3D
-chunk, when nothing 2D was drawn before it, a `SceneChunk`: its batches are
-MeshInstance3D children of the scene's `Legacy` node, with GLBackend's
-materials, drawn after the scene's instances (sorting offsets from 1e6). So
-the legacy 3D of a labyrinth frame (the weather's front pass over a battle,
-the minimap, drawn with the depth test off) shares the depth buffer and the
-linear blending with the scene, as it shared one SubViewport with the
-walls. Composited as a separate transparent SubViewport it would blend in
-sRGB over the scene (the minimap's disk darker) and the battle would lose
-the walls' depth. Later 3D chunks (after 2D) stay SubViewports. A battle
-places its own 3D since step C's part 6 (section 15, "Part 6"): its first
-layer is in the floor's world in the scene chunk's next slots
-(`Graphics.scene_slot`), and the chunk goes on after it
-(`continue_scene_chunk`) when the battle's drawing ended there.
+**After the scene's instances** (phase 5's dungeon part; until then the 3D
+bridge's scene chunk, `GLBackend.scene_3d`). The minimap's parts and the
+weather's front pass over a riddle go in the scene's `After` node
+(`DungeonScene.begin_after`, `after_slot`, `show_after`, `end_after`:
+sorting offsets from 1e6, 1,000 apart, as the bridge's chunk had them), so
+they share the depth buffer and the linear blending with the walls; a node
+not shown in a frame is hidden and freed at `end_after`. Composited as a
+separate transparent SubViewport the minimap would blend in sRGB over the
+scene (its disk darker). Over a battle they go in the battle's last layer
+(`BattleManager.after_slot`, `show_after`; section 15), whose first layer is
+in the floor's world.
 
 **Lifetime.** The scene is the Labyrinth's `scene_root` and is freed with
 it; the Labyrinth is freed since phase 2 (section 8). Each logs it
@@ -1087,19 +1105,23 @@ scene; how each is used, from where, and what the rollout's cases show of
 it, was in `docs/CONVERTING_DUNGEONS.md` (removed with the converter; the
 git history up to aab714c9 has it). Riddles draw nothing in 3D (their
 `draw` is empty): all of a riddle is its top layer, 2D after the minimap,
-so the front weather pass before it stays in the scene's chunk. A boss
+so the front weather pass before it stays in the floor's world
+(`DungeonScene.after_slot`). A boss
 battle runs inside the labyrinth's frame (`Labyrinth.enterBattle`, its sub
 game mode); what a boss leads to after the win (another boss's
 `BossBattleArea`, a story, the world map) is a mode of its own.
 
-**Still legacy** in Labyrinth's frame: nothing is drawn through the 3D
-bridge any more (since phase 4.4's closing, 2026-11-22). The minimap
-(`MapRenderer`) runs its legacy drawing captured for its `MinimapPart`
-nodes (section 12), a battle (`labDrawable`) keeps its legacy state and
-timing and draws nodes (section 15; its card and enemy effects are GPU
-particles, section 11). The mission display, dialogs and card info, the top
-layer (tutorials) and the fade are phase 3's nodes (section 12); a riddle's
-top layer is phase 4.2's UI nodes (section 14, "The riddles").
+**Still legacy** in Labyrinth's frame: none of its 3D goes through `g`
+(since phase 5's dungeon part, 2026-12-11; the 3D bridge's chunks since
+phase 4.4's closing). The minimap (`MapRenderer.show_map`) places its
+`MinimapPart` nodes from the drawing state: the batches the captured legacy
+3D had (the two disks, the compass, the map's pieces, the arrow; section
+12). A battle (`labDrawable`) keeps its legacy state and timing and draws
+nodes (section 15; its card and enemy effects are GPU particles, section
+11). The floor's 2D, the mission display, dialogs and card info, the top
+layer (tutorials) and the fade, are phase 3's nodes placed through `g`
+(section 12; the UI's order is plan 10's part 3); a riddle's top layer is
+phase 4.2's UI nodes (section 14, "The riddles").
 
 **Dungeon particles (the dungeon particles phase, plan 6.11).** The rain or
 snow and the save points' particles run on the GPU: `QuadParticles3D`
@@ -1145,10 +1167,10 @@ Objects/<save point> (DungeonSavePoint)
   view test used values cached while the player stood still (they lagged by
   the flakes' drift, at most 0.06 units a second); the GPU test is fresh.
 * Over a battle or riddle the front pass draws where the legacy front pass
-  drew, after the battle's 3D and before the minimap: a batch slot of the 3D
-  bridge's chunk (`Graphics.reserve_scene_slot`, `Chunk3D.reserve_slot`: the
-  sorting offset the batch would have) when the battle's drawing ended in
-  the floor's world, else its own place under the battle.
+  drew, after the battle's 3D and before the minimap: over a riddle a slot
+  after the scene's instances (`DungeonScene.after_slot`: the sorting offset
+  the bridge's batch had), over a battle one in its last layer
+  (`BattleManager.after_slot`).
 * `--hide-particles` hides the nodes (a hidden node is not processed; a
   visible node that draws nothing would still change Godot's transparent
   sort, 1/255 on weather floors).
@@ -1242,7 +1264,8 @@ that villages, labyrinths and cutscenes still drew: the emotion bubbles, the
 mission display, "Paused" and "game pad lost", the cutscene images drawn
 over the actors, the story and scroll texts and the tutorials' top layer.
 The minimap's batches are `MinimapPart` nodes since phase 4.4's closing
-(they stayed the 3D bridge's until then, plan 8.3 and 8.4). The
+(they stayed the 3D bridge's until then, plan 8.3 and 8.4), placed from
+the floor's drawing state since phase 5's dungeon part. The
 title, the game over, the menu pages, the stores and the riddles with their
 fade are done (section 14), and so is the battle (phase 4.4, section 15). The world map's
 and the airship's name plate is a node since phase 4.1 (section 13). How to
@@ -1426,13 +1449,16 @@ The nodes keep no reference to a mode or to the legacy objects.
 * "Paused", "game pad lost": Transition, after the mode's fade; their dim is
   `Graphics.show_fade(0.5)` (a Fade node).
 * Minimap: `Labyrinth.draw` calls `MapRenderer.show_map` (since phase 4.4's
-  closing; before it the dev flag `--minimap-node`), which runs the legacy drawing with its 3D primitives kept
-  (`Graphics.begin_capture_3d`, `end_capture_3d`) and shows each batch as a
-  `MinimapPart` in the frame's current 3D chunk (`Graphics.show_node`, keys
-  `MapRenderer.PART_KEY` down): the floor's world (the 3D bridge's chunk,
-  after the walls, objects, weather and a battle's 3D) or, at a battle's
-  start, the SubViewport chunk after the battle's 2D, in the slots the legacy
-  batches had. Every frame is drawn to the bit: the floor's since phase 3
+  closing; before it the dev flag `--minimap-node`). Since phase 5's dungeon
+  part it builds the batches from the floor's drawing state
+  (`MapRenderer.place`: the two disks, the compass, the map's pieces, the
+  arrow, with the legacy drawing's vertices, colours and materials; until
+  then the legacy drawing ran with its 3D primitives captured,
+  `Graphics.begin_capture_3d`) and shows each as a `MinimapPart` (keys
+  `MapRenderer.PART_KEY` down) in the floor's world after its instances
+  (`DungeonScene.show_after`: after the walls, objects and weather) or, over
+  a battle, in the battle's last layer (`BattleManager.show_after`), in the
+  slots the legacy batches had. Every frame is drawn to the bit: the floor's since phase 3
   (8.3), a battle's after them since the floor's walls are drawn in a fixed
   order (phase 4.4's rollout; until then the bridge's pool instances that drew
   the minimap rendered a battle's batches 1/255 apart, plan 8.3). The
@@ -1441,8 +1467,9 @@ The nodes keep no reference to a mode or to the legacy objects.
 
 **A UI node's place in the legacy frame** (`Graphics.show_ui(path, layer)` →
 `GLBackend.show_ui`). A node of new code on UI or Transition takes a slot in
-the frame's 2D order where the legacy drawing would have drawn, as
-`GLBackend.show_node` keeps a node among the 3D batches:
+the frame's 2D order where the legacy drawing would have drawn, as the 3D
+bridge's `show_node` kept a node among the 3D batches (deleted in phase 5's
+dungeon part):
 
 * GLBackend's 2D canvas items get their draw index from one counter per
   frame, and so does the node's canvas item when it is shown (RenderingServer
@@ -1466,9 +1493,8 @@ the frame's 2D order where the legacy drawing would have drawn, as
 * The levels only rise in a frame: a node of a lower layer than one shown
   before it would be drawn under that one (a warning, once). No converted
   call site does that: nothing of the UI layer is drawn after a fade.
-* A 3D chunk after a node is a SubViewport composited at the current level;
-  the 3D bridge's scene chunk (`GLBackend.scene_3d`) is used only when
-  neither legacy 2D nor a node came before it in the frame.
+* A 3D chunk after a node is a SubViewport composited at the current level
+  (no mode draws 3D through `g` since phase 5's dungeon part).
 * A frame without a node (every frame of the removed `--legacy=dialog,fades`)
   ordered and parented its canvas items as before.
 * Not chosen: a single split point (the card store needs two UI slots with
@@ -3057,13 +3083,16 @@ normal, the bound texture, texturing, blending (additive or not), the alpha
 test, the depth test and write (an effect's blending turns the write off for
 the rest of the frame), face culling, the starter's lighting and fog, the
 text state's alpha and whether a text started, the fade colour, and the
-battle's own `ignore_depth` (COTZ-011). `BattleManager.initDraw`, `draw` and
-`drawTopLayer` take it from the starter's `g` (`Graphics.state_for_scene`,
-with the modelview the frame starts from and the projection), hand it to the
-scene (`BattleScene.init_draw`, `draw`, `draw_top_layer`) and give back what
-it leaves (`state_from_scene`): the starter is still a twin, and its weather,
-minimap, mission and dialog start from the battle's colour, alpha test and
-text state, as before.
+battle's own `ignore_depth` (COTZ-011). `BattleManager.init_draw` and
+`draw_with` take the starter's (a floor's or a boss area's since phase 5's
+dungeon part, below; until then from the starter's `g`), and
+`drawTopLayer` takes it from `g` (`Graphics.state_for_scene`, with the
+modelview the frame starts from and the projection: the top layer follows
+the starter's 2D, drawn through `g`); they hand it to the scene
+(`BattleScene.init_draw`, `draw`, `draw_top_layer`), and what it leaves is
+the starter's (the top layer's goes back to `g`, `state_from_scene`): the
+starter's weather, minimap, mission and dialog start from the battle's
+colour, alpha test and text state, as before.
 
 **The twins.** A part's `initDraw(st)`, `draw(st)` and `drawTopLayer(st)` do
 what their `g` calls did, in the same order, with the same arithmetic:
@@ -3111,17 +3140,52 @@ New code that orders nodes by `canvas_item_set_draw_index` must do the
 same (the bridge's `show_ui` does not: plan 12).
 
 **What the battle still takes from the bridge, and why.**
-`Graphics.state_for_scene` and `state_from_scene` (the starters are twins:
-phase 5's dungeon part, plan 10); `Graphics`' static text and fade states
-(every mode's texts and fades share them: phase 5's UI part);
-the global shader parameters `GLBackend` registers and `Graphics` sets (the
-floor's fog and lights, set by the starter's drawing); `GraphicHelp` and
-`ImageGraphics` for the info texture (decision 3: an Image, not GL). Nothing
-of a battle goes through `GLBackend`'s chunks, `show_node` or `show_ui`.
+`Graphics.state_for_scene` and `state_from_scene` for its top layer (after
+the starter's 2D, drawn through `g` until plan 10's part 3; the starters'
+3D since the dungeon part hands its state on without `g`); `Graphics`'
+static text and fade states (every mode's texts and fades share them: phase
+5's UI part); `GraphicHelp` and `ImageGraphics` for the info texture
+(decision 3: an Image, not GL). The fog and light globals are
+`LegacyMaterials`' since the dungeon part (set by the floor's first frame).
+Nothing of a battle goes through `GLBackend`'s chunks or `show_ui`.
 
 **Limits.** A floor's own top layer (`Labyrinth.topLayer`: a door's
 tutorial) drawn in a battle's frame would be under the battle's top canvas;
 no frame has both (the player cannot reach a door in a battle).
+
+### Phase 5's dungeon part (2026-12-11): the starters without `g`
+
+A floor's and a boss area's 3D no longer go through `g` (section 10, "Step
+B"; plan 10, "Results of phase 5's dungeon part"). Each takes a
+`BattleDrawState` from `g` at its frame's start (`Labyrinth._frame_state`,
+`BossBattleArea.draw`), the battle's twins carry that state on
+(`BattleManager.init_draw`, `draw_with`), the floor's weather's front pass
+and minimap go on in the state the battle leaves, and the starter hands it
+back to `g` at its 2D (`state_from_scene`). `BossBattleArea`'s weather
+(`battleBacks.*`, never run: no place has a `particles` entry) is deleted.
+
+**What the bridge still serves** (until plan 10's parts 3 to 6):
+
+* `Graphics`: the 2D twins' state and drawing (`show_ui`'s nodes in the
+  frame's 2D order, `show_fade`, `canvas_material`, the `place_*` twins,
+  `modelview_2d`, `screen_points`), the static text and fade states every
+  mode shares, the battle's included, and the boundary between a starter's
+  3D and its 2D: `state_for_scene` at a floor's and a boss area's frame
+  start and at the battle's top layer, `state_from_scene` at their 2D. The
+  floor's 2D (the mission, the dialog and card info, a door's tutorial) and
+  the battle's top layer are drawn through `g`, and what they leave is what
+  the next frame's 3D starts from (plan 10, "The facts of the dungeon
+  part"); a floor's first frame compiles its walls in the state the mode
+  before it left.
+* `GLBackend`: the canvas items and `show_ui`'s order; its 3D chunks have no
+  user any more (part 6 deletes them); `MAX_SURFACE_VERTS` (the floor's
+  object batches).
+* `Utils3D`: `calcDistance`, `createVector` (`EnemyMotion`). `Object2D` and
+  `Hideable`: the battle's parts and `Mission`.
+* Not the bridge's any more: the fog and light globals
+  (`LegacyMaterials.register_globals`, `set_lighting`, `set_fog`, set by a
+  floor's first frame through `LabyrinthRenderer.set_lighting` and read by
+  the floor's and the battle's 3D shader until the next floor's).
 
 ## 16. Input (phase 4.3)
 

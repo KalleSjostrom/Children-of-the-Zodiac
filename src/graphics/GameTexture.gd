@@ -4,8 +4,7 @@ extends RefCounted
 ##
 ## In this port a GameTexture also plays the role of the JOGL Texture class:
 ## getTexture() returns the GameTexture itself, so Java code such as
-## `ImageHandler.getTexture(n).getTexture().bind(g)` or
-## `Utils3D.draw3D(g, t.getTexture(), coords)` keeps working unchanged.
+## `ImageHandler.getTexture(n).getTexture().bind(g)` keeps working unchanged.
 
 var name := ""
 var texture: Texture2D

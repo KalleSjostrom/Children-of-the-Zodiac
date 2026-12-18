@@ -10,14 +10,9 @@ extends RefCounted
 ##  - 3D chunks are SubViewports rendering an ArrayMesh per batch; their
 ##    textures are composited into the canvas at the chunk's position.
 ## Batches inside a 3D chunk keep submission order via sorting_offset.
-##
-## Bridge (phase 2 step B, docs/ARCHITECTURE.md section 10): while the current
-## mode shows a 3D scene in the main viewport (a converted dungeon floor),
-## the frame's first 3D chunk, when nothing 2D was drawn before it, goes into
-## that scene instead of a SubViewport (SceneChunk, under scene_3d): the
-## legacy 3D drawn there (the weather's front pass, the minimap) shares the
-## depth buffer and the blending with the scene, as it shared one chunk with
-## the legacy walls.
+## Phase 5's dungeon part: no game mode draws 3D through the emulation any
+## more (the floors' and the boss areas' 3D, the minimap included, is their
+## scenes'); the 3D chunks are left for the bridge's deletion (plan 10).
 ##
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): a node of new
 ## code on a layer above LegacyLayer (a dialog box on UI, the fade on
@@ -43,15 +38,6 @@ var _cur_ci_xform := Transform2D.IDENTITY
 var _vp_pool: Array = []
 var _vp_used := 0
 var _cur_vp: Chunk3D = null
-
-## Bridge: the node of the scene that this frame's first 3D chunk goes into, set by the mode while it draws (Graphics.use_scene_3d);
-## null at the start of every frame.
-var scene_3d: Node3D = null
-var _scene_chunk: SceneChunk = null
-var _scene_chunk_used := false
-
-var _chunk_nodes := {} # show_node key -> [node, frame it was shown in]
-var _frame := 0
 
 # The frame's 2D order (show_ui): the parent of the canvas items of each level
 # (0: LegacyLayer's Canvas, then the canvas of each layer of new code), the
@@ -85,38 +71,7 @@ func _init(p_host: Node, canvas: CanvasItem = null, layers: Array[CanvasLayer] =
 		_level_layers.append(layer)
 	_premult_material = CanvasItemMaterial.new()
 	_premult_material.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
-	_register_globals()
-
-
-static var _globals_registered := false
-
-
-static func _register_globals() -> void:
-	if _globals_registered:
-		return
-	_globals_registered = true
-	var rs := RenderingServer
-	var vec4 := RenderingServer.GLOBAL_VAR_TYPE_VEC4
-	var f := RenderingServer.GLOBAL_VAR_TYPE_FLOAT
-	var defs := {
-		"gl_fog_color": [vec4, Vector4(0, 0, 0, 0)],
-		"gl_fog_params": [vec4, Vector4(0, 1, 0, 1)], # mode, density, start, end
-		"gl_light_model_ambient": [vec4, Vector4(0.2, 0.2, 0.2, 1)],
-		"gl_mat_ambient": [vec4, Vector4(0.2, 0.2, 0.2, 1)],
-		"gl_mat_diffuse": [vec4, Vector4(0.8, 0.8, 0.8, 1)],
-		"gl_mat_emission": [vec4, Vector4(0, 0, 0, 1)],
-	}
-	for i in 2:
-		defs["gl_light%d_pos" % i] = [vec4, Vector4(0, 0, 1, 0)]
-		defs["gl_light%d_amb" % i] = [vec4, Vector4(0, 0, 0, 1)]
-		defs["gl_light%d_dif" % i] = [vec4, Vector4(1, 1, 1, 1) if i == 0 else Vector4(0, 0, 0, 1)]
-		defs["gl_light%d_att" % i] = [vec4, Vector4(1, 0, 0, 0)] # const, lin, quad, enabled
-	for k in defs:
-		rs.global_shader_parameter_add(k, defs[k][0], defs[k][1])
-
-
-static func set_global(name: String, value) -> void:
-	RenderingServer.global_shader_parameter_set(name, value)
+	LegacyMaterials.register_globals()
 
 
 # ---------------------------------------------------------------------------
@@ -133,7 +88,6 @@ func free_all() -> void:
 
 
 func begin_frame() -> void:
-	_frame += 1
 	_start_drawing()
 
 
@@ -145,10 +99,6 @@ func _start_drawing() -> void:
 	for i in _vp_used:
 		_vp_pool[i].begin_frame()
 	_vp_used = 0
-	if _scene_chunk != null:
-		_scene_chunk.begin_frame()
-	_scene_chunk_used = false
-	scene_3d = null
 	_cur_kind = 0
 	_cur_ci = RID()
 	_cur_vp = null
@@ -164,22 +114,15 @@ func _start_drawing() -> void:
 func end_frame() -> void:
 	for i in _vp_used:
 		_vp_pool[i].end_frame()
-	if _scene_chunk != null:
-		if _scene_chunk_used:
-			_scene_chunk.end_frame()
-		else:
-			_scene_chunk.set_active(false)
 	for i in range(_vp_used, _vp_pool.size()):
 		_vp_pool[i].set_active(false)
 	for i in range(_ci_used, _ci_pool.size()):
 		RenderingServer.canvas_item_clear(_ci_pool[i])
-	_free_chunk_nodes()
 	_hide_ui_nodes()
 
 
 ## Discards everything drawn so far this frame (glClear of the color buffer);
-## the nodes of show_node shown so far stay this frame's, those of show_ui
-## are hidden unless shown again.
+## the nodes of show_ui are hidden unless shown again.
 func clear_frame() -> void:
 	_start_drawing()
 
@@ -301,17 +244,6 @@ func _hide_ui_nodes() -> void:
 func vp_3d() -> Chunk3D:
 	if _cur_kind == 2:
 		return _cur_vp
-	if _order == 0 and not _scene_chunk_used and is_instance_valid(scene_3d):
-		# Nothing 2D (and no node of show_ui) before it in this frame: the
-		# chunk is the scene's.
-		if _scene_chunk == null:
-			_scene_chunk = SceneChunk.new()
-		_scene_chunk.attach(scene_3d)
-		_scene_chunk_used = true
-		_cur_kind = 2
-		_cur_vp = _scene_chunk
-		_cur_2d_key = ""
-		return _scene_chunk
 	var vp: Viewport3D
 	if _vp_used < _vp_pool.size():
 		vp = _vp_pool[_vp_used]
@@ -328,51 +260,6 @@ func vp_3d() -> Chunk3D:
 	_cur_vp = vp
 	_cur_2d_key = ""
 	return vp
-
-
-## Bridge (the dungeon particles phase): a batch slot in the current 3D chunk
-## for a node of the scene that draws itself there (the weather's front pass
-## over a battle, a GPU particle system): the sorting offset its batch would
-## have, so that it is drawn after the batches before it and before the ones
-## after it. NAN when the current 3D chunk is not the scene's (a SubViewport
-## of its own, whose world the scene's nodes are not in).
-func reserve_scene_slot() -> float:
-	var chunk := vp_3d()
-	if chunk != _scene_chunk:
-		return NAN
-	return chunk.reserve_slot()
-
-
-## Bridge (the battle effects phase; phase 3's minimap): a node of new code
-## that draws itself in the current 3D chunk where the legacy drawing would
-## draw (the minimap's MinimapPart): the node of key, made with make the first
-## time, kept from frame to frame (moved along when the drawing lands in
-## another chunk), in a batch slot of the chunk (reserve_slot). A node not
-## shown in a frame is freed at its end. The key is an int or an array
-## (compared by value).
-func show_node(key: Variant, make: Callable) -> GeometryInstance3D:
-	var chunk := vp_3d()
-	var entry: Array = _chunk_nodes.get(key, [])
-	var node: GeometryInstance3D = entry[0] if not entry.is_empty() and is_instance_valid(entry[0]) else null
-	if node == null:
-		node = make.call()
-		chunk.parent.add_child(node)
-	elif node.get_parent() != chunk.parent:
-		node.get_parent().remove_child(node)
-		chunk.parent.add_child(node)
-	node.sorting_offset = chunk.reserve_slot()
-	_chunk_nodes[key] = [node, _frame]
-	return node
-
-
-## Frees the nodes of show_node that were not shown this frame.
-func _free_chunk_nodes() -> void:
-	for key: Variant in _chunk_nodes.keys():
-		var entry: Array = _chunk_nodes[key]
-		if entry[1] != _frame or not is_instance_valid(entry[0]):
-			if is_instance_valid(entry[0]):
-				entry[0].queue_free()
-			_chunk_nodes.erase(key)
 
 
 ## Forces the next 3D primitive to start in a fresh 3D chunk (fresh depth).
@@ -392,8 +279,6 @@ class Chunk3D extends RefCounted:
 	var instances: Array[MeshInstance3D] = []
 	var batches: Array = []
 	var used := 0
-	## Sorting offset of the first batch (later batches are drawn on top).
-	var base_offset := 0.0
 
 	func set_active(active: bool) -> void:
 		if not active:
@@ -424,12 +309,6 @@ class Chunk3D extends RefCounted:
 	func add_mesh(mesh: Mesh, xform: Transform3D) -> void:
 		batches.append({"mesh": mesh, "xform": xform})
 
-	## A batch that a node outside the chunk draws (GLBackend.reserve_scene_slot):
-	## the sorting offset it gets; the chunk draws nothing for it.
-	func reserve_slot() -> float:
-		batches.append({"slot": true})
-		return base_offset + float(batches.size() - 1) * 1000.0
-
 	func _instance(i: int) -> MeshInstance3D:
 		while instances.size() <= i:
 			var mi := MeshInstance3D.new()
@@ -442,11 +321,7 @@ class Chunk3D extends RefCounted:
 
 	func end_frame() -> void:
 		var i := 0
-		var slot := 0
 		for b in batches:
-			slot += 1
-			if b.has("slot"):
-				continue
 			var mi := _instance(i)
 			if b.has("mesh"):
 				mi.mesh = b.mesh
@@ -468,43 +343,13 @@ class Chunk3D extends RefCounted:
 				mi.mesh = am
 				mi.transform = Transform3D.IDENTITY
 			# Later batches are drawn on top: Godot sorts transparent objects by
-			# depth minus sorting_offset (a reserved slot counts as a batch).
-			mi.sorting_offset = base_offset + float(slot - 1) * 1000.0
+			# depth minus sorting_offset.
+			mi.sorting_offset = float(i) * 1000.0
 			mi.visible = true
 			i += 1
 		for j in range(i, instances.size()):
 			instances[j].visible = false
 		used = i
-
-
-## A 3D chunk in the current mode's 3D scene (GLBackend.scene_3d: a node with
-## the identity transform, in a world whose camera is at the origin, so the
-## batches' eye-space vertices are drawn as in a SubViewport chunk): its
-## batches are drawn after the scene's own instances (whose sorting offsets
-## are below 1e6).
-class SceneChunk extends Chunk3D:
-	const BASE := 1000000.0
-
-	func _init() -> void:
-		base_offset = BASE
-
-	## Moves the chunk to another node (a scene's; the pool of the old one is
-	## dropped: freed with its scene, or now).
-	func attach(node: Node) -> void:
-		if node == parent:
-			return
-		for mi in instances:
-			if is_instance_valid(mi):
-				mi.queue_free()
-		instances.clear()
-		parent = node
-
-	func set_active(active: bool) -> void:
-		if not is_instance_valid(parent):
-			instances.clear()
-			parent = null
-			return
-		super.set_active(active)
 
 
 ## A 3D chunk of its own: a SubViewport with a camera matching the original

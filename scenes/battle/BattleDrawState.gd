@@ -1,7 +1,8 @@
 class_name BattleDrawState
 extends RefCounted
 ## The render state a battle's drawing carries from part to part (phase 5's
-## battle part, docs/ARCHITECTURE.md section 15). The battle's parts (the
+## battle part, docs/ARCHITECTURE.md section 15), and a floor's and a boss
+## area's (phase 5's dungeon part: section 10). The battle's parts (the
 ## legacy twins) set their nodes' state from their own values: the transform
 ## (from the identity, or the row's or the card's: moved, turned, scaled),
 ## the texture, the colour. What one part leaves for the next, as the GL
@@ -11,11 +12,14 @@ extends RefCounted
 ## GEQUAL .01), the blending, the depth write an effect turns off, and the
 ## starter's lighting and fog (decision 8 keeps these pictures).
 ##
-## A frame of the battle's drawing takes the state the starter's drawing
-## left (BattleManager: Graphics.state_for_scene) and hands back what it
-## leaves (Graphics.state_from_scene): the starter is still a twin, and its
-## weather, minimap, mission and dialog drawn after the battle start from the
-## battle's colour, alpha test and text state, as before. The texts' sizes,
+## A frame of the battle's drawing is drawn in its starter's drawing state
+## (BattleManager.init_draw, draw_with: the floor's or the boss area's), and
+## the starter's drawing after it (the weather's front pass, the minimap)
+## goes on from the battle's colour, alpha test and text state, as before;
+## the starter's 2D (the mission, the dialog, the battle's top layer) is
+## still drawn through the GL emulation, which takes the state over at the
+## frame's 2D (Graphics.state_from_scene) and hands it to the next frame's
+## 3D (Graphics.state_for_scene). The texts' sizes,
 ## colours and fonts are Graphics' static text state, shared with every
 ## mode's texts (Graphics.setFontSize, setTextColor, text_color, font_bold).
 
@@ -154,7 +158,8 @@ func restore_attrib(saved: Dictionary) -> void:
 		set(key, saved[key])
 
 
-## The material of a 3D node drawn now (Graphics.render_state_3d's).
+## The material of a 3D node drawn now (as the legacy 3D drawing's:
+## LegacyMaterials.material_3d of render_state).
 func material() -> ShaderMaterial:
 	var tex: Texture2D = texture.getGodotTexture() if texture_on and texture != null else null
 	var cull := 0
@@ -171,7 +176,7 @@ func canvas_material() -> Material:
 	return LegacyMaterials.canvas_material(blend_dst == 1, _alpha_func_now(), alpha_ref)
 
 
-## The state of an EffectParticles3D drawn now (Graphics.render_state_3d's
+## The state of an EffectParticles3D drawn now (the legacy render state's
 ## dictionary: EffectParticles3D.show_state's "render").
 func render_state() -> Dictionary:
 	var tex: Texture2D = texture.getGodotTexture() if texture_on and texture != null else null

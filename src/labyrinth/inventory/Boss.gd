@@ -30,7 +30,7 @@ func activate(labyrinth):
 	pass # Not used by Boss
 
 
-func initDraw(gl):
+func initDraw():
 	pass # Not used by Boss
 
 
@@ -38,7 +38,7 @@ func initDraw(gl):
 ## care of by the battle. draw(gl, dir) is the inherited Inventory version.
 ## Checks in the database if the boss is alive or not.
 ## Bridge (phase 2 step B): a boss draws nothing.
-func place_view(g, dir = null):
+func place_view(_st: BattleDrawState, _dir = null):
 	return {"visible": false}
 
 
@@ -51,7 +51,7 @@ func getMapImage():
 	return null
 
 
-func drawInMap(g, x, y, angle):
+func place_in_map(_st: BattleDrawState, _mv: Transform3D, _x, _y, _angle, _out: Array):
 	pass
 
 

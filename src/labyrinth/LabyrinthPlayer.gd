@@ -142,9 +142,9 @@ func update(elapsedTime) -> void:
 		move(elapsedTime)
 
 
-## Turns the view of the given graphics to the players view.
-func lookAt(g) -> void:
-	camera.lookAt(g)
+## The player's view (Camera.view).
+func view() -> Transform3D:
+	return camera.view()
 
 
 ## Gets the direction (angle) that the player is looking in.

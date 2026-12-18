@@ -7,13 +7,16 @@ extends RefCounted
 ## images) was drawn as textured quads in immediate mode, either with a 2D
 ## orthographic projection (1024x768, y down) or a 3D perspective projection
 ## (gluPerspective(45, 4/3, 1, 75)). This class keeps the same GL state
-## machine semantics (current color, matrix stack, blend/alpha/depth state,
-## lights, fog, display lists) and hands finished primitives to GLBackend.
+## machine semantics (current color, matrix stack, blend/alpha/depth state)
+## and hands finished primitives to GLBackend. Phase 5's dungeon part: no
+## game mode draws 3D through it any more (the battle, the floors and the
+## boss areas draw from their own drawing state, BattleDrawState); the
+## lights and the fog, which only the floors set, are LegacyMaterials'.
 ##
 ## Java code that used the GL object directly (`GL2 gl = g.getGL();
 ## gl.glVertex3f(...)`) keeps working: getGL() returns this object, which
-## implements the gl* / glu* methods used by the game. Graphics.gl and
-## Graphics.glu also point to the active instance.
+## implements the gl* methods used by the game. Graphics.gl also points to
+## the active instance.
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -118,9 +121,8 @@ const GL_FALSE := 0
 # Static state (as in the Java class)
 # ---------------------------------------------------------------------------
 
-## The active Graphics (JOGL's GL / GLU objects map to it).
+## The active Graphics (JOGL's GL object maps to it).
 static var gl: Graphics
-static var glu: Graphics
 static var fadeMode := FADE_TO_BLACK
 static var fadeImageName := ""
 ## Java's Graphics.fadeImage etc. were BufferedImages; here they are Images.
@@ -164,11 +166,6 @@ var _alpha_ref := 1.0
 var _depth_mask := true
 var _cull_mode := GL_BACK
 var _bound: GameTexture = null
-var _attrib_stack: Array = []
-var _fog := {"mode": GL_EXP, "density": 1.0, "start": 0.0, "end": 1.0, "color": Color(0, 0, 0, 0)}
-var _lights: Array = []
-var _mat := {"ambient": Color(0.2, 0.2, 0.2, 1), "diffuse": Color(0.8, 0.8, 0.8, 1),
-	"specular": Color(0, 0, 0, 1), "emission": Color(0, 0, 0, 1), "shininess": 0.0}
 
 # Immediate mode buffers
 var _im_mode := -1
@@ -177,21 +174,10 @@ var _im_uv := PackedVector2Array()
 var _im_c := PackedColorArray()
 var _im_n := PackedVector3Array()
 
-# Bridge (phase 3 step B): the 3D primitives kept instead of drawn
-# (begin_capture_3d).
-var _capturing_3d := false
-var _captured_3d: Array = []
-
 
 func _init(p_backend: GLBackend = null) -> void:
 	backend = p_backend
 	gl = self
-	glu = self
-	for i in 8:
-		_lights.append({"pos": Vector4(0, 0, 1, 0), "ambient": Color(0, 0, 0, 1),
-			"diffuse": Color(1, 1, 1, 1) if i == 0 else Color(0, 0, 0, 1),
-			"specular": Color(1, 1, 1, 1) if i == 0 else Color(0, 0, 0, 1),
-			"att": Vector3(1, 0, 0)})
 	_loadFonts()
 	if fadeImage == null:
 		fadeImage = GraphicHelp.getImage(0.125, 0.125, Color.BLACK)
@@ -799,10 +785,6 @@ func setColorv(colors: Array, index: int) -> void:
 	glColor4f(colors[index], colors[index + 1], colors[index + 2], colors[index + 3])
 
 
-func clearColor(c: int) -> void:
-	glClearColor(c, c, c, 1)
-
-
 # ===========================================================================
 # Matrix helpers / state helpers of the Java class
 # ===========================================================================
@@ -991,8 +973,6 @@ func glIsEnabled(cap: int) -> bool:
 
 func _setCap(cap: int, on: bool) -> void:
 	_caps[cap] = on
-	if cap >= GL_LIGHT0 and cap <= GL_LIGHT7 or cap == GL_FOG:
-		_pushLightGlobals()
 
 
 func glBlendFunc(src: int, dst: int) -> void:
@@ -1036,10 +1016,6 @@ func glLineWidth(w: float) -> void:
 	pass
 
 
-func glClearColor(r: float, g: float, b: float, a: float) -> void:
-	RenderingServer.set_default_clear_color(Color(r, g, b, 1.0))
-
-
 func glClear(mask: int) -> void:
 	if backend == null:
 		return
@@ -1051,36 +1027,6 @@ func glClear(mask: int) -> void:
 
 func glGetError() -> int:
 	return GL_NO_ERROR
-
-
-func glPushAttrib(mask: int) -> void:
-	var st := {"caps": _caps.duplicate(), "color": _cur_color,
-		"blend": _blend_dst, "afunc": _alpha_func, "aref": _alpha_ref, "dmask": _depth_mask}
-	if mask & GL_LIGHTING_BIT:
-		# Light and material parameters, as in GL. They are global shader
-		# parameters here, so whatever is not restored lights every later
-		# frame (the black labyrinth after Demolish's spheres, COTZ-002).
-		st["lights"] = _lights.duplicate(true)
-		st["mat"] = _mat.duplicate()
-		st["lma"] = _light_model_ambient
-	_attrib_stack.append(st)
-
-
-func glPopAttrib() -> void:
-	if _attrib_stack.is_empty():
-		return
-	var st: Dictionary = _attrib_stack.pop_back()
-	_caps = st.caps
-	_cur_color = st.color
-	_blend_dst = st.blend
-	_alpha_func = st.afunc
-	_alpha_ref = st.aref
-	_depth_mask = st.dmask
-	if st.has("lights"):
-		_lights = st.lights
-		_mat = st.mat
-		_light_model_ambient = st.lma
-	_pushLightGlobals()
 
 
 # --- Colors, texture coordinates, normals ---
@@ -1160,149 +1106,12 @@ func glScalef(x: float, y: float, z: float) -> void:
 		_mv = _mv * Transform3D(Basis.from_scale(Vector3(x, y, z)), Vector3.ZERO)
 
 
-func getModelView() -> Transform3D:
-	return _mv
-
-
-func setModelView(t: Transform3D) -> void:
-	_mv = t
-
-
 func gluPerspective(fovy: float, aspect: float, zNear: float, zFar: float) -> void:
 	pass # The 3D camera always uses the game's single perspective.
 
 
 func gluOrtho2D(l: float, r: float, b: float, t: float) -> void:
 	pass
-
-
-# --- Lights, materials, fog ---
-
-func glLightfv(light: int, pname: int, params: Array, offset: int = 0) -> void:
-	var i := light - GL_LIGHT0
-	if i < 0 or i >= 8:
-		return
-	var L: Dictionary = _lights[i]
-	match pname:
-		GL_POSITION:
-			var p := Vector4(params[offset], params[offset + 1], params[offset + 2], params[offset + 3])
-			if p.w != 0.0:
-				var e := _mv * Vector3(p.x, p.y, p.z)
-				L.pos = Vector4(e.x * p.w, e.y * p.w, e.z * p.w, p.w)
-			else:
-				var d := _mv.basis * Vector3(p.x, p.y, p.z)
-				L.pos = Vector4(d.x, d.y, d.z, 0)
-		GL_AMBIENT:
-			L.ambient = _col(params, offset)
-		GL_DIFFUSE:
-			L.diffuse = _col(params, offset)
-		GL_SPECULAR:
-			L.specular = _col(params, offset)
-		GL_CONSTANT_ATTENUATION:
-			L.att.x = params[offset]
-		GL_LINEAR_ATTENUATION:
-			L.att.y = params[offset]
-		GL_QUADRATIC_ATTENUATION:
-			L.att.z = params[offset]
-	_pushLightGlobals()
-
-
-func glLightf(light: int, pname: int, value: float) -> void:
-	glLightfv(light, pname, [value], 0)
-
-
-func glMaterialfv(face: int, pname: int, params: Array, offset: int = 0) -> void:
-	match pname:
-		GL_AMBIENT:
-			_mat.ambient = _col(params, offset)
-		GL_DIFFUSE:
-			_mat.diffuse = _col(params, offset)
-		GL_AMBIENT_AND_DIFFUSE:
-			_mat.ambient = _col(params, offset)
-			_mat.diffuse = _col(params, offset)
-		GL_SPECULAR:
-			_mat.specular = _col(params, offset)
-		GL_EMISSION:
-			_mat.emission = _col(params, offset)
-		GL_SHININESS:
-			_mat.shininess = params[offset]
-	_pushLightGlobals()
-
-
-func glMaterialf(face: int, pname: int, value: float) -> void:
-	glMaterialfv(face, pname, [value], 0)
-
-
-func glLightModelfv(pname: int, params: Array, offset: int = 0) -> void:
-	if pname == GL_LIGHT_MODEL_AMBIENT:
-		_light_model_ambient = _col(params, offset)
-		_pushLightGlobals()
-
-
-var _light_model_ambient := Color(0.2, 0.2, 0.2, 1)
-
-
-func glFogf(pname: int, value: float) -> void:
-	match pname:
-		GL_FOG_MODE:
-			_fog.mode = int(value)
-		GL_FOG_DENSITY:
-			_fog.density = value
-		GL_FOG_START:
-			_fog.start = value
-		GL_FOG_END:
-			_fog.end = value
-	_pushLightGlobals()
-
-
-func glFogi(pname: int, value: int) -> void:
-	glFogf(pname, value)
-
-
-func glFogfv(pname: int, params: Array, offset: int = 0) -> void:
-	if pname == GL_FOG_COLOR:
-		_fog.color = _col(params, offset)
-		_pushLightGlobals()
-	else:
-		glFogf(pname, params[offset])
-
-
-static func _col(p: Array, o: int) -> Color:
-	var a: float = p[o + 3] if p.size() > o + 3 else 1.0
-	return Color(p[o], p[o + 1], p[o + 2], a)
-
-
-static func _v4(c: Color) -> Vector4:
-	return Vector4(c.r, c.g, c.b, c.a)
-
-
-func _pushLightGlobals() -> void:
-	GLBackend.set_global("gl_fog_color", _v4(_fog.color))
-	var mode := 0
-	if _fog.mode == GL_EXP2:
-		mode = 1
-	elif _fog.mode == GL_LINEAR:
-		mode = 2
-	GLBackend.set_global("gl_fog_params", Vector4(mode, _fog.density, _fog.start, _fog.end))
-	GLBackend.set_global("gl_light_model_ambient", _v4(_light_model_ambient))
-	GLBackend.set_global("gl_mat_ambient", _v4(_mat.ambient))
-	GLBackend.set_global("gl_mat_diffuse", _v4(_mat.diffuse))
-	GLBackend.set_global("gl_mat_emission", _v4(_mat.emission))
-	# The shader supports two lights: the first two enabled ones.
-	var slot := 0
-	for i in 8:
-		if slot >= 2:
-			break
-		if _caps.get(GL_LIGHT0 + i, false):
-			var L: Dictionary = _lights[i]
-			GLBackend.set_global("gl_light%d_pos" % slot, L.pos)
-			GLBackend.set_global("gl_light%d_amb" % slot, _v4(L.ambient))
-			GLBackend.set_global("gl_light%d_dif" % slot, _v4(L.diffuse))
-			GLBackend.set_global("gl_light%d_att" % slot, Vector4(L.att.x, L.att.y, L.att.z, 1))
-			slot += 1
-	while slot < 2:
-		GLBackend.set_global("gl_light%d_att" % slot, Vector4(1, 0, 0, 0))
-		slot += 1
 
 
 # --- Immediate mode ---
@@ -1402,9 +1211,6 @@ func _emitTriangles(v: PackedVector3Array, uv: PackedVector2Array, c: PackedColo
 		for i in v.size():
 			ev[i] = _mv * v[i]
 			en[i] = _mv.basis * n[i]
-		if _capturing_3d:
-			_capture_triangles(m, ev, uv, c, en)
-			return
 		backend.vp_3d().add_triangles(m, ev, uv, c, en)
 	else:
 		_emit2D(v, uv, c)
@@ -1455,11 +1261,10 @@ func _material3D() -> ShaderMaterial:
 	return backend.material_3d(render_state_3d())
 
 
-## Bridge (phase 2 step B, docs/ARCHITECTURE.md section 10): the render state
-## the next 3D primitive is drawn with (GLBackend.material_3d's key: the
-## bound texture, blending, depth test and write, face culling (0 none, 1
-## back, 2 front faces), lighting, fog, the alpha test), for scene nodes that
-## stand in for legacy 3D drawing (DungeonScene).
+## The render state the next 3D primitive is drawn with
+## (LegacyMaterials.material_3d's key: the bound texture, blending, depth
+## test and write, face culling (0 none, 1 back, 2 front faces), lighting,
+## fog, the alpha test).
 func render_state_3d() -> Dictionary:
 	var tex := _texForDraw()
 	var cull := 0
@@ -1481,22 +1286,14 @@ func render_state_3d() -> Dictionary:
 	}
 
 
-## Bridge (phase 2 step B): the current normal and texture coordinate, which
-## the next vertex takes (glNormal3f, glTexCoord2f).
-func current_normal() -> Vector3:
-	return _cur_normal
-
-
-func current_tex_coord() -> Vector2:
-	return _cur_uv
-
-
-## Bridge (phase 5's battle part, docs/ARCHITECTURE.md section 15): the GL
-## state a scene's own drawing takes over from the legacy drawing before it
-## (a battle's: BattleDrawState.from), and hands back after it
-## (state_from_scene): the modelview and the projection, the colours, the
-## texture coordinate and normal, the bound texture, the caps, blending, the
-## alpha test, the depth write, the cull mode and startText's state.
+## Bridge (phase 5's battle and dungeon parts, docs/ARCHITECTURE.md sections
+## 10 and 15): the GL state a scene's own drawing takes over from the legacy
+## drawing before it (BattleDrawState.from: a floor's and a boss area's 3D
+## at their frame's start, a battle's top layer among the starter's 2D),
+## and hands back after it (state_from_scene): the modelview and the
+## projection, the colours, the texture coordinate and normal, the bound
+## texture, the caps, blending, the alpha test, the depth write, the cull
+## mode and startText's state.
 func state_for_scene() -> Dictionary:
 	return {"view": _mv, "proj_3d": _proj3d, "color": _cur_color, "grey": color, "uv": _cur_uv,
 		"normal": _cur_normal, "texture": _bound, "texture_on": _caps.get(GL_TEXTURE_2D, true),
@@ -1508,9 +1305,10 @@ func state_for_scene() -> Dictionary:
 		"text_started": textStarted, "text_alpha": _textAlpha, "fade_color": _fadeColor}
 
 
-## Bridge (phase 5's battle part): the state a scene's own drawing leaves
-## (state_for_scene's keys but the modelview and the projection), for the
-## legacy drawing after it.
+## Bridge (phase 5's battle and dungeon parts): the state a scene's own
+## drawing leaves (state_for_scene's keys but the modelview and the
+## projection), for the legacy drawing after it (a floor's and a boss
+## area's 2D).
 func state_from_scene(st: Dictionary) -> void:
 	_cur_color = st.color
 	color = st.grey
@@ -1531,67 +1329,6 @@ func state_from_scene(st: Dictionary) -> void:
 	_caps[GL_FOG] = st.fog
 	textStarted = st.text_started
 	_textAlpha = st.text_alpha
-
-
-## Bridge (phase 2 step B): this frame's legacy 3D drawing goes into node, a
-## node of the current mode's 3D scene, until the first 2D drawing
-## (GLBackend.scene_3d).
-func use_scene_3d(node: Node3D) -> void:
-	if backend != null:
-		backend.scene_3d = node
-
-
-## Bridge (the dungeon particles phase): the sorting offset of a batch slot
-## in the current 3D chunk, for a node of the scene that draws itself where
-## the legacy drawing would draw (GLBackend.reserve_scene_slot); NAN when the
-## chunk is not the scene's.
-func reserve_scene_slot() -> float:
-	if backend == null or not _proj3d:
-		return NAN
-	return backend.reserve_scene_slot()
-
-
-## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): from
-## begin_capture_3d to end_capture_3d the 3D primitives are kept instead of
-## drawn, for nodes that draw them where they would have been drawn (the
-## minimap's MinimapPart, through show_node): batched as GLBackend's chunks
-## batch them (Chunk3D.add_triangles: consecutive triangles of one material
-## are one batch), in eye space as _emitTriangles transforms them.
-func begin_capture_3d() -> void:
-	_capturing_3d = true
-	_captured_3d = []
-
-
-## The batches kept since begin_capture_3d: {"mat", "v", "uv", "c", "n"} each,
-## in drawing order.
-func end_capture_3d() -> Array:
-	_capturing_3d = false
-	var batches := _captured_3d
-	_captured_3d = []
-	return batches
-
-
-func _capture_triangles(m: Material, v: PackedVector3Array, uv: PackedVector2Array,
-		c: PackedColorArray, n: PackedVector3Array) -> void:
-	if not _captured_3d.is_empty():
-		var last: Dictionary = _captured_3d.back()
-		if last.mat == m and last.v.size() + v.size() < GLBackend.MAX_SURFACE_VERTS:
-			last.v.append_array(v)
-			last.uv.append_array(uv)
-			last.c.append_array(c)
-			last.n.append_array(n)
-			return
-	_captured_3d.append({"mat": m, "v": v, "uv": uv, "c": c, "n": n})
-
-
-## Bridge (the battle effects phase; phase 3's minimap): the node of key that
-## draws itself in the current 3D chunk where the legacy drawing would draw
-## (GLBackend.show_node; make makes it the first time); null in 2D. The key
-## is an int (the minimap's parts) or an array.
-func show_node(key: Variant, make: Callable) -> GeometryInstance3D:
-	if backend == null or not _proj3d:
-		return null
-	return backend.show_node(key, make)
 
 
 ## Bridge (phase 3 step B, docs/ARCHITECTURE.md section 12): the node of new
@@ -1741,36 +1478,3 @@ func place_with_shadow(c = null) -> Array[Color]:
 	var line := text_color(1.0)
 	setColor(color)
 	return [shadow, line]
-
-
-# --- GLU ---
-
-func gluNewQuadric():
-	return null
-
-
-func gluDisk(quad, inner: float, outer: float, slices: int, loops: int) -> void:
-	var tex_was: bool = _caps.get(GL_TEXTURE_2D, true)
-	glBegin(GL_TRIANGLES)
-	for i in slices:
-		var a0 := TAU * i / slices
-		var a1 := TAU * (i + 1) / slices
-		var p0o := Vector2(cos(a0), sin(a0)) * outer
-		var p1o := Vector2(cos(a1), sin(a1)) * outer
-		var p0i := Vector2(cos(a0), sin(a0)) * inner
-		var p1i := Vector2(cos(a1), sin(a1)) * inner
-		glNormal3f(0, 0, 1)
-		glVertex3f(p0i.x, p0i.y, 0)
-		glVertex3f(p0o.x, p0o.y, 0)
-		glVertex3f(p1o.x, p1o.y, 0)
-		if inner > 0:
-			glVertex3f(p0i.x, p0i.y, 0)
-			glVertex3f(p1o.x, p1o.y, 0)
-			glVertex3f(p1i.x, p1i.y, 0)
-	glEnd()
-
-
-## Shader program calls of the original labyrinth bump mapping experiment are
-## no-ops in this port.
-func glUseProgram(program: int) -> void:
-	pass

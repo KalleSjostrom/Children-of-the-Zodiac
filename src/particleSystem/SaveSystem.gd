@@ -39,35 +39,36 @@ func update():
 	gpu_updates += 1
 
 
-## Bridge (phase 2 step B and the dungeon particles phase): the legacy
-## draw(g, dir) without the drawing, the state the save point's
+## Phase 2 step B, the dungeon particles phase and phase 5's dungeon part:
+## the legacy draw(g, dir) as a twin, the state the save point's
 ## SaveParticles3D takes (DungeonSavePoint): "gpu",
 ## "seed", "center" (x, z), "running" (updated since the last placing),
 ## "shown" (the facing is in a quadrant that draws and not
-## --hide-particles), "facing" (the player's integer angle) and the GL
-## "state" (alpha test, fog). The same GL state changes as the drawing, and
-## the texture coordinate its last quad leaves; the colour stays (the last
-## particle's colour is not known here; lit objects ignore it and the
-## weather sets its own).
-func place_particles(g, dir) -> Dictionary:
+## --hide-particles), "facing" (the player's integer angle) and the
+## "state" (BattleDrawState.render_state: the alpha test, fog). The same state
+## changes in the floor's drawing state st as the drawing, and the texture
+## coordinate its last quad leaves; the colour stays (the last particle's
+## colour is not known here; lit objects ignore it and the weather sets its
+## own).
+func place_particles(st: BattleDrawState, dir) -> Dictionary:
 	if not hasInited:
 		tex = ImageHandler.getTexture(particleTexture).getTexture()
 		hasInited = true
-	g.setBlendFunc(Graphics.GL_ONE)
-	g.setAlphaTestEnabled(true)
-	g.setAlphaFunc(0)
-	tex.bind(g.getGL())
-	var st: Dictionary = g.render_state_3d()
+	st.set_additive(true)
+	st.alpha_test = true
+	st.set_alpha_greater(0)
+	st.texture = tex
+	var state: Dictionary = st.render_state()
 	var drawn := true
 	if (dir > -135 and dir < -45) or (dir > -45 and dir < 45): # 0, 1
-		g.glTexCoord2f(0, 1)
+		st.uv = Vector2(0, 1)
 	elif (dir > 45 and dir < 135) or dir > 135 or dir < -135: # 2, 3
-		g.glTexCoord2f(1, 0)
+		st.uv = Vector2(1, 0)
 	else:
 		drawn = false
-	g.setBlendFunc(Graphics.GL_ONE_MINUS_SRC_ALPHA)
-	g.setAlphaFunc(0.1)
+	st.set_additive(false)
+	st.set_alpha_greater(0.1)
 	var running := gpu_updates > 0
 	gpu_updates = 0
 	return {"gpu": true, "seed": gpu_seed, "center": gpu_center, "running": running,
-		"shown": drawn and not Main.hide_particles, "facing": dir, "state": st}
+		"shown": drawn and not Main.hide_particles, "facing": dir, "state": state}

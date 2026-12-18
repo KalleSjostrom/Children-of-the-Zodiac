@@ -120,8 +120,8 @@ const KNOBS := [
 ## The drifting fog's wind (drift_fog.gdshader), times drift_wind.
 const DRIFT_WIND := Vector3(0.35, 0.02, 0.15)
 ## The embers' sorting offset: after the floor's objects and weather
-## (DungeonScene.SORT_STEP slots), before GLBackend's batches in the scene
-## (the minimap, a battle: from 1e6).
+## (DungeonScene.SORT_STEP slots), before the floor's 3D after them (the
+## minimap: DungeonScene.AFTER_BASE) and a battle's world layer (both 1e6).
 const EMBERS_SORTING_OFFSET := 900000.0
 
 ## The floor's map (DungeonScene.map_name) and its defaults: the settings'
@@ -566,9 +566,9 @@ func _material(tex: Texture2D, look_set: String) -> Material:
 func view_shown(scene: DungeonScene, camera: Transform3D) -> void:
 	if _embers != null:
 		_embers.position = camera.origin
-	# The legacy 3D drawing at the camera (the minimap, a battle's enemies
-	# and cards) casts no shadows from the torch.
-	for c in scene.legacy_root().get_children():
+	# The floor's 3D after its objects at the camera (the minimap) casts no
+	# shadows from the torch.
+	for c in scene.after_root().get_children():
 		var g := c as GeometryInstance3D
 		if g != null and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -1,14 +1,15 @@
 class_name MinimapPart
 extends MeshInstance3D
 ## A part of the labyrinth's minimap drawn with one material (phase 3; the
-## default since phase 4.4's closing; docs/ARCHITECTURE.md section 12): the two dark
-## disks, the compass, the visited cells of one image, the yellow arrow. The legacy MapRenderer stays
-## in charge (its slide, the cells, the angle) and makes its drawing's GL
-## state changes and geometry; its primitives are kept instead of drawn
-## (Graphics.begin_capture_3d) and each batch is one of these nodes, in the
-## frame's 3D chunk where the batch would have been drawn (Graphics.show_node:
-## the floor's world, or a battle's SubViewport after its 2D), at the camera's
-## origin, so its eye-space vertices are drawn as the legacy batches were.
+## default since phase 4.4's closing; docs/ARCHITECTURE.md section 12): the
+## two dark disks, the compass, the visited cells of one image, the yellow
+## arrow. The legacy MapRenderer stays in charge (its slide, the cells, the
+## angle); its twin (MapRenderer.place, phase 5's dungeon part) makes the
+## batches its drawing's primitives were, and each batch is one of these
+## nodes where it would have been drawn (the floor's scene after its own
+## instances, DungeonScene.show_after, or over a battle in the battle's last
+## layer), at the camera's origin, so its eye-space vertices are drawn as the
+## legacy batches were.
 
 
 func _init() -> void:

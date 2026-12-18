@@ -1,12 +1,14 @@
 class_name BossBattleArea
 extends GameMode
-## Port of battle.BossBattleArea: a game mode that only holds a (boss) battle,
-## optionally with a battle background weather system. Implements the
-## BattleStarter interface (duck typed).
+## Port of battle.BossBattleArea: a game mode that only holds a (boss) battle.
+## Implements the BattleStarter interface (duck typed).
+##
+## Port note: the Java area also ran a background weather (its "particles"
+## entry, battleBacks.*); no place has one, and it is removed (phase 5's
+## dungeon part).
 
 var dialog = null
 var card = null
-var weatherSystem = null
 var bm = null
 var subGameModeInitiated: bool = false
 
@@ -16,19 +18,11 @@ func init(name, lab = null, hinders = null):
 	var info = name
 	initGameMode(info, Values.DETECT_ALL)
 	enterBattle(info)
-	fixWeather(info.get("particles"))
 	logicLoading = false
 
 
-func fixWeather(name):
-	if name != null:
-		weatherSystem = ClassRegistry.newInstance("battleBacks." + str(name))
-
-
-## Updates the weather and the battle.
+## Updates the battle.
 func update(elapsedTime: float):
-	if weatherSystem != null:
-		weatherSystem.update()
 	bm.update(elapsedTime)
 	super.update(elapsedTime)
 
@@ -100,11 +94,18 @@ func exit(next = null, fadeBattleMusic = null):
 		super.exit(Values.EXIT)
 
 
-## Draws the weather, the battle and the dialog.
+## Draws the battle and the dialog. Phase 5's dungeon part: the battle's 3D
+## in the area's drawing state (BattleDrawState: the area draws nothing else
+## in 3D), from what the frame's start, the area's 2D of the frame before and
+## the modes before left (still g's: the area's 2D, the dialog and the
+## battle's top layer, is drawn through g, from the state the battle leaves).
 func draw(g, alpha = null):
-	if weatherSystem != null:
-		weatherSystem.draw(g, false)
-	drawExtra(g, false)
+	var st := BattleDrawState.from(g.state_for_scene())
+	if not subGameModeInitiated:
+		bm.init_draw(st)
+		subGameModeInitiated = true
+	bm.draw_with(st)
+	g.state_from_scene(st.to_dict())
 
 	GameEventListener.set2DNow(g)
 	if dialog != null:
@@ -113,20 +114,9 @@ func draw(g, alpha = null):
 		if card != null:
 			DeckPage.drawCardInfo(g, card, 530)
 	g.push()
-	drawExtra(g, true)
+	bm.drawTopLayer(g)
 	g.pop()
 	super.draw(g)
-
-
-## Draws the battle (initiating the drawing the first time).
-func drawExtra(g, topLayer):
-	if not subGameModeInitiated:
-		bm.initDraw(g)
-		subGameModeInitiated = true
-	if topLayer:
-		bm.drawTopLayer(g)
-	else:
-		bm.draw(g)
 
 
 func setNextPlace(next):

@@ -8110,13 +8110,74 @@ from the code):
   and `Mission`. `GameTexture`, `bind` (legacy drawing) and
   `getGodotTexture` (every node).
 
+**The facts of the dungeon part** (2026-12-11,
+`docs/phase5_dungeons_prompt.md`; from the code of c0bd07ba and a probe of
+it, `[cov]` prints of `g`'s state at a floor's and a boss area's frame
+start, walls' compile, 3D end and frame end over the 285 cases on a floor
+or in a boss area: 316,739 frames):
+
+* **The floor's twins and their `g` calls** (657 non-comment `g.` calls
+  in 83 files of `src/`, `scenes/` and `proto/` at the start, counted
+  as for 10's facts): `Labyrinth` 30 (the frame's state; at the first
+  frame `clearColor` and the walls' compile state, `render_state_3d`,
+  `getCurrentColor`, `current_normal` and `current_tex_coord`, then the
+  state the walls leave set back; `use_scene_3d` and `getModelView` for
+  the scene's eye; the battle between `push`/`pop`;
+  `reserve_scene_slot` for the weather over a riddle; the 2D);
+  `LabyrinthRenderer` 4 (the fog, two lights, an unused third, the
+  material: `Graphics`' fog and light state, pushed as `LegacyMaterials`'
+  global shader parameters); `Camera` 3 (`lookAt`: a rotation and a
+  translation with the shake, read back as the scene's eye); the
+  inventory's objects 8 and the save points 9 and the weather 10
+  (`render_state_3d` after their blend and alpha-test changes, the bound
+  texture, the colour, a texture coordinate as the direction flag); the
+  minimap 19 in `MapRenderer` plus `LabyrinthMap.draw2` and
+  `Node.drawInSmallMap` (`begin_capture_3d`, `Utils3D.draw3D` and two
+  `gluDisk`s captured as triangles each frame into `MinimapPart`s by
+  `show_node`); the missions 15 (2D); the boundary in `BattleManager.draw`
+  6 (`state_for_scene`, `state_from_scene`).
+* **A boss area's:** `BossBattleArea.draw` 3 (the colour, `push`/`pop`
+  around the battle's top layer) around the battle, whose boundary is
+  `BattleManager.draw`'s. Its weather (`fixWeather`, `drawExtra`,
+  `battleBacks.*` 8 calls) never runs: no place has a `particles` entry.
+* **What flows from part to part** (the probe):
+  * into the battle: the floor's state after its 3D and back weather:
+    the alpha test (516/518, ref 0, 0.1 or 0.01: the weather's or a save
+    point's last), the fog on floors with fog (3,679 of 63,433 battle
+    frames), unlit, depth write and culling on;
+  * into the floor's 2D (its 3D's end): the minimap arrow's colour
+    (1, .85, 0, 1) in every floor frame, its texture and alpha test, the
+    depth test and write off, the fog on in 99,707 frames;
+  * from the 2D into the next frame's 3D (each frame: 3D end against the
+    next start): the colour (white, or a text's fading alpha), the
+    texture, the text alpha; the depth test and write and the projection
+    come back from the frame's start, the lighting from the floor's last
+    `setLightEnabled(true)`. A boss area: the same, with the battle's top
+    layer's leftovers;
+  * a floor's first frame (327 entries in 278 cases): its walls are
+    compiled in the state the mode drawn before left, 10 distinct compile
+    states (alpha function 515/516 with ref 1, 0.1, 0.02 or 0; white or
+    the previous floor's arrow yellow; the bound texture);
+  * so, while the floor's 2D is drawn through `g`, a floor's and a boss
+    area's frame start from `g`'s state and their 3D's end goes back to
+    it; between the floor and the battle nothing needs `g`.
+* **What parts 3 to 6 still need after this part:** of `Graphics` the
+  2D twins' state and drawing (the `place_*` twins, `canvas_material`,
+  `show_ui`, `show_fade`, the text and fade states, `modelview_2d`,
+  `screen_points`), `state_for_scene`/`state_from_scene` at the floor's
+  and the boss area's 2D and the battle's top layer, and
+  `render_state_3d` inside it; of `GLBackend` the canvas items,
+  `show_ui`'s order, `MAX_SURFACE_VERTS` (the floor's batches) and the 3D
+  chunks with no 3D user left (part 6); of `Utils3D` `calcDistance` and
+  `createVector` (`EnemyMotion`).
+
 **The division** (each part a prompt, its facts first; sizes as in 14):
 
 | Part | What | Size | Decisions |
 |---|---|---|---|
 | 1 | The battle's drawing (done: plan 9.4, "Results of phase 5's battle part") | L | 2 and 3 of `docs/phase5_prompt.md` |
-| 2 | The dungeons' 3D on the battle's pattern (a drawing state, the scene places the nodes): `Labyrinth`'s floor, the minimap (legacy 3D captured each frame today), the inventory's objects, the weather's and the save points' state, a boss area (its weather, `battleBacks.*`, is dead code: deleted); the battle then takes its state from the floor's, not from `g` (about 130 calls) | M | the minimap's nodes (the look kept); the battle's boundary; the floor's 2D (the mission, the dialog, a door's tutorial) left to part 3 |
-| 3 | The UI's order without the bridge: a helper that places a mode's UI and Transition nodes in drawing order (as `BattleLayers`' canvas does), the text and fade states out of `Graphics`, the dialog family, the fades and the overlays (`GameCore`, the mission) | M | where the order lives (a helper per mode or one shared); the text state's home |
+| 2 | The dungeons' 3D on the battle's pattern (done: "Results of phase 5's dungeon part", below): `Labyrinth`'s floor, the minimap, the inventory's objects, the weather's and the save points' state, a boss area (its weather, `battleBacks.*`, dead code: deleted); the battle takes its state from the floor's, not from `g` | M | the minimap's nodes (the look kept); the battle's boundary; the floor's 2D (the mission, the dialog, a door's tutorial) left to part 3 |
+| 3 | The UI's order without the bridge: a helper that places a mode's UI and Transition nodes in drawing order (as `BattleLayers`' canvas does), the text and fade states out of `Graphics`, the dialog family, the fades and the overlays (`GameCore`, the mission); a floor's and a boss area's 2D and the battle's top layer on their drawing state, so `state_for_scene` and `state_from_scene` go (`docs/phase5_ui_order_prompt.md`) | M | where the order lives (a helper per mode or one shared); the text state's home; the frames the order's reset changes (12); the drawing state between frames and modes (the dungeon part's facts); `BattleDrawState`'s name |
 | 4 | The 2D twins on part 3's pattern: the menu, the stores, the riddles, the title and the game over, the villages' and the cutscenes' 2D (a cutscene's zoom: `modelview_2d`, `screen_points`), the world map and the airship (about 470 calls) | L (two prompts if one session cannot check it: the menu; the rest) | a cutscene's zoom on the nodes |
 | 5 | The frame: `Game` and `Music` in their own `_process`, `update(ms)` to `_process(delta)`, `originalFrameStep` | M | the processing order (priorities); the parity runs' fixed step and game clock |
 | 6 | The deletion: `Graphics.gd`, `GLBackend.gd`, `Utils3D`, `Object2D`, `GameTexture`'s `bind`; `PORTING.md` historical | S | none |
@@ -8124,6 +8185,69 @@ from the code):
 Parts 2 and 3 need no order between them; 4 after 3; 5 after the last
 twin is gone or beside it (it has no picture-free check of its own: the
 parity runs keep their fixed step); 6 last.
+
+**Results of phase 5's dungeon part** (2026-12-11,
+`docs/phase5_dungeons_prompt.md`; its three decisions confirmed by running
+it: the minimap's parts from a drawing state, the battle's boundary, the
+floor's 2D left to part 3):
+
+* **Built** (no new file): a floor's and a boss area's 3D carry a
+  `BattleDrawState` (`Labyrinth.init_scene_3d`, `show_scene`,
+  `show_weather`, `_frame_state`, `_draw_battle`; `BattleManager.init_draw`
+  and `draw_with`). `MapRenderer` 86 → 152 lines: `place` builds the
+  minimap's batches with the legacy arithmetic (`gluDisk`'s vertices, the
+  quads' triangles, same-material batches merged) and `show_map` shows
+  them. `DungeonScene` 344 → 396: the nodes after its instances
+  (`begin_after`, `after_slot`, `show_after`, `end_after`: the minimap's
+  parts, the weather over a riddle). `LegacyMaterials` 231 → 296: the fog
+  and light globals (`register_globals`, `set_lighting`, `set_fog`), set by
+  `LabyrinthRenderer.set_lighting` at a floor's first frame. `Camera.view`
+  (a `Transform3D`).
+* **Deleted:** `src/battleBacks/` (4 files, 193 lines) and `BossBattleArea`'s
+  weather; from `Graphics` `use_scene_3d`, `reserve_scene_slot`,
+  `begin_capture_3d`, `end_capture_3d`, `show_node`, `current_normal`,
+  `current_tex_coord`, the light, material and fog calls and state,
+  `gluNewQuadric`, `gluDisk`, `clearColor`, `glPushAttrib`, `glPopAttrib`,
+  `getModelView`, `setModelView`, `glUseProgram` (1,776 → 1,480 lines);
+  from `GLBackend` the scene chunk (`scene_3d`, `SceneChunk`,
+  `reserve_slot`), `show_node` and the globals (551 → 396); `Utils3D.draw3D`
+  and its helpers (87 → 20); `Hideable.translate`,
+  `GameEventListener.set3DNow`, `render_test.gd`'s 3D.
+* **Changed:** the inventory's objects, the save points and the weather
+  (`place_view`, `place_particles` take the state), `LabyrinthMap.place2`,
+  `LabyrinthNode.place_in_small_map`, `Inventory.place_in_map`,
+  `DungeonQuads` (records the state's colour, normal and texture
+  coordinate). Over `src/`, `scenes/`, `proto/` and `render_test.gd` (46
+  files): 670 lines added, 1,275 removed. `g.` calls: 657 in 83 files →
+  561 in 66 (counted as above). What the dungeons keep: `Labyrinth` 9 (the
+  frame's start state and the 2D), `BossBattleArea` 5, `drawTopLayer`'s 2,
+  the missions 15, the menu's map page (`LabyrinthNode.place_in_map` 9,
+  `LabyrinthMap.place_map` 7).
+* **What the plan had wrong.** Decision 2's "`state_for_scene` and
+  `state_from_scene` go" holds between the floor and the battle only: the
+  floor's 2D (decision 3, on `g`) leaves colour, texture and alpha test the
+  next frame's 3D starts from, and a floor's first frame compiles its walls
+  in the state the mode before it left (the facts above). So both stay at a
+  floor's and a boss area's frame start and 2D, and at the battle's top
+  layer, until part 3. Decision 3's riddle weather slot did not stay
+  `reserve_scene_slot`: with the bridge's scene chunk gone, the minimap's
+  parts and the slot share the scene's after-slots (`after_slot`); part 4
+  has nothing left of it. Part 2's "about 130 calls" was 96 net. 10's "what
+  the legacy classes still serve": the fog and light globals are no longer
+  the bridge's, and `GLBackend`'s 3D chunks have no user left (part 6).
+  `BattleDrawState` is the floors' state too (a rename: part 3's decision).
+* **Parity** (tolerance 0): the baseline `p5dbase` (the 285 floor cases
+  with `--battle-log` on c0bd07ba) equals `p5after` (8,047 shots, 2,599
+  events; the logs the same but one case's audio-device lines); the work
+  run `p5dwork` equals it in every shot and event, with the same script,
+  error and leak lines. The final run (`p5dafter`, every case with
+  `--battle-log`) has every one of the 11,656 shots identical to `p5after`,
+  the same 2,621 battle-log events at the same game times with the same
+  draws, the same script, error and exit leak lines in every case (3, 2,421
+  and 16) and the same whole logs. `tools/check.sh`: 519 scripts, 0
+  failed. The normal runs (`out/_work/p5_normal.sh`, `--verbose`): exit 0,
+  no script error, no node leaked; the game-over runs' exit leaks as part
+  7's (the console-cast cards').
 
 ## 11. Testing and tooling
 
@@ -8562,6 +8686,12 @@ parity runs keep their fixed step); 6 last.
    *Phase 5's battle part:* the look kept without the bridge: the battle's
    3D takes `LegacyMaterials`' shader (GLBackend's, moved) keyed by the
    battle's drawing state, the starter's lighting and fog included (9.4).
+   *Phase 5's dungeon part (2026-12-11, confirmed by running its prompt):*
+   the look kept without the bridge: the floor's lights, material and fog
+   are `LegacyMaterials`' global shader parameters, set by a floor's first
+   frame (`LabyrinthRenderer.set_lighting`), and the floor's objects,
+   weather, save points and minimap take that shader keyed by the floor's
+   drawing state (10, "Results of phase 5's dungeon part").
 3. **Step C timing:** accept changes in movement and collision feel (and fix
    the speed TODOs) right after step B, or only after every mode is on
    scenes. *Since the closing of phase 4.4 (2026-11-22) every mode is through
@@ -8734,6 +8864,12 @@ parity runs keep their fixed step); 6 last.
    the battle's last layer through the battle's scene, and the top layer is
    the scene's canvas last on UI (9.4, "Results of phase 5's battle part").
    The info texture stays the legacy Image (`GraphicHelp`: not GL).
+   *Applied in phase 5's dungeon part (2026-12-11, confirmed by running its
+   prompt):* the minimap's look kept, its parts built from the floor's
+   drawing state (the same batches, no capture); the starter's 3D after the
+   battle as the battle part left it; the floor's 2D (the mission, the
+   dialog and card info, a door's tutorial) on `g` and `show_ui` until the
+   UI part (10, part 3).
 
 ## 14. Suggested order and size
 
@@ -8751,7 +8887,7 @@ Sizes are relative: S ≈ a focused session, XL ≈ many sessions.
 | 4.2 | Title, game over, mini-games, stores, menu. *Done through step B (9.2: the pilot, the menu, the stores and the mini-games, one session each) and closed (9.2, "Closing phase 4.2").* | L | 3 | — |
 | 4.3 | Input, audio, saves, `Game` autoload. *Prepared (9.3). Part 1, the input wrapper, done and closed (9.3, "Results of the input wrapper": the InputMap's actions, the devices fed from them, AutoPlay through `Input.parse_input_event`; `--legacy=input` and the old layouts removed). Part 2, the `Game` autoload, done (9.3, "Results of the Game autoload": the Organizer's state and rules in the autoload `Game`, main.bank's places in `PlaceRegistry`, the 49 calls through it; `Organizer.gd` and `GameModeQueue.gd` deleted). Part 3, audio, done (9.3, "Results of the audio part": the autoload `Music` and `MusicTrack`, the gapless intro to loop, the fades every frame on the original's steps, the Music and SFX buses, the audio log; `OggStreamer.gd` deleted). Part 4, saves, done (9.3, "Results of the saves part": the text kept with a schema, `docs/SAVES.md`, a version line and a round-trip check, `tools/saves/`; `Save.crypt` deleted): phase 4.3 is done; "Prepared after the saves part" recommends step C of the battle next.* | M | any time after 0; the autoload is best after 4.2 | 5; step C (the input wrapper) |
 | 4.4 | Battle, cards, effects. *The pilot, the battle's 2D top layer, done through step B (9.4: the result and spoils screens, the level-up bars, an enemy's red flash, the legend's icons); the rollout, the battle's 3D: part 1, the enemy, done through step B (9.4: `EnemyView` in its chunk's slot; the floor's walls drawn in a fixed order); part 2, the info panels, done through step B (9.4: a `PanelQuad` per legacy batch in its slot); part 3, the deck, the hand and the legend's gradient, done through step B (9.4: `PanelQuad`s in their slots, the merges through `Utils3D.show_quad`); part 4, the texts among the chunks with the attack's background and the enemy's card, done through step B (9.4: UI nodes in the frame's 2D order, `ShadowText`, `MenuText` and `AttackTexts`; `PanelQuad`s); part 5, the card effects that are not particles, done through step B (9.4: `PanelQuad`s in their slots, the spheres' triangles captured and merged as before); closed (9.4, "Results of the closing": the exit-crash fix, the minimap's node as the default, the party's red screen as a node, the fifteen flags and their legacy drawing removed). Step C of the battle (decided 2026-12-03: decisions 3, 6 and 8): part 1 done (9.4, "Results of step C's part 1": the facts, the target layout and the order of the parts, the battle log `--battle-log` as the check, `BattleScene`, the slides as `Slide` nodes); part 2 done (9.4, "Results of step C's part 2": the texts' lives as `RisingText` nodes, every shot, log line and battle-log event the same); parts 3 and 4 done (9.4, "Results of step C's parts 3 and 4": the deck's cards, slots and mode icon and the attack name stepped where the legacy stepped them, option C; the enemy's attack frames, shake, rise, colour and slice, the hide timers and the spoils' ticks on the nodes' own timers; every shot and battle-log event the same); "Prepared after parts 3 and 4" divides the rest into three prompts; part 5 done (9.4, "Results of step C's part 5": the effects' packets stepped on `EffectPacket` nodes where the legacy stepped them, option C; their ready times, coroutines, next systems and sound delays on the battle's `BattleEffects` timers; every shot and battle-log event the same); part 6 done (9.4, "Results of step C's part 6": the battle's 3D and texts placed and ordered by the battle's scene, `BattleLayers`, in the bridge's order (decision 8 kept); the camera's shake on `CameraShake`'s timers; Demolish's spheres as `SphereView`s built once (decision 2's look kept); every shot and battle-log event the same); part 7 done (9.4, "Results of step C's part 7": the battle's logic, buttons and waits in its scene, the effects' waits as `EffectPacket` signals, a boss area's leak fixed; every shot and battle-log event the same): step C of the battle is done; next phase 5 (`docs/phase5_prompt.md`, its decisions first).* | XL | 2, 3 | 5; step C of the battle |
-| 5 | Remove the GL emulation; per-delta time. *Prepared (9.4, "Prepared after part 7"; `docs/phase5_prompt.md`). Its facts and division in 10 (decided 2026-12-09: six parts, each a prompt, the battle first: its drawing L, the dungeons' 3D M, the UI's order M, the 2D twins L, the frame M, the deletion S; 656 `g.` calls in 85 files after part 1). Part 1, the battle's drawing, done (9.4, "Results of phase 5's battle part": the battle's twins on `BattleDrawState`, its canvas, top layer and the starter's 3D after it placed by `BattleLayers`, the bridge's battle entry points deleted; every shot and battle-log event the same). Next part 2, the dungeons' 3D (`docs/phase5_dungeons_prompt.md`, its decisions first).* | XL (was M: 10's division) | all of the above | — |
+| 5 | Remove the GL emulation; per-delta time. *Prepared (9.4, "Prepared after part 7"; `docs/phase5_prompt.md`). Its facts and division in 10 (decided 2026-12-09: six parts, each a prompt, the battle first: its drawing L, the dungeons' 3D M, the UI's order M, the 2D twins L, the frame M, the deletion S; 656 `g.` calls in 85 files after part 1). Part 1, the battle's drawing, done (9.4, "Results of phase 5's battle part": the battle's twins on `BattleDrawState`, its canvas, top layer and the starter's 3D after it placed by `BattleLayers`, the bridge's battle entry points deleted; every shot and battle-log event the same). Part 2, the dungeons' 3D, done (10, "Results of phase 5's dungeon part": a floor's and a boss area's 3D on a drawing state, the minimap's parts built from it, `battleBacks` deleted, the bridge's 3D entry points gone; 561 `g.` calls in 66 files left; every shot and battle-log event the same). Next part 3, the UI's order (`docs/phase5_ui_order_prompt.md`, its decisions first).* | XL (was M: 10's division) | all of the above | — |
 
 After phase 2, P comes before phase 3 (2026-10-27): the particle
 simulation makes Home of the Gods (6 FPS with the god systems) and Dellna's
@@ -8776,7 +8912,8 @@ fixed or deleted at any time.
   * `src/shaders/Shader.gd` (`GameShader`): nothing calls it, and the GLSL
     files it reads do not exist.
   * `src/battleBacks/*`: only reachable through a commented-out line in
-    `main.bank`.
+    `main.bank`. *Deleted in phase 5's dungeon part (10), with
+    `BossBattleArea`'s weather.*
   * `SwordBackground`: its `drawable` is never assigned. *Removed in the
     closing of 4.4 (9.4), with `SystemDrawable`, `ParticleSystem.drawable`
     and `Settings.setSystemDrawable`.*

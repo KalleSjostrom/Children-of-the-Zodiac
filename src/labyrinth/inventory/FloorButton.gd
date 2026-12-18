@@ -21,10 +21,10 @@ func _init(node = null, dir = null, nrOfTexs = null, image = null, status = null
 
 ## Bridge (phase 2 step B): draw without the drawing (Inventory.place_view):
 ## the image of its status, drawn as its node's floor.
-func place_view(g, dir = null):
-	texture[status].bind(g)
-	var state: Dictionary = g.render_state_3d()
-	var quads := DungeonQuads.new(g)
+func place_view(st: BattleDrawState, dir = null):
+	st.texture = texture[status]
+	var state: Dictionary = st.render_state()
+	var quads := DungeonQuads.new(st)
 	node.drawOneFloor(quads)
 	return {"visible": true, "frame": status, "state": state, "quad": quads.eye_space()}
 

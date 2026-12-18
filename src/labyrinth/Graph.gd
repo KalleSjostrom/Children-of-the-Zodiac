@@ -110,24 +110,23 @@ func sortInventory():
 			first.append(inv)
 	inventories = first + last
 
-func initDrawInventory(g):
+func initDrawInventory():
 	for k in map.getInventories():
-		g.loadIdentity()
 		var in_ = map.getInventory(k)
-		in_.initDraw(g)
+		in_.initDraw()
 
-## Bridge (phase 2 step B, docs/ARCHITECTURE.md section 10): the legacy
-## drawInventory (removed, plan 7.9) for the floor's scene: each object's
-## draw without the drawing (place_view), in the same order, handed to the
-## scene.
-func show_inventory(g, scene):
+## Phase 2 step B and phase 5's dungeon part (docs/ARCHITECTURE.md section
+## 10): the legacy drawInventory (removed, plan 7.9) for the floor's scene:
+## each object's draw as a twin (place_view) in the floor's drawing state, in
+## the same order, handed to the scene.
+func show_inventory(st: BattleDrawState, scene: DungeonScene):
 	scene.begin_objects()
 	for i in range(inventories.size()):
 		var inv = inventories[i]
 		if inv is InventorySave:
-			scene.show_object(inv, inv.place_view(g, labyrinth.getPlayerAngle()))
+			scene.show_object(inv, inv.place_view(st, labyrinth.getPlayerAngle()))
 		else:
-			scene.show_object(inv, inv.place_view(g))
+			scene.show_object(inv, inv.place_view(st))
 	scene.end_objects()
 
 

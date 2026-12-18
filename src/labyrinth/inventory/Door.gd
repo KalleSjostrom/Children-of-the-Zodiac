@@ -40,9 +40,9 @@ func init(openRoad, nextPlace, tok):
 		nextPlaces.append(tok.nextToken().replace("_", " "))
 
 
-func initDraw(gl):
+func initDraw():
 	if self is LadderDoor:
-		super.initDraw(gl)
+		super.initDraw()
 
 
 func setSettings():
@@ -59,9 +59,9 @@ func getDoorIndex():
 
 ## Bridge (phase 2 step B): draw without the drawing (Inventory.place_view);
 ## only a door with images (a ladder) draws.
-func place_view(g, dir = null):
+func place_view(st: BattleDrawState, dir = null):
 	if images.size() > 0:
-		return super.place_view(g)
+		return super.place_view(st)
 	return {"visible": false}
 
 
@@ -69,12 +69,12 @@ func checkIfOpen():
 	return true
 
 
-func drawInMap(g, x, y, angle):
+func place_in_map(st: BattleDrawState, mv: Transform3D, x, y, angle, out: Array):
 	if haveBeenIn:
 		var t = ImageHandler.getTexture(LabyrinthMap.entrance[0])
 		if t != null:
-			Utils3D.draw3D(g.getGL(), t.getTexture(), x, y, 0, 0.1)
-	super.drawInMap(g, x, y, angle)
+			MapRenderer.add_square(out, st, mv, t.getTexture(), x, y, 0, 0.1)
+	super.place_in_map(st, mv, x, y, angle, out)
 
 
 ## Exits the given labyrinth, enters the door and sets the next place in the

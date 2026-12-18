@@ -5,8 +5,9 @@ extends RefCounted
 ##
 ## The walls, floors, ceilings and sky are the floor scenes' (DungeonFloor):
 ## draw and renderSky, which compiled them into a display list, are removed
-## (plan 7.9). The GL state stays: Labyrinth.init_scene_3d sets the lights,
-## material and fog, which the battle reads.
+## (plan 7.9). The lights, the material and the fog are the legacy 3D
+## shader's (set_lighting, at the floor's first frame), which the battle's
+## lit and fogged nodes read too.
 
 var textures = null
 var settings = null
@@ -30,60 +31,56 @@ func getSetting(index):
 func getSettingValue(index):
 	return settingValues[index]
 
-func init(g):
+func init():
 	for i in range(textures.size()):
 		textures[i].loadTexture()
 
-func addFog(g):
-	var gl = g.getGL()
-	if settings[MapLoader.FOG]:
-		gl.glEnable(Graphics.GL_FOG)
-		gl.glFogf(Graphics.GL_FOG_MODE, Graphics.GL_EXP)
-		var fog: Array = settingValues[MapLoader.FOG]
-		var color: Array = J.array(4, 0.0)
-		for i in range(color.size()):
-			color[i] = fog[i]
-		gl.glFogf(Graphics.GL_FOG_DENSITY, fog[MapLoader.FOG_DENSITY])
-		gl.glFogfv(Graphics.GL_FOG_COLOR, color, 0)
-		gl.glHint(Graphics.GL_FOG_HINT, Graphics.GL_NICEST)
-		# (sic) the original passes color[1] twice.
-		gl.glClearColor(color[0], color[1], color[1], color[2])
+
+## Phase 5's dungeon part: the legacy addLight, setMaterial and addFog of the
+## floor's first frame (the modelview the identity, so a light's position is
+## in eye space), as the legacy 3D shader's global shader parameters
+## (LegacyMaterials.set_lighting, set_fog). Whether the floor has fog (its
+## drawing state's). Port note: addFog also set the clear colour (with
+## color[1] twice, sic), which the floor's first frame set to black right
+## after; setLight set up GL_LIGHT3, which is never enabled.
+func set_lighting() -> bool:
+	var lights: Array = []
+	if settings[MapLoader.LIGHT_0]:
+		lights.append(_light(settingValues[MapLoader.LIGHT_0]))
+	if settings[MapLoader.LIGHT_1]:
+		lights.append(_light(settingValues[MapLoader.LIGHT_1]))
+	var material: Array = settingValues[MapLoader.MATERIAL]
+	LegacyMaterials.set_lighting(lights, _col(material, MapLoader.MATERIAL_AMBIENT),
+			_col(material, MapLoader.MATERIAL_DIFFUSE), _col(material, MapLoader.MATERIAL_EMISSION))
+	if not settings[MapLoader.FOG]:
+		return false
+	var fog: Array = settingValues[MapLoader.FOG]
+	LegacyMaterials.set_fog(_col(fog, 0), fog[MapLoader.FOG_DENSITY])
+	return true
+
+
+## A light of the settings as glLightfv took it: [position (under the
+## identity: a point's scaled by w), ambient, diffuse, attenuation].
+static func _light(light: Array) -> Array:
+	var o: int = MapLoader.LIGHT_POSITION
+	var p := Vector4(light[o], light[o + 1], light[o + 2], light[o + 3])
+	var pos: Vector4
+	if p.w != 0.0:
+		var e := Transform3D.IDENTITY * Vector3(p.x, p.y, p.z)
+		pos = Vector4(e.x * p.w, e.y * p.w, e.z * p.w, p.w)
 	else:
-		gl.glDisable(Graphics.GL_FOG)
+		var d := Basis.IDENTITY * Vector3(p.x, p.y, p.z)
+		pos = Vector4(d.x, d.y, d.z, 0)
+	var a: int = MapLoader.LIGHT_ATTENUATION
+	return [pos, _col(light, MapLoader.LIGHT_AMBIENT), _col(light, MapLoader.LIGHT_DIFFUSE),
+			Vector3(light[a], light[a + 1], light[a + 2])]
 
-## Java overloads addLight(Graphics g) and addLight(GL2 gl, int index, int glLight).
-func addLight(gl, index = null, glLight = null):
-	if index == null:
-		var g = gl
-		var gl2 = g.getGL()
-		if settings[MapLoader.LIGHT_0]:
-			addLight(gl2, MapLoader.LIGHT_0, Graphics.GL_LIGHT0)
-		else:
-			gl2.glDisable(Graphics.GL_LIGHT0)
-		if settings[MapLoader.LIGHT_1]:
-			addLight(gl2, MapLoader.LIGHT_1, Graphics.GL_LIGHT1)
-		else:
-			gl2.glDisable(Graphics.GL_LIGHT1)
-		return
-	var light: Array = settingValues[index]
-	gl.glLightfv(glLight, Graphics.GL_POSITION, light, MapLoader.LIGHT_POSITION)
-	gl.glLightfv(glLight, Graphics.GL_AMBIENT, light, MapLoader.LIGHT_AMBIENT)
-	gl.glLightfv(glLight, Graphics.GL_DIFFUSE, light, MapLoader.LIGHT_DIFFUSE)
-	gl.glLightfv(glLight, Graphics.GL_SPECULAR, light, MapLoader.LIGHT_SPECULAR)
-	gl.glLightf(glLight, Graphics.GL_CONSTANT_ATTENUATION, light[MapLoader.LIGHT_ATTENUATION])
-	gl.glLightf(glLight, Graphics.GL_LINEAR_ATTENUATION, light[MapLoader.LIGHT_ATTENUATION + 1])
-	gl.glLightf(glLight, Graphics.GL_QUADRATIC_ATTENUATION, light[MapLoader.LIGHT_ATTENUATION + 2])
-	gl.glEnable(glLight)
 
-func setLight(g):
-	var gl = g.getGL()
-	gl.glLightfv(Graphics.GL_LIGHT3, Graphics.GL_POSITION, [0.0, 0.0, 0.0, 1.0], 0)
-	gl.glLightfv(Graphics.GL_LIGHT3, Graphics.GL_AMBIENT, [1.0, 1.0, 1.0, 1.0], 0)
-	gl.glLightfv(Graphics.GL_LIGHT3, Graphics.GL_DIFFUSE, [1.0, 1.0, 1.0, 1.0], 0)
-	gl.glLightfv(Graphics.GL_LIGHT3, Graphics.GL_SPECULAR, [1.0, 1.0, 1.0, 1.0], 0)
-	gl.glLightf(Graphics.GL_LIGHT3, Graphics.GL_CONSTANT_ATTENUATION, 1)
-	gl.glLightf(Graphics.GL_LIGHT3, Graphics.GL_LINEAR_ATTENUATION, 0.01)
-	gl.glLightf(Graphics.GL_LIGHT3, Graphics.GL_QUADRATIC_ATTENUATION, 0.015)
+## The colour at offset o (glLightfv's and glMaterialfv's: alpha 1 when the
+## array ends before it).
+static func _col(p: Array, o: int) -> Color:
+	var a: float = p[o + 3] if p.size() > o + 3 else 1.0
+	return Color(p[o], p[o + 1], p[o + 2], a)
 
 func getWeatherSystem():
 	var system = null
@@ -92,12 +89,3 @@ func getWeatherSystem():
 	elif settings[MapLoader.USE_RAIN]:
 		system = RainSystem.new()
 	return system
-
-func setMaterial(g):
-	var material: Array = settingValues[MapLoader.MATERIAL]
-	var gl = g.getGL()
-	gl.glMaterialfv(Graphics.GL_FRONT, Graphics.GL_AMBIENT, material, MapLoader.MATERIAL_AMBIENT)
-	gl.glMaterialfv(Graphics.GL_FRONT, Graphics.GL_DIFFUSE, material, MapLoader.MATERIAL_DIFFUSE)
-	gl.glMaterialfv(Graphics.GL_FRONT, Graphics.GL_SPECULAR, material, MapLoader.MATERIAL_SPECULAR)
-	gl.glMaterialfv(Graphics.GL_FRONT, Graphics.GL_EMISSION, material, MapLoader.MATERIAL_EMISSION)
-	gl.glMaterialfv(Graphics.GL_FRONT, Graphics.GL_SHININESS, material, MapLoader.MATERIAL_SHININESS)

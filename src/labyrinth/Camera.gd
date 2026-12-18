@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Port note: shakeit(time) started a Java thread that changed the shake
 ## offsets every 50 ms; a battle's scene shakes the camera now (CameraShake,
-## step C of the battle, part 6), and lookAt reads its offset. The Java's
+## step C of the battle, part 6), and view reads its offset. The Java's
 ## offset across the view (shakeoffy) was never set (its modes 3 to 5 were
 ## unreachable).
 
@@ -28,16 +28,16 @@ func setLocation(p_location) -> void:
 	location = p_location
 
 
-## Turns the view so that the view of the screen matches that of the camera.
-func lookAt(g) -> void:
-	g.rotate(angle + 90, 0, 1, 0)
+## The view that matches the camera's (the legacy lookAt's rotation and
+## translation from the identity, a value: phase 5's dungeon part).
+func view() -> Transform3D:
+	var t := BattleDrawState.turned(Transform3D.IDENTITY, angle + 90, 0, 1, 0)
 	var shake: float = CameraShake.offset()
 	if angle == 0 or angle == 180:
-		g.translate(-location[LabyrinthPosition.X], 0.0,
+		return BattleDrawState.moved(t, -location[LabyrinthPosition.X], 0.0,
 			-location[LabyrinthPosition.Z] + shake)
-	else:
-		g.translate(-location[LabyrinthPosition.X] + shake, 0.0,
-			-location[LabyrinthPosition.Z])
+	return BattleDrawState.moved(t, -location[LabyrinthPosition.X] + shake, 0.0,
+		-location[LabyrinthPosition.Z])
 
 
 ## Updates this cameras location and angle based on the given position.

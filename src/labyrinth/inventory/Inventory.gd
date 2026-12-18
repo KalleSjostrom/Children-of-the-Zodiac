@@ -54,7 +54,7 @@ func _init(n = null, dir = null, nrOfTexs = null, image = null, status = null) -
 
 
 ## Initiates the drawings of the inventory.
-func initDraw(gl):
+func initDraw():
 	if image == null:
 		return
 	if images.size() > 1:
@@ -82,21 +82,21 @@ func setSize(index, scale):
 
 
 ## Java overloads: draw(Graphics g) [dir == null] and draw(GL2 gl, int dir).
-## Bridge (phase 2 step B, docs/ARCHITECTURE.md section 10): the legacy draw(g)
-## without the drawing, for the floor's scene (Graph.show_inventory): the same
-## checks and GL state changes (the texture it binds; its quad, recorded by
-## DungeonQuads, leaves the same normal and texture coordinate current), and
-## what it would draw: "visible", "frame" (the index of the texture),
-## "state" (the render state, Graphics.render_state_3d) and "quad" (its
-## vertices in eye space, as GLBackend would draw them).
-## DungeonScene.show_object shows it.
-func place_view(g, dir = null):
+## Phase 2 step B and phase 5's dungeon part (docs/ARCHITECTURE.md section
+## 10): the legacy draw(g) as a twin, for the floor's scene
+## (Graph.show_inventory): the same checks and state changes in the floor's
+## drawing state st (the texture it binds; its quad, recorded by
+## DungeonQuads, leaves the same normal and texture coordinate), and what it
+## would draw: "visible", "frame" (the index of the texture), "state" (the
+## render state, BattleDrawState.render_state) and "quad" (its vertices in
+## eye space). DungeonScene.show_object shows it.
+func place_view(st: BattleDrawState, dir = null):
 	if currentTex == Object2D.INVISIBLE:
 		return {"visible": false}
 	if currentTex < texture.size() and texture[currentTex] != null:
-		texture[currentTex].bind(g)
-	var state: Dictionary = g.render_state_3d()
-	var quads := DungeonQuads.new(g)
+		st.texture = texture[currentTex]
+	var state: Dictionary = st.render_state()
+	var quads := DungeonQuads.new(st)
 	_drawQuad(quads, self.dir)
 	return {"visible": true, "frame": currentTex, "state": state, "quad": quads.eye_space()}
 
@@ -475,18 +475,17 @@ func drawTopLayer(g):
 	pass
 
 
-func drawInMap(g, x, y, angle):
+## The legacy drawInMap as a twin (LabyrinthNode.place_in_small_map): the
+## object's map image at (x, y) under mv, turned back by the minimap's angle,
+## joined to the batches out.
+func place_in_map(st: BattleDrawState, mv: Transform3D, x, y, angle, out: Array):
 	var s = getMapImage()
 	if s != null:
 		var gt = ImageHandler.getTexture(s)
 		var tex = gt.getTexture() if gt != null else null
 		if tex != null:
-			var gl = g.getGL()
-			gl.glPushMatrix()
-			gl.glTranslatef(x, y, 0)
-			gl.glRotatef(-angle, 0, 0, 1)
-			Utils3D.draw3D(g.getGL(), tex, 0, 0, 0, 0.1)
-			gl.glPopMatrix()
+			var m := BattleDrawState.turned(BattleDrawState.moved(mv, x, y, 0), -angle, 0, 0, 1)
+			MapRenderer.add_square(out, st, m, tex, 0, 0, 0, 0.1)
 
 
 func compareTo(i):

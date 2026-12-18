@@ -134,7 +134,10 @@ static func _place_centered(g, string, y, alpha, c, fontSize, center, into: Arra
 	g.finishText()
 
 
-func draw2(g, f, orig, lastOrig, angle):
+## The legacy draw2 as a twin (MapRenderer.place): the cells within 4 of the
+## interpolated origin, faded with their distance, joined to the batches out
+## under mv in the floor's drawing state st.
+func place2(st: BattleDrawState, mv: Transform3D, f, orig, lastOrig, angle, out: Array):
 	var address: int
 	var x: float
 	var y: float
@@ -155,9 +158,9 @@ func draw2(g, f, orig, lastOrig, angle):
 				x *= SIZE2
 				var dist: float = yDist + xDist
 				var step: float = 1.0 / 4.0
-				g.setColor(1, 1, 1, 1 - dist * step)
-				n.drawInSmallMap(g, x, y, angle)
-				g.setColor(1)
+				st.color = Color(1, 1, 1, 1 - dist * step)
+				n.place_in_small_map(st, mv, x, y, angle, out)
+				st.set_grey(1)
 
 ## Java returns an Iterator<String>; here an Array of the keys.
 func getInventories():

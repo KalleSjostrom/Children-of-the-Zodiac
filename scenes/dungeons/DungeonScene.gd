@@ -36,15 +36,19 @@ extends Node3D
 ## in the legacy draw order) and show_weather; show_floor once, with the GL state the walls' display list
 ## would have been compiled in. The scene keeps no reference to the
 ## Labyrinth (it is freed with it); legacy objects are named by their
-## database names. The legacy 3D drawing of the frame (a battle, the minimap)
-## goes under legacy_root, into this scene's 3D world (GLBackend.scene_3d).
+## database names. Phase 5's dungeon part: the twins hand it what they place
+## from the floor's drawing state (BattleDrawState), and the floor's 3D after
+## its objects (the minimap's parts, the weather's front pass over a riddle)
+## takes the scene's slots after its own instances (begin_after,
+## after_slot, show_after, end_after), under the node After; a battle's
+## world layer is its own (BattleLayers).
 ##
 ## The camera mirrors the legacy view the way the legacy drawing applies it:
 ## the camera stays at the origin and the floor (Layout, Objects) gets the
-## legacy modelview as its transform, as GLBackend's chunks do (a camera at
+## legacy modelview as its transform, as the legacy drawing did (a camera at
 ## the origin, the walls' display list drawn with the modelview). So the
 ## walls, the eye-space meshes of the weather and the save points, and the
-## legacy batches go through the same transforms, to the bit, as in the
+## minimap's parts go through the same transforms, to the bit, as in the
 ## legacy drawing; inverting the view into a moving camera would round
 ## differently. Step C turns it around (a camera rig that moves).
 ##
@@ -57,8 +61,10 @@ const SCENE_DIR := "res://scenes/dungeons/"
 ## Sorting offsets: Godot draws transparent instances by distance minus
 ## sorting_offset. The walls come first, then the objects' batches in the
 ## legacy draw order, then the weather's back and front pass, as the legacy
-## drawing submitted them; GLBackend's batches in the scene follow (from 1e6).
+## drawing submitted them; the floor's 3D after them follows (AFTER_BASE),
+## as a battle's world layer does (BattleLayers.WORLD_BASE).
 const SORT_STEP := 1000.0
+const AFTER_BASE := 1000000.0
 
 ## The .map file's name, as main.bank names it ("Forest of Reil--Forest
 ## Path.map"); the floor's Database names start with it.
@@ -81,12 +87,18 @@ const SORT_STEP := 1000.0
 
 var _run_time := false
 var _views := {} # database name -> DungeonObject
-var _legacy: Node3D
+## The floor's 3D after its own instances (at the camera, as the eye-space
+## meshes): the node, the frame's slots, the nodes by key ([node, frame it
+## was shown in]) and the frames of the floor's drawing.
+var _after: Node3D
+var _after_slots := 0
+var _after_nodes := {}
+var _after_frame := 0
 ## The prototype look of this floor (DungeonLook.for_floor), or null.
 var _look: DungeonLook
-## Where the eye-space meshes go (the legacy 3D drawing, the objects'
-## batches, the legacy weather quads): the camera's transform. The identity
-## (the camera at the origin) unless the look moves the camera.
+## Where the eye-space meshes go (the objects' batches, the minimap's
+## parts): the camera's transform. The identity (the camera at the origin)
+## unless the look moves the camera.
 var _eye := Transform3D.IDENTITY
 var _moves_camera := false
 # The objects' quads of this frame, batched as GLBackend batches them:
@@ -116,12 +128,52 @@ func _notification(what: int) -> void:
 		print("DungeonScene: freed %s" % map_name)
 
 
-## Step B: the node the frame's legacy 3D drawing goes into
-## (Graphics.use_scene_3d): at the origin, where the camera is, so that its
-## eye-space batches are drawn as GLBackend draws them.
-func legacy_root() -> Node3D:
+## The node of the floor's 3D after its own instances (show_after): at the
+## camera, so that the eye-space batches are drawn as the legacy drawing drew
+## them.
+func after_root() -> Node3D:
 	_set_up()
-	return _legacy
+	return _after
+
+
+## Phase 5's dungeon part, once a frame of the floor's drawing, before its 3D
+## after the objects: its slots start again (the first is AFTER_BASE).
+func begin_after() -> void:
+	_set_up()
+	_after_slots = 0
+	_after_frame += 1
+
+
+## The sorting offset of the next slot after the floor's own instances (the
+## weather's front pass over a riddle).
+func after_slot() -> float:
+	_after_slots += 1
+	return AFTER_BASE + float(_after_slots - 1) * SORT_STEP
+
+
+## The node of key (the minimap's parts) in the next slot after the floor's
+## own instances, made with make the first time, kept from frame to frame.
+func show_after(key: Variant, make: Callable) -> GeometryInstance3D:
+	var entry: Array = _after_nodes.get(key, [])
+	var node: GeometryInstance3D = entry[0] if not entry.is_empty() and is_instance_valid(entry[0]) else null
+	if node == null:
+		node = make.call()
+		_after.add_child(node)
+	node.sorting_offset = after_slot()
+	_after_nodes[key] = [node, _after_frame]
+	return node
+
+
+## After the floor's 3D: the nodes of show_after not shown this frame go
+## (hidden now, freed at the end of the frame's processing).
+func end_after() -> void:
+	for key: Variant in _after_nodes.keys():
+		var entry: Array = _after_nodes[key]
+		if entry[1] != _after_frame or not is_instance_valid(entry[0]):
+			if is_instance_valid(entry[0]):
+				entry[0].visible = false
+				entry[0].queue_free()
+			_after_nodes.erase(key)
 
 
 ## Step B, at the floor's first frame: builds the walls in the GL state the
@@ -139,7 +191,7 @@ func show_floor(gl: Dictionary) -> Dictionary:
 
 
 ## Step B, every frame: the camera. modelview is the legacy view
-## (Camera.lookAt: LabyrinthPlayer's interpolated position and angle and the
+## (Camera.view: LabyrinthPlayer's interpolated position and angle and the
 ## battle's shake), applied to the floor while the camera stays at the
 ## origin (see the class description).
 func show_view(modelview: Transform3D) -> void:
@@ -152,7 +204,7 @@ func show_view(modelview: Transform3D) -> void:
 		($Layout as Node3D).transform = Transform3D.IDENTITY
 		($Objects as Node3D).transform = Transform3D.IDENTITY
 		($Weather as Node3D).transform = Transform3D.IDENTITY
-		_legacy.transform = _eye
+		_after.transform = _eye
 		_look.view_shown(self, _eye)
 		return
 	($Layout as Node3D).transform = modelview
@@ -243,8 +295,8 @@ func end_objects() -> void:
 
 ## Step B, every frame: a weather pass (&"back" or &"front"), the state of
 ## its GPU particles (WeatherSystem.place_particles). slot: the sorting
-## offset of the front pass over a battle or riddle, among the 3D bridge's
-## batches (NAN: after the objects).
+## offset of the front pass over a battle or riddle (after_slot, or the
+## battle's: BattleManager.after_slot; NAN: after the objects).
 func show_weather(pass_name: StringName, state: Dictionary, slot := NAN) -> void:
 	var offset: float = ($Objects.get_child_count() + (2 if pass_name == &"front" else 1)) * SORT_STEP
 	if not is_nan(slot):
@@ -266,9 +318,9 @@ func _set_up() -> void:
 	var rig := $Rig as Node3D
 	rig.transform = Transform3D.IDENTITY
 	($Rig/Camera as Camera3D).current = true
-	_legacy = Node3D.new()
-	_legacy.name = "Legacy"
-	add_child(_legacy)
+	_after = Node3D.new()
+	_after.name = "After"
+	add_child(_after)
 	_batch_root = Node3D.new()
 	_batch_root.name = "ObjectBatches"
 	add_child(_batch_root)

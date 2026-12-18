@@ -5,7 +5,7 @@ extends Node
 ## the frame's time) and an effect's end (ParticleSystem's destroyCameraShake:
 ## 1000 ms) shake it. BattleScene.setup makes the node for its battle's scene
 ## (run_in); shake finds it, and the floor's camera reads its offset
-## (Camera.lookAt).
+## (Camera.view).
 ##
 ## The legacy shake (Camera.shakeit, a Java thread, then a coroutine on
 ## Scheduler.sleep) took a 50 ms step per 50 ms of its time: the phase (one

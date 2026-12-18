@@ -11,8 +11,10 @@ extends RefCounted
 ## "use_tex"), additive blending, depth test and write, the cull mode (0
 ## none, 1 GL back faces, 2 GL front faces), lighting, fog, opaque (blending
 ## off) and the alpha test (its function and reference). The shader reads
-## the light and fog values from the global shader parameters GLBackend
-## registers (gl_fog_*, gl_light*, gl_mat_*).
+## the light and fog values from global shader parameters (gl_fog_*,
+## gl_light*, gl_mat_*: register_globals), which a floor's first frame sets
+## (set_lighting, set_fog: phase 5's dungeon part) and which stay until the
+## next floor's.
 
 ## The GL alpha test functions (glAlphaFunc).
 const NEVER := 0x0200
@@ -27,6 +29,69 @@ static var _shader_cache := {} # render mode key -> Shader
 static var _material_cache := {} # material key -> ShaderMaterial
 static var _canvas_materials := {} # key -> Material (or null)
 static var _canvas_alpha_shaders := {} # blend -> Shader
+static var _globals_registered := false
+
+
+## Registers the global shader parameters of the lighting and the fog, with
+## GL's defaults (the first light white, no fog colour, the light model's
+## and the material's ambient .2, the material's diffuse .8); once.
+static func register_globals() -> void:
+	if _globals_registered:
+		return
+	_globals_registered = true
+	var vec4 := RenderingServer.GLOBAL_VAR_TYPE_VEC4
+	var defs := {
+		"gl_fog_color": Vector4(0, 0, 0, 0),
+		"gl_fog_params": Vector4(0, 1, 0, 1), # mode (0 GL_EXP), density, start, end
+		"gl_light_model_ambient": Vector4(0.2, 0.2, 0.2, 1),
+		"gl_mat_ambient": Vector4(0.2, 0.2, 0.2, 1),
+		"gl_mat_diffuse": Vector4(0.8, 0.8, 0.8, 1),
+		"gl_mat_emission": Vector4(0, 0, 0, 1),
+	}
+	for i in 2:
+		defs["gl_light%d_pos" % i] = Vector4(0, 0, 1, 0)
+		defs["gl_light%d_amb" % i] = Vector4(0, 0, 0, 1)
+		defs["gl_light%d_dif" % i] = Vector4(1, 1, 1, 1) if i == 0 else Vector4(0, 0, 0, 1)
+		defs["gl_light%d_att" % i] = Vector4(1, 0, 0, 0) # const, lin, quad, enabled
+	for k: String in defs:
+		RenderingServer.global_shader_parameter_add(k, vec4, defs[k])
+
+
+## The lighting a floor's first frame sets (LabyrinthRenderer.set_lighting):
+## lights, the enabled lights in GL's order, each [position in eye space
+## (Vector4, w 0 for a direction), ambient, diffuse (Color), attenuation
+## (constant, linear, quadratic)]; the shader lights the first two. The
+## material's ambient, diffuse and emission.
+static func set_lighting(lights: Array, ambient: Color, diffuse: Color, emission: Color) -> void:
+	_set_global("gl_mat_ambient", _v4(ambient))
+	_set_global("gl_mat_diffuse", _v4(diffuse))
+	_set_global("gl_mat_emission", _v4(emission))
+	for slot in 2:
+		if slot >= lights.size():
+			_set_global("gl_light%d_att" % slot, Vector4(1, 0, 0, 0))
+			continue
+		var light: Array = lights[slot]
+		var att: Vector3 = light[3]
+		_set_global("gl_light%d_pos" % slot, light[0])
+		_set_global("gl_light%d_amb" % slot, _v4(light[1]))
+		_set_global("gl_light%d_dif" % slot, _v4(light[2]))
+		_set_global("gl_light%d_att" % slot, Vector4(att.x, att.y, att.z, 1))
+
+
+## The exponential fog (GL_EXP) of a floor that has fog (LabyrinthRenderer.
+## addFog); a floor without fog leaves the last one's (its materials draw
+## no fog).
+static func set_fog(color: Color, density: float) -> void:
+	_set_global("gl_fog_color", _v4(color))
+	_set_global("gl_fog_params", Vector4(0, density, 0, 1))
+
+
+static func _set_global(name: String, value: Vector4) -> void:
+	RenderingServer.global_shader_parameter_set(name, value)
+
+
+static func _v4(c: Color) -> Vector4:
+	return Vector4(c.r, c.g, c.b, c.a)
 
 
 ## The material of a render state (see above).

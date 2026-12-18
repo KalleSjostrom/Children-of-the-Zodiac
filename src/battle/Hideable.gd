@@ -82,14 +82,8 @@ func _shouldTranslate() -> bool:
 	return higher and lower
 
 
-## Loads identity and translates to this object's current position.
-func translate(g: Graphics) -> void:
-	g.loadIdentity()
-	g.translate(getXtrans(), getYtrans(), zDepth)
-
-
-## The transform translate gives (a battle's part: the identity moved to
-## this object's current position).
+## The legacy translate's transform (the battle's parts, the minimap): the
+## identity moved to this object's current position.
 func placed() -> Transform3D:
 	return BattleDrawState.at(getXtrans(), getYtrans(), zDepth)
 

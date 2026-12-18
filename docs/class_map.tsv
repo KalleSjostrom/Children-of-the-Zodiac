@@ -50,10 +50,6 @@ battle.equipment.WeaponModeIcon	WeaponModeIcon	res://src/battle/equipment/Weapon
 battle.resultScreen.ResultScreen	ResultScreen	res://src/battle/resultScreen/ResultScreen.gd
 battle.resultScreen.Screen	ResultScreenBase	res://src/battle/resultScreen/Screen.gd
 battle.resultScreen.SpoilsScreen	SpoilsScreen	res://src/battle/resultScreen/SpoilsScreen.gd
-battleBacks.BattleParticle	BattleParticle	res://src/battleBacks/BattleParticle.gd
-battleBacks.BattleSystem	BattleSystem	res://src/battleBacks/BattleSystem.gd
-battleBacks.SnowParticle	BattleBackSnowParticle	res://src/battleBacks/SnowParticle.gd
-battleBacks.SnowSystem	BattleBackSnowSystem	res://src/battleBacks/SnowSystem.gd
 bodies.Bodies	Bodies	res://src/bodies/Bodies.gd
 bodies.Body	Body	res://src/bodies/Body.gd
 bodies.PointBody	PointBody	res://src/bodies/PointBody.gd

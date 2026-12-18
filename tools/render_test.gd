@@ -1,5 +1,7 @@
 extends Node2D
-## Visual test of the OpenGL emulation (Graphics/GLBackend). Run with
+## Visual test of the OpenGL emulation's 2D (Graphics/GLBackend; its 3D
+## part, the lights and the fog went with phase 5's dungeon part: no game
+## mode draws 3D through it). Run with
 ##   godot --path . res://tools/RenderTest.tscn -- --out=<png>
 ## It draws a few frames and saves a screenshot.
 
@@ -59,66 +61,10 @@ func _process(delta: float) -> void:
 	# Image painted with ImageGraphics
 	g.drawImage(label_img, 700, 650)
 
-	# 3D: a lit, fogged corridor and a rotating card in front of it.
-	GameEventListener.set3DNow(g)
-	var gl := g.getGL()
-	gl.glEnable(Graphics.GL_FOG)
-	gl.glFogf(Graphics.GL_FOG_MODE, Graphics.GL_EXP)
-	gl.glFogf(Graphics.GL_FOG_DENSITY, 0.08)
-	gl.glFogfv(Graphics.GL_FOG_COLOR, [0.1, 0.1, 0.2, 1], 0)
-	gl.glEnable(Graphics.GL_LIGHTING)
-	gl.glEnable(Graphics.GL_LIGHT0)
-	gl.glLightfv(Graphics.GL_LIGHT0, Graphics.GL_POSITION, [0, 0, 0, 1], 0)
-	gl.glLightfv(Graphics.GL_LIGHT0, Graphics.GL_AMBIENT, [0.8, 0.8, 0.8, 1], 0)
-	gl.glLightfv(Graphics.GL_LIGHT0, Graphics.GL_DIFFUSE, [0.8, 0.8, 0.8, 1], 0)
-	gl.glLightf(Graphics.GL_LIGHT0, Graphics.GL_CONSTANT_ATTENUATION, 1)
-	gl.glLightf(Graphics.GL_LIGHT0, Graphics.GL_LINEAR_ATTENUATION, 0.01)
-	gl.glLightf(Graphics.GL_LIGHT0, Graphics.GL_QUADRATIC_ATTENUATION, 0.015)
-	g.push()
-	g.translate(0, 0, -2)
-	var floor_t := ImageHandler.getTexture(Values.LabyrinthTextures + "Floors/aegisbasementfloor0.jpg")
-	var wall_t := ImageHandler.getTexture(Values.LabyrinthTextures + "Walls/aegisbasementwall.png")
-	for i in 5:
-		var z0 := -4.0 * i
-		floor_t.bind(g)
-		gl.glBegin(Graphics.GL_QUADS)
-		gl.glNormal3f(0, 1, 0)
-		gl.glTexCoord2f(0, 1); gl.glVertex3f(-2, -2, z0)
-		gl.glTexCoord2f(1, 1); gl.glVertex3f(2, -2, z0)
-		gl.glTexCoord2f(1, 0); gl.glVertex3f(2, -2, z0 - 4)
-		gl.glTexCoord2f(0, 0); gl.glVertex3f(-2, -2, z0 - 4)
-		gl.glEnd()
-		wall_t.bind(g)
-		gl.glBegin(Graphics.GL_QUADS)
-		gl.glNormal3f(1, 0, 0) # left wall
-		gl.glTexCoord2f(0, 0); gl.glVertex3f(-2, 2, z0)
-		gl.glTexCoord2f(0, 1); gl.glVertex3f(-2, -2, z0)
-		gl.glTexCoord2f(1, 1); gl.glVertex3f(-2, -2, z0 - 4)
-		gl.glTexCoord2f(1, 0); gl.glVertex3f(-2, 2, z0 - 4)
-		gl.glNormal3f(-1, 0, 0) # right wall
-		gl.glTexCoord2f(0, 0); gl.glVertex3f(2, 2, z0 - 4)
-		gl.glTexCoord2f(0, 1); gl.glVertex3f(2, -2, z0 - 4)
-		gl.glTexCoord2f(1, 1); gl.glVertex3f(2, -2, z0)
-		gl.glTexCoord2f(1, 0); gl.glVertex3f(2, 2, z0)
-		gl.glEnd()
-	g.pop()
-	gl.glDisable(Graphics.GL_LIGHTING)
-	gl.glDisable(Graphics.GL_FOG)
-	# A card at the battle depth, rotating around Y.
-	g.loadIdentity()
-	g.translate(0.5, 0, BattleValues.STANDARD_Z_DEPTH)
-	g.rotate(frame * 3.0, 0, 1, 0)
-	var card := ImageHandler.getTexture(Values.Cards + "back.png")
-	var w := card.getWidth() * BattleValues.CARD_SCALE / 2
-	var h := card.getHeight() * BattleValues.CARD_SCALE / 2
-	g.setCullFaceEnabled(false)
-	Utils3D.draw3D(g, card, [[-w, w], [-h, h], [0, 0]])
-	g.setCullFaceEnabled(true)
-	# 2D overlay on top of the 3D.
-	GameEventListener.set2DNow(g)
+	# A second layer of 2D.
 	g.setFontSize(30)
 	Graphics.setTextColor(JColor.orange)
-	g.drawString("2D overlay after 3D (chunks: %d)" % backend.stats_chunks, 20, 740)
+	g.drawString("2D overlay (chunks: %d)" % backend.stats_chunks, 20, 740)
 	g.drawImage(label_img, 700, 650)
 	g.setBlendFunc(Graphics.GL_ONE)
 	g.drawImage(Values.Cards + "back.png", 40, 450)
